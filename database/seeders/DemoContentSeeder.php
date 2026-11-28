@@ -34,8 +34,9 @@ final class DemoContentSeeder extends Seeder
         $tenant = Tenant::query()->firstOrFail();
 
         app(TenantSwitcher::class)->runForTenant($tenant, function () use ($tenant): void {
+            // A fresh install has no assistant yet: it gets the first-run one, so this works right after platform:install.
             $tenantId  = (string) $tenant->id;
-            $assistant = Assistant::query()->firstOrFail();
+            $assistant = Assistant::query()->first() ?? app(FirstRunSeeder::class)->seedAssistant($tenant);
 
             // A tenant with content is not a new one: it is not held in the setup wizard.
             app(OnboardingWizard::class)->close(populated: true);
