@@ -7,6 +7,7 @@ namespace Tests\Feature\Domains\Solution;
 use App\Domains\Solution\Console\ConsoleExtensionRegistry;
 use App\Domains\Solution\Console\SolutionDeclaration;
 use App\Domains\Solution\Providers\SolutionServiceProvider;
+use App\Domains\Solution\Services\DegradedSolutions;
 use App\Http\Shell\ApplicationRegistry;
 use Fapost\Foundation\Console\Contracts\ConsoleExtensionsInterface;
 use Fapost\Foundation\Console\DTO\ConsoleApplication;
@@ -144,18 +145,35 @@ final class ConsoleExtensionRegistryTest extends TestCase
         }
     }
 
-    public function test_with_the_registry_frozen_after_boot_a_late_declaration_is_refused(): void
+    public function test_with_the_registry_frozen_after_boot_a_late_declaration_is_refused_and_degrades_that_solution(): void
     {
         config(['solutions.freeze_console_registry' => true]);
         // The application has booted, so the provider's `booted` callback runs at once, as after a real boot.
         (new SolutionServiceProvider($this->app))->boot();
 
-        $this->assertTrue($this->app->make(ConsoleExtensionRegistry::class)->isFrozen());
-
-        $this->expectException(InvalidConsoleDeclarationException::class);
-        $this->expectExceptionMessage('closed');
+        $registry = $this->app->make(ConsoleExtensionRegistry::class);
+        $this->assertTrue($registry->isFrozen());
 
         $this->installShowcase(publish: false);
+
+        $failure = $this->app->make(DegradedSolutions::class)->failureOf('showcase');
+        $this->assertSame(InvalidConsoleDeclarationException::class, $failure?->exceptionClass);
+        $this->assertStringContainsString('closed', $failure->message);
+        $this->assertNull($registry->applicationOf('showcase'));
+    }
+
+    public function test_discarding_a_solution_drops_everything_it_declared(): void
+    {
+        $this->installShowcase(publish: false);
+        $registry = $this->app->make(ConsoleExtensionRegistry::class);
+        $this->assertNotNull($registry->applicationOf('showcase'));
+
+        $registry->discard('showcase');
+
+        $this->assertTrue($registry->isEmpty());
+        $this->assertSame([], $registry->components('showcase'));
+        $this->assertArrayNotHasKey('showcase', $registry->tenantRoutes());
+        $this->assertArrayNotHasKey('showcase', $registry->assistantRouteClosures());
     }
 
     public function test_the_registry_stays_open_when_the_flag_is_off(): void

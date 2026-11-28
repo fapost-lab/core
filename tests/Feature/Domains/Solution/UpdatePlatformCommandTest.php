@@ -11,6 +11,8 @@ use App\Domains\Flow\Action\ActionHandlerRegistry;
 use App\Domains\Flow\Commands\CommandActionTypeRegistry;
 use App\Domains\Flow\Commands\SolutionCommandRegistry;
 use App\Domains\Flow\Contracts\NodeHandlerRegistryInterface;
+use App\Domains\Solution\Enums\SolutionBootPhase;
+use App\Domains\Solution\Services\DegradedSolutions;
 use App\Domains\Solution\Services\InstalledPackagesReader;
 use App\Domains\Solution\Services\SolutionCache;
 use App\Domains\Solution\Services\SolutionDiscoverer;
@@ -18,6 +20,7 @@ use App\Domains\Solution\Services\SolutionManifestValidator;
 use Fapost\Foundation\Connector\ConnectorChannel;
 use Fapost\Foundation\Flow\Commands\SolutionCommandInterface;
 use Fapost\Foundation\Solution\Manifest\ManifestParser;
+use RuntimeException;
 use Tests\Fixtures\Connectors\Echo\EchoInboundAdapter;
 use Tests\Fixtures\Connectors\Echo\EchoSender;
 use Tests\Fixtures\Solution\Actions\FeedbackScoreAction;
@@ -278,6 +281,23 @@ final class UpdatePlatformCommandTest extends TestCase
         $this->vendor->package(FakeVendor::solutionComposer())->write();
 
         $this->artisan('platform:update', ['--validate-only' => true])->assertExitCode(0);
+    }
+
+    public function test_a_solution_that_failed_to_boot_fails_the_update_in_phase_two_with_its_error_before_migrations_and_cache(): void
+    {
+        $this->registerFeedbackActions();
+        $this->vendor->package(FakeVendor::solutionComposer())->write();
+        $this->app->make(DegradedSolutions::class)->record('feedback', SolutionBootPhase::Boot, new RuntimeException('Missing FEEDBACK_KEY.'));
+
+        $this->artisan('platform:update')
+            ->expectsOutputToContain('acme/fapost-feedback: boot failed (boot): RuntimeException: Missing FEEDBACK_KEY.')
+            ->expectsOutputToContain('Phase 2 (boot validation): 1 Solution(s) failed to boot. Nothing was changed.')
+            ->assertExitCode(1);
+
+        $this->assertSame(0, $this->migrator->landlordRuns);
+        $this->assertFileDoesNotExist($this->cache->path());
+
+        $this->artisan('platform:update', ['--validate-only' => true])->assertExitCode(1);
     }
 
     public function test_validate_only_also_fails_on_a_declared_action_that_is_not_registered(): void

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Infrastructure\Solution;
 
 use App\Domains\Solution\DTO\ActivationActor;
+use App\Domains\Solution\Enums\SolutionBootPhase;
+use App\Domains\Solution\Services\DegradedSolutions;
 use App\Domains\Solution\Services\SolutionActivator;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use App\Domains\Tenancy\Contracts\TenantInterface;
@@ -175,6 +177,50 @@ final class RunsSolutionJobTest extends FeatureTestCase
             static fn (ForeignSolutionJob $copy): bool => 60 === $copy->delay && 1 === $copy->postponements && $copy !== $job,
         );
         $this->assertLogged('solution_job.postponed', 'solution_not_ready');
+    }
+
+    public function test_a_job_of_a_solution_that_failed_to_boot_waits_a_minute_and_counts_towards_the_limit(): void
+    {
+        $this->grantNotes();
+        $this->app->make(DegradedSolutions::class)->record('notes', SolutionBootPhase::Boot, new RuntimeException('no config'));
+        $job = $this->stamped();
+
+        $this->through($job);
+
+        $this->assertSame(0, $this->ran);
+        Bus::assertNotDispatched(PrepareSolutionSchemaJob::class);
+        Bus::assertDispatched(
+            ForeignSolutionJob::class,
+            static fn (ForeignSolutionJob $copy): bool => 60 === $copy->delay && 1 === $copy->postponements && $copy !== $job,
+        );
+        $this->assertLogged('solution_job.postponed', 'solution_degraded');
+    }
+
+    public function test_a_job_of_a_degraded_solution_the_tenant_has_not_turned_on_is_dropped_at_once(): void
+    {
+        $this->app->make(DegradedSolutions::class)->record('notes', SolutionBootPhase::Boot, new RuntimeException('no config'));
+
+        $this->through($this->stamped());
+
+        $this->assertSame(0, $this->ran);
+        Bus::assertNotDispatched(ForeignSolutionJob::class);
+        $this->assertDropped('solution_inactive');
+    }
+
+    public function test_a_job_of_a_solution_that_stays_degraded_is_dropped_at_the_limit(): void
+    {
+        $this->grantNotes();
+        $this->app->make(DegradedSolutions::class)->record('notes', SolutionBootPhase::Boot, new RuntimeException('no config'));
+        $job                = $this->stamped();
+        $job->postponements = RunsSolutionJob::MAX_POSTPONEMENTS;
+
+        $this->through($job);
+
+        $this->assertSame(0, $this->ran);
+        Bus::assertNotDispatched(ForeignSolutionJob::class);
+        Log::shouldHaveReceived('warning')->withArgs(
+            static fn (string $message, array $context): bool => 'solution_job.dropped' === $message && 'solution_degraded' === $context['reason'],
+        )->once();
     }
 
     public function test_a_job_put_back_for_the_last_time_is_dropped_instead(): void

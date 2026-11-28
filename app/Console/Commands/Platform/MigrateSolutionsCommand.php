@@ -23,6 +23,7 @@ use Throwable;
  * is entitled to what, so an upgrade costs the same whatever the number of tenants that never used a Solution.
  * `--solution=<id>` narrows either form to one of those Solutions; with `--tenant`, naming any other is an error. A failed tenant does not stop the others; the
  * exit code is a failure if any failed, and that tenant's Solution answers `solution_not_ready` until a run succeeds.
+ * A Solution that failed to boot in this process is skipped, with a line saying so, and does not fail the run.
  */
 final class MigrateSolutionsCommand extends SolutionTenantCommand
 {
@@ -79,8 +80,16 @@ final class MigrateSolutionsCommand extends SolutionTenantCommand
 
         sort($ids);
         $status = self::SUCCESS;
+        $active = $this->laravel->make(ActiveSolutions::class);
 
         foreach ($ids as $id) {
+            // None of its code runs in a process it failed to boot in, its migrations included; a healthy run catches up.
+            if ($active->isDegraded($id)) {
+                $this->line(sprintf('- %s %s: skipped, the Solution failed to boot in this process', $slug, $id));
+
+                continue;
+            }
+
             try {
                 $applied = $schemas->bringCurrent($id);
             } catch (SolutionNotInstalledException|SolutionMigrationFailedException $exception) {

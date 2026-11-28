@@ -82,10 +82,12 @@ Solution.
 
 <Warning>
   A Solution that breaks the registration rules (an action its manifest does not declare, a duplicate
-  action id, an unsupported registrar call) stops the application from booting: the web process,
-  Horizon and every `php artisan` command fail, including `package:discover` during `composer install`
-  and `platform:update` itself. Fix the package or remove it from the image; the message names the
-  Solution, the package, the action and the class.
+  action id, an unsupported registrar call) or otherwise throws while it boots does not stop the
+  application: that Solution alone is [degraded](/extending/solutions#if-your-solution-fails-to-boot).
+  The web process, Horizon and every `php artisan` command keep running without it, the activation screen
+  shows **Failed to load** and `solutions:list` shows `degraded`. `platform:update` refuses the update in its
+  boot validation phase, naming the package, the phase and the error: fix the package or remove it from the
+  image.
 </Warning>
 
 ## Two schemas, two migration commands
@@ -107,7 +109,7 @@ is safe — an already-applied migration is skipped.
 | Phase | What it does | When it fails |
 |---|---|---|
 | 1. validate | Reads every Solution and connector manifest and checks the console UI bundles | Nothing was changed |
-| 2. boot validation | Checks that what the manifests declare (actions, node types, channel types) is registered, and that no extension registered a landlord migration path | Nothing was changed. `--validate-only` stops after this phase |
+| 2. boot validation | Checks that every Solution booted (a Solution whose provider threw is [degraded](/extending/solutions#if-your-solution-fails-to-boot) in a running installation, and listed here with its phase and error), that what the manifests declare (actions, node types, channel types) is registered, and that no extension registered a landlord migration path | Nothing was changed. `--validate-only` stops after this phase |
 | 3. migrate platform | Landlord migrations, then `ops:tenants-migrate` | A landlord failure stops the update there. A failed tenant does not hold the others back, and the Solutions are still migrated, but phase 5 is skipped |
 | 4. migrate Solutions | `solutions:migrate --solution=<id>` once for each installed Solution that ships migrations | Only that Solution is rolled back, and only in the tenants it failed in (listed as `✘ <tenant> <id>: …`). It answers `solution_not_ready` there until a run succeeds; the platform and the other Solutions stay migrated, and phase 5 still runs |
 | 5. activate | Warns about channels no installed connector serves, publishes the console UI and caches the Solution catalog | — |

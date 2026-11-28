@@ -74,13 +74,25 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
   and `registerCommand` for `extra.fapost.command_types` / `extra.fapost.commands` (`adr-20261127-solution-chat-commands`), and its factory
   adds the Solution's state namespace (its id) to Flow's `StateNamespaceRegistry` when the manifest says
   `state: true` (`adr-20261113-solution-node-types-and-state-namespace`); every other call, an undeclared id or
-  type and a duplicate throw at boot. Whether an action may run for a tenant is asked per call through the Flow port
-  `SolutionAvailabilityInterface` (`solution_inactive`). A `fapost-solution` package may carry no `extra.laravel.providers` entry at all (an empty
+  type and a duplicate throw at boot (and degrade that Solution, below). Whether an action may run for a tenant is asked per call through the Flow port
+  `SolutionAvailabilityInterface` (`solution_inactive`, `solution_degraded`). A `fapost-solution` package may carry no `extra.laravel.providers` entry at all (an empty
   list is fine): the manifest rejects any entry, in any spelling, because package discovery would boot it
   whether or not its manifest holds up.
-  It wraps each provider in `booting`/`booted` callbacks that open and close the console registry for that
-  Solution's id, and freezes the registry once the application has booted (`solutions.freeze_console_registry`,
+  It binds each provider's `boot` method to `Providers/SolutionBootGuard`, which opens and closes the console registry for that
+  Solution's id around the real `boot()`, and freezes the registry once the application has booted (`solutions.freeze_console_registry`,
   off in `phpunit.xml` only, because tests register fixture Solutions after boot).
+- Boot failure isolation (`adr-20261128-solution-boot-failure-isolation`): whatever a Solution's provider throws in
+  `register()`, `registerExtensionsWith()` (registrar refusals included) or `boot()` degrades that Solution alone, in that
+  process. `Services/DegradedSolutions` (process singleton, first failure per id: `DTO/SolutionBootFailure` with
+  `Enums/SolutionBootPhase`) records it; a failure in the extensions or the boot phase (its own `booting()`/`booted()`
+  callbacks included, run by `SolutionBootGuard`) withdraws everything the Solution registered (actions, node, trigger and
+  command action types, chat commands, its state namespace; `SolutionRegistrarFactoryInterface::withdraw()`) and drops its
+  console declarations (`ConsoleExtensionRegistry::discard()`); an unregistered id whose prefix is a degraded Solution's
+  still answers `solution_degraded`. `ActiveSolutions` leaves it out for every tenant (`isDegraded()`, `bootFailureOf()`);
+  nothing is stored. It is reported (`Exceptions/SolutionBootFailedException`) at most once per Solution and error every
+  10 minutes; the screen's card carries `degraded`, `solutions:list` shows `degraded`, `RunsSolutionJob` postpones its jobs
+  while it would be active for the tenant (limit 48), and `platform:update` phase 2 refuses it. Connectors are not isolated. Proof: `SolutionRegistrationBootTest`
+  (the `broken` fixture, `tests/Fixtures/Solution/BrokenServiceProvider.php`, in each phase) and `SolutionLifecycleTest`.
 - Connectors (`adr-20261016-connector-package-type`, experimental): packages of `type: fapost-connector`
   are found by the same `InstalledPackagesReader` scan; `SolutionManifestValidator` skips them silently,
   `ConnectorManifestValidator` applies Foundation's `ConnectorManifestParser`, then checks the provider
@@ -147,7 +159,9 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
   `solution_schemas.migrations_digest` equals it. `SolutionSchemas::bringCurrent()` is the only caller of `Contracts/SolutionMigratorInterface`
   (`Infrastructure/DatabaseSolutionMigrator`: every pending file, the journal `solution_migrations` and the footprint `solution_schemas`
   in one transaction on the tenant connection, an advisory lock on PostgreSQL, `up()` only, no connection of its own).
-  - Activation migrates before it stores (a granted Solution too); `SolutionMigrationFailedException` refuses it.
+  - Activation migrates before it stores (a granted Solution too); `SolutionMigrationFailedException` refuses it. A Solution
+    degraded in the process is not migrated: only the intent is stored, `solutions:migrate` skips it with a line and
+    `PrepareSolutionSchemaJob` returns (`adr-20261128-solution-boot-failure-isolation`).
   - `solutions:migrate` (run by `platform:update` through `ArtisanPlatformMigrator`, also after a failed tenant) keeps current only
     `SolutionSchemas::idsToKeepCurrent()` (footprint or stored active), and never asks the operator; with `--tenant` it also
     prepares the tenant's effectively active ones.
@@ -160,7 +174,8 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
 - Background jobs of a Solution (`adr-20261116-solution-jobs`, Foundation 0.39, experimental): a job extends `SolutionJob` and is
   queued only through `SolutionQueueInterface` (`App\Infrastructure\Solution\CoreSolutionQueue`: tenant stamp, ownership by the
   class file's package, scalar-only properties, timeout ≤ 1500 s, queue `solution-jobs.<id>` on `redis-long`). Every job runs behind
-  `RunsSolutionJob` (final `middleware()`): tenant gone → drop, stopped → copy in an hour, inside the tenant: inactive → drop, not
+  `RunsSolutionJob` (final `middleware()`): tenant gone → drop, stopped → copy in an hour, inside the tenant: degraded in this
+  process but on for the tenant → a copy in a minute (counted), inactive → drop, not
   ready → preparation queued and a copy in a minute (48 such postponements at most; a stopped tenant's are unlimited). Queue
   attributes, a `queue()` method, a `middleware` property and `ShouldBeUnique` are refused at dispatch. `SolutionQueues` fills Horizon's `solution-jobs`
   supervisor from the catalog at boot and removes it when nothing is installed.

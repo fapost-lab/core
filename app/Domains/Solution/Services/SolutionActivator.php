@@ -41,7 +41,7 @@ final class SolutionActivator
     /**
      * Brings the Solution's tables in the tenant's schema current before it is turned on, so a failed migration refuses
      * the activation and nothing is stored. A granted Solution is prepared here too: its admin pressing the button is the
-     * one moment it has.
+     * one moment it has. A Solution that failed to boot in this process is not migrated: only the intent is stored.
      *
      * @throws SolutionNotInstalledException when the Solution is not installed with a valid manifest
      * @throws SolutionNotEntitledException when the operator does not entitle the tenant to it
@@ -64,7 +64,11 @@ final class SolutionActivator
             throw SolutionNotEntitledException::forId($solutionId);
         }
 
-        $this->schemas->bringCurrent($solutionId);
+        // A Solution that failed to boot in this process runs none of its code here, its migrations included: the intent is
+        // stored, and its tables are prepared once a healthy process meets it (solution_not_ready, or solutions:migrate).
+        if (!$this->active->isDegraded($solutionId)) {
+            $this->schemas->bringCurrent($solutionId);
+        }
 
         if ($entitlement->isGranted($solutionId)) {
             return ActivationChange::Unchanged;

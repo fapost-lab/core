@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Domains\Solution;
 
+use App\Domains\Flow\Contracts\SolutionAvailabilityInterface;
 use App\Domains\Solution\Contracts\SolutionActivationStoreInterface;
 use App\Domains\Solution\DTO\ActivationActor;
+use App\Domains\Solution\Enums\SolutionBootPhase;
 use App\Domains\Solution\Services\ActiveSolutions;
+use App\Domains\Solution\Services\DegradedSolutions;
 use App\Domains\Solution\Services\SolutionActivator;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use App\Domains\Tenancy\Exceptions\TenantNotResolvedException;
 use App\Domains\Tenancy\Services\TenantSwitcher;
 use App\Domains\Tenancy\ValueObjects\RuntimeTenant;
+use RuntimeException;
 use Tests\Support\InMemorySolutionActivationStore;
 use Tests\Support\InstallsFakeSolutions;
 use Tests\TestCase;
@@ -78,6 +82,26 @@ final class ActiveSolutionsTest extends TestCase
             $this->assertFalse($active->isActive('gone'));
             $this->assertFalse($active->isActive('survey'), 'Installed but never activated.');
         });
+    }
+
+    public function test_a_solution_that_failed_to_boot_in_this_process_is_inactive_for_every_tenant_and_says_why(): void
+    {
+        $this->store->active['tenant-alpha'] = ['feedback', 'survey'];
+        $this->store->active['tenant-beta']  = ['feedback'];
+        $this->app->make(DegradedSolutions::class)->record('feedback', SolutionBootPhase::Boot, new RuntimeException('no config'));
+
+        $this->inTenant($this->alpha, function (): void {
+            $active = $this->app->make(ActiveSolutions::class);
+
+            $this->assertSame(['survey'], $active->ids());
+            $this->assertTrue($active->isDegraded('feedback'));
+            $this->assertFalse($active->isDegraded('survey'));
+            $this->assertSame('no config', $active->bootFailureOf('feedback')?->message);
+        });
+
+        $this->inTenant($this->beta, fn () => $this->assertSame([], $this->app->make(ActiveSolutions::class)->ids()));
+        // A process-wide fact: it needs no tenant.
+        $this->assertTrue($this->app->make(SolutionAvailabilityInterface::class)->isDegraded('feedback'));
     }
 
     public function test_the_package_coming_back_activates_it_again_where_the_tenant_left_it_on(): void

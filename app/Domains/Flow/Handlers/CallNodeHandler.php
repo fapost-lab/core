@@ -107,6 +107,8 @@ final class CallNodeHandler extends AbstractVersionedHandler implements Declares
 
     private const string ERROR_SOLUTION_NOT_READY = 'solution_not_ready';
 
+    private const string ERROR_SOLUTION_DEGRADED = 'solution_degraded';
+
     private const string HANDLE_SUCCESS = 'success';
     private const string HANDLE_ERROR   = 'error';
 
@@ -320,7 +322,7 @@ final class CallNodeHandler extends AbstractVersionedHandler implements Declares
             // The flow log keeps only this field; without it the author would not see why the call was refused.
             errorMessage: $mappingFails
                 ? self::ERROR_MAPPING_MISSING . ': ' . implode(', ', $missing)
-                : (in_array($result->errorCode, [self::ERROR_SOLUTION_INACTIVE, self::ERROR_SOLUTION_NOT_READY], true)
+                : (in_array($result->errorCode, [self::ERROR_SOLUTION_INACTIVE, self::ERROR_SOLUTION_NOT_READY, self::ERROR_SOLUTION_DEGRADED], true)
                     ? $result->errorCode . ': ' . (is_string($result->metadata['solution_id'] ?? null) ? $result->metadata['solution_id'] : 'unknown')
                     : null),
             trace: $this->trace($transportId, $request, $outcome),

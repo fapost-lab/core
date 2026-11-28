@@ -15,6 +15,10 @@ reviewed_at: 2026-11-27
 ---
 # Solutions add chat command action types and ready-made chat commands through Foundation; Core matches them per tenant between the tenant's and the built-in commands and carries out the outcome a Solution returns
 
+> Amended 2026-11-28 by `adr-20261128-solution-boot-failure-isolation`: a refused command or command-type registration
+> (a duplicate or an undeclared name inside one Solution) no longer fails the boot; it degrades that Solution alone, its
+> registrations are withdrawn, and `platform:update` still exits 1 on it.
+
 ## Context
 
 ADR-09 (`adr-09-message-routing-concurrency`, § Global Commands) left "module-registered commands" for V1.x: a

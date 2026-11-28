@@ -13,6 +13,8 @@ use App\Domains\Solution\Contracts\SolutionRegistrarFactoryInterface;
 use App\Domains\Solution\Contracts\SolutionSchemaStoreInterface;
 use App\Domains\Solution\DTO\InstalledConnector;
 use App\Domains\Solution\DTO\InstalledSolution;
+use App\Domains\Solution\Enums\SolutionBootPhase;
+use App\Domains\Solution\Exceptions\SolutionBootFailedException;
 use App\Domains\Solution\Infrastructure\CacheSolutionGrantSnapshotStore;
 use App\Domains\Solution\Infrastructure\CoreInstalledSolutionCatalog;
 use App\Domains\Solution\Infrastructure\DatabaseSolutionMigrator;
@@ -21,6 +23,7 @@ use App\Domains\Solution\Infrastructure\EloquentSolutionSchemaStore;
 use App\Domains\Solution\Infrastructure\SolutionGrantCacheForgetter;
 use App\Domains\Solution\Services\ActiveSolutions;
 use App\Domains\Solution\Services\AllSolutionsEntitled;
+use App\Domains\Solution\Services\DegradedSolutions;
 use App\Domains\Solution\Services\InstalledConnectors;
 use App\Domains\Solution\Services\InstalledPackagesReader;
 use App\Domains\Solution\Services\InstalledSolutions;
@@ -48,6 +51,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
+use Throwable;
 
 /**
  * Wires the Solution domain and boots the service provider of every installed connector and Solution with a valid
@@ -56,9 +60,16 @@ use LogicException;
  *
  * Around each Solution provider's `boot()` the console registry is opened for that Solution's id and closed again, so
  * every console declaration is bound to the Solution that made it; after the application booted the registry is frozen.
+ *
+ * Whatever a Solution's provider throws — in its `register()`, in `registerExtensionsWith()` (the registrar's refusals
+ * included) or in its `boot()` — degrades that Solution alone ({@see DegradedSolutions}): it is skipped for the rest of
+ * the boot, what it registered or declared is taken back, it runs nothing in this process, and the exception is
+ * reported. `platform:update` still refuses it. A connector's exception, or Core's own, still stops the process.
  */
 final class SolutionServiceProvider extends ServiceProvider
 {
+    public const int REPORT_EVERY_SECONDS = 600;
+
     public function register(): void
     {
         // Depend on the image alone, never on a tenant, so a process may keep them.
@@ -71,6 +82,9 @@ final class SolutionServiceProvider extends ServiceProvider
         $this->app->singletonIf(InstalledSolutions::class);
         $this->app->singletonIf(InstalledConnectors::class);
         $this->app->singletonIf(ConsoleExtensionRegistry::class);
+        // Which Solutions failed to boot in this process: image and process only, never a tenant (like the catalog).
+        $this->app->singletonIf(DegradedSolutions::class);
+        $this->app->singletonIf(SolutionBootGuard::class);
         $this->app->singletonIf(ConsoleExtensionsInterface::class, static fn (Application $app): ConsoleExtensionRegistry => $app->make(ConsoleExtensionRegistry::class));
         // The web root is read when the publisher is made, so a test can point it elsewhere first.
         $this->app->bindIf(SolutionUiPublisher::class, static fn (Application $app): SolutionUiPublisher => new SolutionUiPublisher(
@@ -122,13 +136,7 @@ final class SolutionServiceProvider extends ServiceProvider
         $solutions = $this->app->make(InstalledSolutions::class)->all();
 
         foreach ($solutions as $solution) {
-            $provider = $this->app->resolveProvider($solution->provider);
-            $id       = $solution->id;
-
-            $provider->booting(fn () => $this->app->make(ConsoleExtensionRegistry::class)->enter($id));
-            $provider->booted(fn () => $this->app->make(ConsoleExtensionRegistry::class)->leave());
-
-            $this->app->register($provider);
+            $this->registerSolution($solution);
         }
 
         // Runs after every provider's register() and before the first boot(): the registries are bound
@@ -155,7 +163,36 @@ final class SolutionServiceProvider extends ServiceProvider
             if ((bool) config('solutions.freeze_console_registry', true)) {
                 $this->app->make(ConsoleExtensionRegistry::class)->freeze();
             }
+
+            $this->reportDegraded();
         });
+    }
+
+    /**
+     * Reports each Solution that failed to boot, at most once per Solution and error every ten minutes: PHP-FPM boots the
+     * application on every request, and the same failure would otherwise be reported for each of them.
+     */
+    public function reportDegraded(): void
+    {
+        foreach ($this->app->make(DegradedSolutions::class)->all() as $failure) {
+            $key = sprintf('fapost:solution-degraded:%s:%s', $failure->solutionId, hash('xxh128', $failure->phase->value . '|' . $failure->exceptionClass . '|' . $failure->message));
+
+            try {
+                $first = $this->app->make('cache')->store()->add($key, true, self::REPORT_EVERY_SECONDS);
+            } catch (Throwable) {
+                $first = true;
+            }
+
+            if (!$first) {
+                continue;
+            }
+
+            // A reporter that fails must not take down the boot it reports on.
+            try {
+                report(SolutionBootFailedException::from($failure));
+            } catch (Throwable) {
+            }
+        }
     }
 
     /**
@@ -184,8 +221,9 @@ final class SolutionServiceProvider extends ServiceProvider
     }
 
     /**
-     * Gives every Solution its own registrar and lets it register its extensions. A violation is an
-     * exception: the process does not start, so it surfaces on `platform:update` and at deploy, not at a client.
+     * Gives every Solution its own registrar and lets it register its extensions. Whatever one of them throws, a
+     * registrar's refusal included, degrades that Solution alone: everything it registered is withdrawn, so it leaves
+     * no entry behind, and the next Solution registers as usual. `platform:update` reports it and exits 1.
      *
      * @param  list<InstalledSolution>  $solutions
      */
@@ -197,20 +235,74 @@ final class SolutionServiceProvider extends ServiceProvider
             return;
         }
 
-        $factory = $this->app->make(SolutionRegistrarFactoryInterface::class);
+        $factory  = $this->app->make(SolutionRegistrarFactoryInterface::class);
+        $degraded = $this->app->make(DegradedSolutions::class);
 
         foreach ($solutions as $solution) {
-            $provider = $this->app->getProvider($solution->provider);
-
-            if (!$provider instanceof AbstractSolutionServiceProvider) {
-                throw new LogicException(sprintf('Solution "%s" (%s): provider %s is not registered.', $solution->id, $solution->package, $solution->provider));
+            // It failed to register: there is no provider to ask.
+            if ($degraded->has($solution->id)) {
+                continue;
             }
 
-            $provider->registerExtensionsWith($factory->forSolution($solution));
+            $provider = null;
+
+            try {
+                $provider = $this->app->getProvider($solution->provider);
+
+                if (!$provider instanceof AbstractSolutionServiceProvider) {
+                    throw new LogicException(sprintf('Solution "%s" (%s): provider %s is not registered.', $solution->id, $solution->package, $solution->provider));
+                }
+
+                $provider->registerExtensionsWith($factory->forSolution($solution));
+
+                // A booting() callback added here would otherwise run in Laravel's walk, before the guard and its window.
+                if (!$this->app->isBooted()) {
+                    $this->app->make(SolutionBootGuard::class)->adoptBootingCallbacks($provider);
+                }
+            } catch (Throwable $exception) {
+                $factory->withdraw($solution);
+
+                // Its booting() callbacks, those registerExtensions() added before it threw included, must not run: Laravel
+                // calls them before boot(), where the guard would only find the Solution degraded.
+                if ($provider instanceof AbstractSolutionServiceProvider) {
+                    $this->app->make(SolutionBootGuard::class)->dropBootingCallbacks($provider);
+                }
+
+                // Nothing is declared yet in a normal boot; an application booted before this Solution was added has run its boot() already.
+                $this->app->make(ConsoleExtensionRegistry::class)->discard($solution->id);
+                $degraded->record($solution->id, SolutionBootPhase::Extensions, $exception);
+            }
         }
 
         // Registration builds a throwaway handler per action, outside any tenant, and its scoped dependencies
         // would otherwise stay in the container for the rest of a PHP-FPM request.
         $this->app->forgetScopedInstances();
+    }
+
+    /**
+     * Registers one Solution's provider. Its `boot` method is bound to {@see SolutionBootGuard::boot()} first, so that
+     * Laravel's own boot of every provider runs it inside the console registry's window and catches what it throws.
+     */
+    private function registerSolution(InstalledSolution $solution): void
+    {
+        try {
+            $provider = $this->app->resolveProvider($solution->provider);
+
+            if (!$provider instanceof AbstractSolutionServiceProvider) {
+                throw new LogicException(sprintf('Solution "%s" (%s): provider %s does not extend %s.', $solution->id, $solution->package, $solution->provider, AbstractSolutionServiceProvider::class));
+            }
+
+            $guard = $this->app->make(SolutionBootGuard::class);
+            $guard->guard($provider, $solution);
+            $this->app->bindMethod([$provider::class, 'boot'], static fn (AbstractSolutionServiceProvider $booting) => $guard->boot($booting));
+
+            $this->app->register($provider);
+
+            if (!$this->app->isBooted()) {
+                $guard->adoptBootingCallbacks($provider);
+            }
+        } catch (Throwable $exception) {
+            $this->app->make(DegradedSolutions::class)->record($solution->id, SolutionBootPhase::Register, $exception);
+        }
     }
 }

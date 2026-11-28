@@ -7,6 +7,8 @@ namespace Tests\Feature\Domains\Solution;
 use App\Domains\Solution\Contracts\SolutionActivationStoreInterface;
 use App\Domains\Solution\DTO\ActivationActor;
 use App\Domains\Solution\Enums\SolutionActivationStatus;
+use App\Domains\Solution\Enums\SolutionBootPhase;
+use App\Domains\Solution\Services\DegradedSolutions;
 use App\Domains\Solution\Services\SolutionSchemas;
 use App\Domains\Tenancy\Contracts\TenantRepositoryInterface;
 use App\Domains\Tenancy\Services\TenantSwitcher;
@@ -17,6 +19,7 @@ use Fapost\Foundation\Solution\Enums\SolutionGrantSource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\PendingCommand;
+use RuntimeException;
 use Tests\Feature\FeatureTestCase;
 use Tests\Support\FakeSolutionEntitlement;
 use Tests\Support\InstallsMigratingSolutions;
@@ -218,6 +221,26 @@ final class MigrateSolutionsCommandTest extends FeatureTestCase
         $this->migrate(['--tenant' => 'main'])->expectsOutputToContain('✘ main alpha')->assertExitCode(1);
 
         $this->assertSame([], $this->footprints());
+    }
+
+    public function test_a_solution_that_failed_to_boot_in_this_process_is_skipped_with_a_line_and_the_others_migrate(): void
+    {
+        $this->storeActive('alpha');
+        $this->storeActive('beta');
+        $this->app->make(DegradedSolutions::class)->record('alpha', SolutionBootPhase::Boot, new RuntimeException('Broken.'));
+
+        $this->migrate()
+            ->expectsOutputToContain('- main alpha: skipped, the Solution failed to boot in this process')
+            ->expectsOutputToContain('✔ main beta: ' . self::CREATE_ITEMS)
+            ->assertExitCode(0);
+
+        $this->assertFalse(Schema::hasTable('alpha_items'));
+        $this->assertTrue(Schema::hasTable('beta_items'));
+
+        $this->migrate(['--tenant' => 'main', '--solution' => 'alpha'])
+            ->expectsOutputToContain('- main alpha: skipped')
+            ->assertExitCode(0);
+        $this->assertFalse(Schema::hasTable('alpha_items'));
     }
 
     public function test_an_unknown_tenant_fails(): void

@@ -36,6 +36,15 @@ final readonly class ContainerSolutionAvailability implements SolutionAvailabili
     }
 
     /**
+     * Asks {@see ActiveSolutions}, the one reader of what may run; the answer is the process's, not the tenant's, so no
+     * tenant is needed.
+     */
+    public function isDegraded(string $solutionId): bool
+    {
+        return $this->container->make(ActiveSolutions::class)->isDegraded($solutionId);
+    }
+
+    /**
      * A Solution whose tables are missing or behind in the tenant's schema is not ready; asking has them prepared on
      * the queue ({@see SolutionPreparation}) and never runs DDL here, on a step.
      */

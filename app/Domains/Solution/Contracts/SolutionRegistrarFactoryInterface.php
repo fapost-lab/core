@@ -17,4 +17,10 @@ use Fapost\Foundation\Contracts\CoreRegistrarInterface;
 interface SolutionRegistrarFactoryInterface
 {
     public function forSolution(InstalledSolution $solution): CoreRegistrarInterface;
+
+    /**
+     * Takes back everything the Solution registered through its registrar, so a Solution whose registration failed
+     * half-way leaves no entry behind. Called only before the registries freeze.
+     */
+    public function withdraw(InstalledSolution $solution): void;
 }

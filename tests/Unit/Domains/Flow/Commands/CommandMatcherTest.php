@@ -193,6 +193,14 @@ final class CommandMatcherTest extends TestCase
             /** @var list<string> */
             public array $available = [];
 
+            public function isDegraded(string $solutionId): bool
+            {
+
+                return false;
+
+            }
+
+
             public function isAvailable(?string $solutionId): bool
             {
                 return null === $solutionId || in_array($solutionId, $this->available, true);

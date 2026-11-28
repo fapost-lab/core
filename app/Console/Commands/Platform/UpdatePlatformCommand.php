@@ -19,6 +19,7 @@ use App\Domains\Solution\DTO\InstalledConnector;
 use App\Domains\Solution\DTO\InstalledSolution;
 use App\Domains\Solution\DTO\SolutionDiscovery;
 use App\Domains\Solution\DTO\SolutionViolation;
+use App\Domains\Solution\Services\ActiveSolutions;
 use App\Domains\Solution\Services\PublishedSolutionUi;
 use App\Domains\Solution\Services\SolutionCache;
 use App\Domains\Solution\Services\SolutionDiscoverer;
@@ -34,7 +35,8 @@ use Illuminate\Database\Migrations\Migrator;
  *
  * 1. Validate: the manifests and the console UI (`fapost-ui.json`, the files it lists, the components the Solution's
  *    PHP declarations name). A failure stops the command before the database, `public/` or the cache is touched.
- * 2. Boot validation: the registries this process built when it booted hold what the manifests declare (actions, node
+ * 2. Boot validation: every Solution booted in this process (one whose provider threw is degraded and refused here,
+ *    with its phase and error), the registries this process built when it booted hold what the manifests declare (actions, node
  *    types, channel types), and no extension registered a migration path with Laravel's migrator (`loadMigrationsFrom()`
  *    would run it on the landlord, where no extension keeps tables; a Solution declares `extra.fapost.migrations`).
  *    It needs no database, so a failure here also touches nothing. `--validate-only` stops after this phase, so an
@@ -81,6 +83,7 @@ final class UpdatePlatformCommand extends Command
         ConnectorChannels $connectorChannels,
         UnservedChannelsFinderInterface $unserved,
         Migrator $schemaMigrator,
+        ActiveSolutions $active,
     ): int {
         $this->phase(1, 'manifests and console UI');
 
@@ -129,6 +132,14 @@ final class UpdatePlatformCommand extends Command
         $this->reportConnectors($all->connectors);
 
         $this->phase(2, 'registries and migration paths');
+
+        // A Solution whose provider threw while this command booted is degraded, which keeps a running installation up;
+        // an update does not get past it.
+        $bootFailures = $this->bootFailures($discovery, $active);
+
+        if ([] !== $bootFailures) {
+            return $this->refuse(2, sprintf('%d Solution(s) failed to boot. Nothing was changed.', count($bootFailures)), $bootFailures);
+        }
 
         $unregistered = [
             ...$this->unregisteredActions($discovery, $actions, $nodes),
@@ -262,6 +273,26 @@ final class UpdatePlatformCommand extends Command
         sort($ids);
 
         return $ids;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function bootFailures(SolutionDiscovery $discovery, ActiveSolutions $active): array
+    {
+        $packages = [];
+
+        foreach ($discovery->valid as $solution) {
+            $packages[$solution->id] = $solution->package;
+        }
+
+        $lines = [];
+
+        foreach ($active->bootFailures() as $id => $failure) {
+            $lines[] = sprintf('%s: boot failed (%s): %s: %s', $packages[$id] ?? $id, $failure->phase->value, $failure->exceptionClass, $failure->message);
+        }
+
+        return $lines;
     }
 
     /**

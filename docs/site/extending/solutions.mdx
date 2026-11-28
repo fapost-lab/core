@@ -114,7 +114,8 @@ own schema, so it goes with the tenant's backup and is removed with the tenant.
   [Solution entitlement](/reference/foundation-contracts#solution-entitlement). Remove the package, break its
   manifest or lose the grant or the entitlement, and it is inactive; bring it back and it is active again. Nothing
   is written in between, and your Solution learns of it only as `solution_inactive`, or as `solution_not_ready` while the tenant's tables
-  are still being prepared (see [Tenant migrations](#tenant-migrations)).
+  are still being prepared (see [Tenant migrations](#tenant-migrations)). One that [failed to boot](#if-your-solution-fails-to-boot)
+  is not active for any tenant.
 - **Do not rely on the moment of activation.** A grant turns a Solution on and off with no call into your code, and
   Core does not call `onActivate()` or `onDeactivate()`. Create your tables with the migrations declared in the manifest: Core applies them in a tenant's
   schema when the Solution starts running there (activation, or the first use of a granted Solution) and keeps
@@ -210,8 +211,9 @@ still runs.
 
 **When they run**, in a tenant's own schema:
 
-- **On activation.** The migrations run before the activation is stored. If one fails, the activation is
-  refused and nothing is stored: the console says the Solution's data could not be set up, the cause goes to the
+- **On activation.** The migrations run before the activation is stored, except for a Solution that
+  [failed to boot](#if-your-solution-fails-to-boot): then only the choice is stored, and its tables come once a
+  process boots it cleanly. If one fails, the activation is refused and nothing is stored: the console says the Solution's data could not be set up, the cause goes to the
   application log, and `solutions:activate` prints it.
 - **On the first use of a granted Solution.** A Solution the operator grants has no activation moment. Until its
   tables are prepared, a step or call answers `solution_not_ready`, console pages show that the Solution is
@@ -329,9 +331,9 @@ Core calls `registerExtensions()` once per process, with a registrar of your own
 provider's `register()` and before any `boot()`. So it runs before your `bootSolution()` and before
 the registries close. The provider never fetches a registrar itself.
 
-**Registration is strict and fails the boot.** The process does not start (so `platform:update`
-fails on the deploy, not at a customer), and the message names the Solution, the package, the action
-and the class, when:
+**Registration is strict.** Your Solution [fails to boot](#if-your-solution-fails-to-boot): nothing it
+registered is kept, it runs nothing, `platform:update` fails on the deploy rather than at a customer, and the
+message names the Solution, the package, the action and the class, when:
 
 - the action id is not listed in `extra.fapost.actions`;
 - the id is already registered (two handlers, or a Solution and Core);
@@ -360,7 +362,8 @@ with a contact that does not exist. In a flow started by a schedule, a webhook, 
 **Activation is checked on every call.** The action of a Solution the tenant has not activated, or has
 just deactivated, is refused: the `call` node takes its `error` handle with
 `error_code = solution_inactive`, the flow log shows `solution_inactive: <solution id>` on the block,
-and your handler is not built or called. While the tenant's tables for an active Solution are still being
+and your handler is not built or called. A Solution that [failed to boot](#if-your-solution-fails-to-boot) is refused the
+same way with `solution_degraded`, for every tenant. While the tenant's tables for an active Solution are still being
 prepared, the call is refused the same way with `error_code = solution_not_ready` (the log shows
 `solution_not_ready: <solution id>`); the preparation is queued automatically. A session that is running when a Solution is deactivated is
 not failed: its next `call` to that Solution takes the `error` handle. The builder lists the actions
@@ -395,20 +398,20 @@ protected function registerExtensions(CoreRegistrarInterface $registrar): void
 **Where it appears in the palette.** `category()` decides the group: a value of
 `Fapost\Foundation\Flow\Enums\NodeCategory` (`Conversation`, `Logic`, `Data`, `Contact`,
 `Integration`, `AI`) puts the node into that group of Core, and your Solution's id puts it into a group
-of its own, labelled with your manifest `name`. Anything else fails the boot.
+of its own, labelled with your manifest `name`. Anything else makes your Solution fail to boot.
 
 **Versions.** A node type is versioned like Core's: the engine resolves `type@version`, a saved node
 keeps its version forever, and a breaking change is a new version registered beside the old one,
 which stays registered — see [Versioning](/extending/flow-nodes/versioning).
 
-**Registration fails the boot**, as for actions, when the type is not listed in `extra.fapost.nodes`,
+**Your Solution fails to boot**, as for actions, when the type is not listed in `extra.fapost.nodes`,
 is already registered, does not start with your id, the class does not implement
 `NodeHandlerInterface`, or `category()` is neither a `NodeCategory` value nor your id. A type listed
 in the manifest that no handler registers is reported by `platform:update` and exits with code 1.
 
 **Activation is checked on every step.** A node of a Solution the tenant has not activated is not
 run: the engine does not build your handler, the node takes its `error` handle, and the flow log shows
-`solution_inactive: <solution id>`. While the tenant's tables are being prepared it takes the same handle with
+`solution_inactive: <solution id>` (`solution_degraded: <solution id>` when it failed to boot). While the tenant's tables are being prepared it takes the same handle with
 `solution_not_ready: <solution id>`; the preparation is queued automatically. A node whose Solution is no longer installed takes the same handle
 with `solution_not_installed: <solution id>`; when the installed Solution no longer ships the version the node was saved with, it is `solution_version_missing: <solution id>`. So give every node an `error` handle; publishing warns
 when it is not connected, and without an edge the session simply ends there. The builder offers your
@@ -502,7 +505,8 @@ called and the contact gets the assistant's busy message.
 
 Registration follows the same strict rules as actions: an undeclared type or command, a duplicate, a class that does
 not implement the interface, a command taking `start_flow` or a type that is not yours, or a config your own type
-refuses fails the boot; a declared type or command you never register fails `platform:update`.
+refuses makes your Solution [fail to boot](#if-your-solution-fails-to-boot); a declared type or command you never
+register fails `platform:update`.
 
 In the assistant's settings, staff pick your type for a command and fill in its config in a form built from
 `configSchema()`. The form edits `string`, `text`, `number`, `boolean`, `enum` and `enum-cards` fields and honours
@@ -522,6 +526,33 @@ own node types may write it, through `stateChanges`; anyone may read it in templ
 Your actions do not write it: what an action returns reaches the flow through the `call` node's
 mapping, into `flow.*` or `call.*`. Values a session already holds stay there when the Solution is
 turned off.
+
+## If your Solution fails to boot
+
+Whatever your provider throws — in `registerBindings()`, in `registerExtensions()` (a refused registration
+included), in `bootSolution()` or in a callback you gave its own `booting()` or `booted()` — takes down your Solution
+only, never the installation. A closure you hand to the application itself (`$this->app->booted(...)`) is not covered. Core catches it,
+reports it to the application log with your id and the phase, and marks your Solution **degraded** in that
+process:
+
+- Core calls none of your code there, for any tenant: a `call` to your action or a step of your node takes the `error`
+  handle with `solution_degraded: <solution id>`, your trigger types start no run, and your queued jobs wait a
+  minute at a time (at most 48 times, then they are dropped with a log line);
+- what you registered is taken back, so it leaves no half-registered actions, node types or trigger types, and
+  what you declared for the console is dropped. What your provider did with Laravel itself before it threw —
+  container bindings, routes loaded with `loadRoutesFrom()`, event listeners, commands — cannot be taken back and
+  stays in that process, so throw before you set any of it up;
+- every other Solution, every flow that does not reach your steps and the console keep working. A session already
+  running is not cut off: it takes the `error` handle at your next step;
+- the activation screen shows **Failed to load** with the error, and `solutions:list` shows `degraded`. Nothing is
+  written: what the tenants turned on stays on, and the next process that boots your Solution cleanly runs it again;
+- your migrations do not run there either. Turning your Solution on stores the choice only, and `solutions:migrate`
+  skips it with a line saying so. The tables come once a process boots it cleanly: `platform:update` (or
+  `solutions:migrate`) keeps every Solution a tenant turned on current, and the first step that finds them missing
+  queues their preparation;
+- `platform:update` refuses the update in its boot validation phase, naming the package, the phase and the error.
+
+A connector that fails to boot still stops the process: it brings channels for the whole installation.
 
 ## What a Solution typically contains
 

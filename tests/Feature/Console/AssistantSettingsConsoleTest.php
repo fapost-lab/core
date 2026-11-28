@@ -648,6 +648,14 @@ final class AssistantSettingsConsoleTest extends FeatureTestCase
             $this->availability = new class () implements SolutionAvailabilityInterface {
                 public bool $available = true;
 
+                public function isDegraded(string $solutionId): bool
+                {
+
+                    return false;
+
+                }
+
+
                 public function isAvailable(?string $solutionId): bool
                 {
                     return $this->available;

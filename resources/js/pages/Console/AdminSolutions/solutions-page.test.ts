@@ -55,6 +55,7 @@ const translations = {
         off_note: 'Not available for your plan.',
         unavailable_note: 'Plan could not be checked.',
       },
+      degraded: { badge: 'Failed to load', note: 'Runs nothing until fixed. Error: :reason' },
       grant: {
         plan_badge: 'Included in your plan',
         addon_badge: 'Add-on',
@@ -93,6 +94,7 @@ function solution(over: Partial<SolutionRow> = {}): SolutionRow {
     entitlement: { state: 'entitled', paused: false, action: null },
     grant: null,
     offer: null,
+    degraded: null,
     urls: { activate: '/admin/solutions/feedback/activate', deactivate: '/admin/solutions/feedback/deactivate', connect: '/admin/solutions/feedback/connect' },
     ...over,
   }
@@ -136,6 +138,23 @@ describe('solutions page', () => {
     expect(link.attributes('target')).toBe('_blank')
     expect(link.attributes('rel')).toBe('noopener noreferrer')
     expect(link.text()).toBe('Find more Solutions')
+  })
+
+  it('marks a Solution that failed to load, says why, and still lets a turned-on one be turned off', () => {
+    const card = mountPage([solution({ degraded: { phase: 'boot', reason: 'RuntimeException: no config', on: true } })]).get('[data-test="solution-feedback"]')
+
+    expect(card.get('[data-test="state"]').text()).toBe('Off')
+    expect(card.get('[data-test="degraded-badge"]').text()).toBe('Failed to load')
+    expect(card.get('[data-test="degraded-note"]').text()).toBe('Runs nothing until fixed. Error: RuntimeException: no config')
+    expect(card.find('[data-test="deactivate"]').exists()).toBe(true)
+    expect(card.find('[data-test="activate"]').exists()).toBe(false)
+  })
+
+  it('offers Turn on for a Solution that failed to load and was never turned on', () => {
+    const card = mountPage([solution({ degraded: { phase: 'register', reason: 'LogicException: x', on: false } })]).get('[data-test="solution-feedback"]')
+
+    expect(card.find('[data-test="degraded-badge"]').exists()).toBe(true)
+    expect(card.find('[data-test="activate"]').exists()).toBe(true)
   })
 
   it('shows no link when the server gives no address', () => {

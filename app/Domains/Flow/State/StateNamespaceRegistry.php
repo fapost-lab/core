@@ -73,4 +73,16 @@ final class StateNamespaceRegistry implements StateNamespacesInterface
     {
         $this->frozen = true;
     }
+
+    /**
+     * Takes the namespace back from a Solution whose boot failed. Refused once frozen, like a registration.
+     */
+    public function forgetSolutionNamespace(string $solutionId): void
+    {
+        if ($this->frozen) {
+            throw new LogicException('Cannot remove state namespaces after boot.');
+        }
+
+        unset($this->owners[$solutionId]);
+    }
 }

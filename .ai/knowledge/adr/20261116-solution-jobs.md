@@ -12,9 +12,12 @@ paths:
   - app/Infrastructure/Solution/SolutionQueues.php
   - app/Providers/HorizonServiceProvider.php
   - config/horizon.php
-summary: "A Solution queues jobs only through Core's SolutionQueueInterface (Foundation 0.39 SolutionJob with final handle/middleware): tenant stamp, ownership by package path, scalar-only payload, timeout ≤ 1500 s, queue solution-jobs.<id> on redis-long with a Horizon supervisor built from the catalog; RunsSolutionJob drops or postpones (no attempt spent) when the tenant is gone/stopped or the Solution inactive/not ready"
+summary: "A Solution queues jobs only through Core's SolutionQueueInterface (Foundation 0.39 SolutionJob with final handle/middleware): tenant stamp, ownership by package path, scalar-only payload, timeout ≤ 1500 s, queue solution-jobs.<id> on redis-long with a Horizon supervisor built from the catalog; RunsSolutionJob drops or postpones (no attempt spent) when the tenant is gone/stopped or the Solution inactive/not ready/degraded"
 ---
 # A Solution queues jobs only through Core's dispatcher, on a queue of its own, and Core runs them in their tenant
+
+> Extended 2026-11-28 by `adr-20261128-solution-boot-failure-isolation`: a job of a Solution that failed to boot in the
+> worker's process (degraded) is postponed by a minute like a not-ready one, under the same limit of 48, then dropped.
 
 ## Context
 

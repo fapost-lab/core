@@ -17,6 +17,11 @@ summary: A Solution declares tenant migrations in extra.fapost.migrations (Found
 ---
 # A Solution declares tenant migrations in its manifest; they run where it runs and are kept current where they already are
 
+> Amended 2026-11-28 by `adr-20261128-solution-boot-failure-isolation`: a Solution that failed to boot in the process
+> runs none of its migrations there. Activating it stores the intent only, `solutions:migrate` skips it with a line, and
+> `PrepareSolutionSchemaJob` returns; a healthy process catches up (stored-active Solutions are kept current, a refused
+> step queues the preparation).
+
 ## Context
 
 `adr-20261014-solution-actions-registered-per-process` refused `registerMigrations` for a Solution until its rules

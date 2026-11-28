@@ -24,6 +24,7 @@ use Carbon\CarbonImmutable;
 use Fapost\Foundation\Flow\Contracts\TriggerFirerInterface;
 use Fapost\Foundation\Quota\Contracts\UsageMeterInterface;
 use Fapost\Foundation\Quota\DTO\UsageDecision;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -44,6 +45,9 @@ final class RegisteredTriggerTypesTest extends FeatureTestCase
     /** @var list<string> */
     private array $active = ['feedback'];
 
+    /** @var list<string> */
+    private array $degraded = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -54,6 +58,11 @@ final class RegisteredTriggerTypesTest extends FeatureTestCase
         $this->app->instance(SolutionAvailabilityInterface::class, new class ($test) implements SolutionAvailabilityInterface {
             public function __construct(private readonly RegisteredTriggerTypesTest $test)
             {
+            }
+
+            public function isDegraded(string $solutionId): bool
+            {
+                return in_array($solutionId, $this->test->degradedSolutions(), true);
             }
 
             public function isAvailable(?string $solutionId): bool
@@ -87,6 +96,14 @@ final class RegisteredTriggerTypesTest extends FeatureTestCase
     public function activeSolutions(): array
     {
         return $this->active;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function degradedSolutions(): array
+    {
+        return $this->degraded;
     }
 
     public function test_a_fire_starts_one_contactless_run_per_matching_trigger_once_per_fire_key(): void
@@ -174,6 +191,34 @@ final class RegisteredTriggerTypesTest extends FeatureTestCase
         $this->app->call([Queue::pushed(FireRegisteredTriggerJob::class)->sole(), 'handle']);
 
         Queue::assertNotPushed(StartAutomationRunJob::class);
+    }
+
+    public function test_nothing_starts_while_the_solution_failed_to_boot_in_this_process(): void
+    {
+        Queue::fake();
+        $this->trigger(['min_score' => 1]);
+        $this->active   = [];
+        $this->degraded = ['feedback'];
+
+        $this->firer()->fire(self::TENANT_ID, FeedbackSubmittedTrigger::TYPE, 'entry-1', ['score' => 4]);
+        $this->app->call([Queue::pushed(FireRegisteredTriggerJob::class)->sole(), 'handle']);
+
+        Queue::assertNotPushed(StartAutomationRunJob::class);
+    }
+
+    public function test_a_fire_of_a_type_withdrawn_from_a_solution_that_failed_to_boot_starts_nothing_and_says_why(): void
+    {
+        Queue::fake();
+        Log::spy();
+        $this->degraded = ['ghost'];
+
+        $this->app->call([new FireRegisteredTriggerJob(self::TENANT_ID, 'ghost.submitted', 'tt:entry-1', []), 'handle']);
+
+        Queue::assertNotPushed(StartAutomationRunJob::class);
+        Log::shouldHaveReceived('info')->withArgs(
+            static fn (string $message, array $context): bool => 'flow.trigger.solution_degraded' === $message && 'ghost' === $context['solution'],
+        )->once();
+        Log::shouldNotHaveReceived('warning');
     }
 
     public function test_a_fire_past_the_chain_depth_limit_queues_nothing(): void
