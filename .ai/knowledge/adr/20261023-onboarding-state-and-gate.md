@@ -11,8 +11,9 @@ paths:
   - "app/Infrastructure/Onboarding/**"
   - app/Http/Middleware/EnsureTenantOnboarded.php
   - database/settings/2026_10_23_100000_add_onboarding_settings.php
+  - "database/seeders/**"
 summary: Onboarding state is pending only by provisioning, written only by the wizard, and the gate fails open
-reviewed_at: 2026-10-23
+reviewed_at: 2026-11-29
 ---
 # A new tenant's onboarding is pending only when provisioning says so, the wizard is its only writer, and the gate fails open
 

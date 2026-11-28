@@ -193,6 +193,23 @@ their configuration at boot: `docker compose up -d --force-recreate app horizon 
 Until a tenant exists the site answers **500** — the request cannot be resolved to
 a tenant. That is expected before this step, not a fault.
 
+### Optional: a demo assistant that answers
+
+```bash
+docker compose exec app php artisan db:seed --class=FirstRunSeeder --force
+```
+
+This gives the new tenant a *Demo assistant* whose default flow is published: it
+greets whoever writes, then repeats their next message back. Connect a Telegram
+bot to it in the panel and write to the bot. The seeder creates no channel, runs
+only on an installation with a single tenant, and does nothing once the tenant
+has an assistant.
+
+The demo texts are in the tenant's content base language, English unless it was
+changed, and the tenant's first published flow fixes that language. If your
+content is in another language, confirm the languages in the setup wizard before
+seeding, or skip the demo.
+
 ## 5. Verify
 
 ```bash
