@@ -18,7 +18,10 @@ paths:
   - "tests/Feature/Channels/**"
   - tests/Architecture/MessagingBoundariesTest.php
   - "tests/Feature/Domains/Messaging/**"
-reviewed_at: 2026-10-26
+  - app/Http/Middleware/TmaAuthMiddleware.php
+  - routes/tma.php
+  - "tests/Feature/Tma/**"
+reviewed_at: 2026-11-29
 ---
 # Channels rules
 
@@ -115,6 +118,17 @@ broken.
   because a deleted row cannot be loaded. Why: exception text and job payloads end up in logs,
   `jobs` and `failed_jobs`. Enforced: `TelegramBotApiClientRedactionTest`,
   `SyncChannelWebhookJobCredentialsTest`, `MessageSenderTest`.
+- **A Mini App request is let through only on initData that verifies against an active Telegram channel of
+  the request's tenant, in every environment.** There is no local or testing bypass, and every refusal is the
+  same 401 that never says which check failed; the header is never logged or echoed. The data-check-string is
+  every received field except `hash` — `signature` stays in, since Telegram's page says "all received fields"
+  and only its third-party Ed25519 check drops it. `auth_date` older than 24 hours or more than 60 seconds ahead
+  is refused (code constants, not a setting: the signed link token of `forms-data-collection` narrows it). A
+  repeated key, a decoded line feed in a key or value, or an `=` in a key is refused: each lets a holder of
+  genuine initData regroup its fields into the same signed string and drop `user` or `start_param`. Parsing does
+  not use `parse_str`, which rewrites keys. Why: the Mini App API is reachable by anyone with the link; the bot
+  token is the only secret behind it. Enforced: `TelegramInitDataValidatorTest` (a vector computed outside PHP),
+  `TmaRoutesTest`, `StoppedTenantRequestTest`.
 - **Pick the queue by purpose:** replies in an active dialogue `messaging.transactional`,
   broadcasts `messaging.broadcast`, service and lifecycle work `messaging.system`. Source:
   `conventions/queues.md`.
