@@ -12,9 +12,9 @@ Goal: the domain and security primitives exist. Done when: a form can be created
 stored with a schema, and a submission payload can be validated against that schema by
 server-side rules, with a signed token that round-trips through verification.
 
-- [ ] Real Telegram initData HMAC verification in `TmaAuthMiddleware`, replacing the
+- [ ] `tma-initdata-hmac` — Real Telegram initData HMAC verification in `TmaAuthMiddleware`, replacing the
   "401 outside local" stub
-- [ ] `Forms` domain: `forms` migration (ULID, `schema` JSON, `version`,
+- [ ] `forms-domain-model` — `Forms` domain: `forms` migration (ULID, `schema` JSON, `version`,
   `assistant_id`), model and repository
 - [ ] Signed link token bound to `(tenant, session, node, form_version)` with a TTL;
   single-use for the hosted page
