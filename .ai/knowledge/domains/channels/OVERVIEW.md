@@ -21,7 +21,10 @@ paths:
   - testing/Support/InMemoryRedis.php
   - tests/Feature/Testing/ConnectorTestCaseTest.php
   - app/Http/Controllers/Concerns/PresentsChannels.php
-reviewed_at: 2026-11-25
+  - app/Http/Middleware/TmaAuthMiddleware.php
+  - routes/tma.php
+  - "tests/Feature/Tma/**"
+reviewed_at: 2026-11-29
 ---
 # Channels
 
@@ -90,6 +93,13 @@ Messaging, and its tests still use the `Tests\Unit\Domains\Messaging\Telegram` n
   and runs the webhook registrar. Redis is replaced by `testing/Support/InMemoryRedis.php` and only
   `IncomingMessageJob` is faked on the bus, so no test reaches a real Redis or queue. Proven by
   `tests/Feature/Testing/ConnectorTestCaseTest.php` with the Echo fixture.
+- `Telegram/MiniApp/` — authentication of the Telegram Mini App API (`routes/tma.php`):
+  `TelegramInitDataValidator` checks `X-Telegram-Init-Data` against one bot token by Telegram's
+  algorithm, `TelegramMiniAppAuthenticator` tries every active Telegram channel of the current tenant,
+  and `app/Http/Middleware/TmaAuthMiddleware.php` stores the result, a `TelegramMiniAppIdentity`
+  (channel id and the verified fields, never the token or the raw initData), under the request attribute
+  `tma.identity`. The request names no channel; whoever binds a submission to a session checks that
+  channel id against the session's.
 - `Telegram/TelegramChannelServiceProvider.php` — the reference integration; tags
   `channels.telegram_delivery`, `media.channel.uploader`, `media.channel.downloader`.
 - `Services/ChannelService.php`, `Observers/ChannelObserver.php`. `ChannelService::reregisterWebhook` is the

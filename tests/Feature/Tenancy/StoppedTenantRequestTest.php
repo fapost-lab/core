@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Tenancy;
 
 use App\Domains\Assistant\Models\Assistant;
+use App\Domains\Channels\Models\Channel;
 use App\Domains\Flow\Models\FlowDraft;
 use App\Domains\Media\Models\MediaFolder;
 use App\Domains\Staff\Enums\RoleEnum;
@@ -18,6 +19,7 @@ use Fapost\Foundation\Tenancy\DTO\AccessNotice;
 use RuntimeException;
 use Tests\Feature\FeatureTestCase;
 use Tests\Support\FakeTenantAccessMode;
+use Tests\Support\TelegramInitDataSigner;
 
 /**
  * A stopped tenant on the request side: writes answer 423, reads and the
@@ -81,8 +83,11 @@ final class StoppedTenantRequestTest extends FeatureTestCase
 
     public function test_the_mini_app_submit_is_refused_and_its_read_is_not(): void
     {
-        $this->postJson('/tma/api/forms/form-1/submit', ['answers' => []])->assertStatus(423);
-        $this->getJson('/tma/api/forms/form-1')->assertOk();
+        Channel::withoutEvents(fn (): Channel => Channel::factory()->create(['token' => '123456:stopped-tenant-bot']));
+        $headers = ['X-Telegram-Init-Data' => TelegramInitDataSigner::freshFor('123456:stopped-tenant-bot')];
+
+        $this->postJson('/tma/api/forms/form-1/submit', ['answers' => []], $headers)->assertStatus(423);
+        $this->getJson('/tma/api/forms/form-1', $headers)->assertOk();
     }
 
     public function test_reads_and_validation_carry_on(): void
