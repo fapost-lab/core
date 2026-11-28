@@ -14,7 +14,7 @@ server-side rules, with a signed token that round-trips through verification.
 
 - [ ] `tma-initdata-hmac` — Real Telegram initData HMAC verification in `TmaAuthMiddleware`, replacing the
   "401 outside local" stub
-- [ ] `Forms` domain: `forms` migration (ULID, `schema` JSON, `version`,
+- [ ] `forms-domain-model` — `Forms` domain: `forms` migration (ULID, `schema` JSON, `version`,
   `assistant_id`), model and repository
 - [ ] Signed link token bound to `(tenant, session, node, form_version)` with a TTL;
   single-use for the hosted page
