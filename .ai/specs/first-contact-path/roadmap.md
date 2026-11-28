@@ -8,7 +8,7 @@ their message, inside a time the project has named out loud.
 Goal: a fresh install reaches a working assistant without project knowledge. Done when: on an empty
 database, one documented sequence produces a tenant, an assistant and a flow that answers a message.
 
-- [ ] `first-run-seed` — A first-run seed that works on an empty install — tenant, assistant and a flow that answers —
+- [x] `first-run-seed` — A first-run seed that works on an empty install — tenant, assistant and a flow that answers —
       rather than only filling a tenant that already exists
 - [ ] The install-to-answer sequence walked end to end on a clean machine, with each place it dies
       fixed or documented (after: the first-run seed — there is no sequence to walk until the seed
