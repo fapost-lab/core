@@ -231,7 +231,8 @@
 
 Перенесено в спеку **`.ai/specs/forms-data-collection/`**: решения, четыре фазы и открытые вопросы
 живут там, чекбоксов по этому направлению здесь больше нет. В коде пока только каркас TMA
-(`routes/tma.php`, `resources/js/tma`), `TmaFormController` и `TmaAuthMiddleware` — заглушки.
+(`routes/tma.php`, `resources/js/tma`); `TmaFormController` — заглушка, а `TmaAuthMiddleware`
+проверяет подпись initData Telegram (HMAC) по активным Telegram-каналам тенанта.
 
 ---
 
