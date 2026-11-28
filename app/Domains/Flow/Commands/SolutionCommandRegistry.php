@@ -96,4 +96,17 @@ final class SolutionCommandRegistry
     {
         $this->frozen = true;
     }
+
+    /**
+     * Removes every entry the Solution registered, so a Solution whose boot failed leaves nothing behind. Refused once
+     * frozen, like a registration.
+     */
+    public function forgetOwner(string $owner): void
+    {
+        if ($this->frozen) {
+            throw new LogicException('Cannot remove commands after boot.');
+        }
+
+        $this->commands = array_filter($this->commands, static fn (array $entry): bool => $entry['owner'] !== $owner);
+    }
 }

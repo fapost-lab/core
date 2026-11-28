@@ -15,6 +15,10 @@ summary: A Solution declares node types (<id>.<name>) and a state namespace (its
 ---
 # A Solution registers its own node types and owns a state namespace named by its id
 
+> Amended 2026-11-28 by `adr-20261128-solution-boot-failure-isolation`: a refused node registration (and anything else a
+> Solution's provider throws at boot) no longer stops the process; it degrades that Solution alone, its registrations are
+> withdrawn, and `platform:update` still exits 1 on it. "Fails the boot" and "stops every process" below read with that change.
+
 ## Context
 
 `adr-20261014-solution-actions-registered-per-process` let a Solution register action handlers only and

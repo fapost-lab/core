@@ -22,11 +22,12 @@ use Psr\Log\LoggerInterface;
  * - No tenant stamped: the job was queued around {@see CoreSolutionQueue}; it fails, with the reason.
  * - The tenant is gone: dropped.
  * - The tenant is stopped: a copy is queued again an hour later (runtime work stands still while stopped).
- * - Switched into the tenant: the Solution is no longer installed or active there → dropped; its tables are not ready →
- *   their preparation is queued and a copy of the job comes back a minute later. Otherwise the job runs.
+ * - Switched into the tenant: the Solution failed to boot in this process (degraded) but is on there → a copy comes back a minute later;
+ *   it is no longer installed or active there → dropped; its tables are not ready → their preparation is queued and a
+ *   copy of the job comes back a minute later. Otherwise the job runs.
  *
  * A put-back copy does not spend an attempt, so a long wait cannot exhaust the job's tries. A copy put back because the
- * Solution's tables are not ready counts in {@see SolutionJob::$postponements}: after {@see self::MAX_POSTPONEMENTS} the
+ * Solution is degraded or its tables are not ready counts in {@see SolutionJob::$postponements}: after {@see self::MAX_POSTPONEMENTS} the
  * job is dropped with a warning. A stopped tenant's job waits without a limit, like Core's runtime jobs. On the sync
  * connection a delay means nothing, so there the job is dropped at once. Nothing is held between jobs but the
  * container: the tenant context and {@see ActiveSolutions} are scoped, and `runForTenant()` always switches back.
@@ -66,8 +67,17 @@ final readonly class RunsSolutionJob implements SolutionJobMiddlewareInterface
 
         return $this->container->make(TenantSwitcher::class)->runForTenant($tenant, function () use ($job, $next): mixed {
             $solutionId = $job->solution();
+            $active     = $this->container->make(ActiveSolutions::class);
 
-            if (!$this->container->make(ActiveSolutions::class)->isActive($solutionId)) {
+            // Failed to boot in this process but still on for the tenant: the next deploy usually fixes it, so the job waits
+            // instead of being lost. One the tenant turned off is dropped below, as always.
+            if ($active->isDegraded($solutionId) && $active->isActiveOnceBooted($solutionId)) {
+                $this->postpone($job, self::NOT_READY_DELAY_SECONDS, 'solution_degraded', counts: true);
+
+                return null;
+            }
+
+            if (!$active->isActive($solutionId)) {
                 $this->drop($job, 'solution_inactive');
 
                 return null;

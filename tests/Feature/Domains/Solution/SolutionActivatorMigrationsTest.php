@@ -6,14 +6,19 @@ namespace Tests\Feature\Domains\Solution;
 
 use App\Domains\Solution\DTO\ActivationActor;
 use App\Domains\Solution\Enums\ActivationChange;
+use App\Domains\Solution\Enums\SolutionBootPhase;
 use App\Domains\Solution\Exceptions\SolutionMigrationFailedException;
 use App\Domains\Solution\Exceptions\SolutionNotEntitledException;
 use App\Domains\Solution\Infrastructure\SolutionActivationEventRecord;
 use App\Domains\Solution\Infrastructure\SolutionActivationRecord;
 use App\Domains\Solution\Services\ActiveSolutions;
+use App\Domains\Solution\Services\DegradedSolutions;
 use App\Domains\Solution\Services\SolutionActivator;
+use App\Domains\Staff\Enums\RoleEnum;
+use App\Domains\Staff\Models\User;
 use App\Domains\Tenancy\Services\TenantSwitcher;
 use App\Domains\Tenancy\ValueObjects\RuntimeTenant;
+use Database\Seeders\TenantAclSeeder;
 use Fapost\Foundation\Solution\Contracts\SolutionEntitlementInterface;
 use Fapost\Foundation\Solution\DTO\SolutionEntitlement;
 use Fapost\Foundation\Solution\DTO\SolutionGrant;
@@ -21,6 +26,7 @@ use Fapost\Foundation\Solution\Enums\SolutionGrantSource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\Feature\FeatureTestCase;
 use Tests\Support\FakeSolutionEntitlement;
 use Tests\Support\InstallsMigratingSolutions;
@@ -183,6 +189,53 @@ final class SolutionActivatorMigrationsTest extends FeatureTestCase
             $this->assertTrue($this->app->make(ActiveSolutions::class)->isActive('notes'));
             $this->assertFalse($this->app->make(ActiveSolutions::class)->isReady('notes'));
         });
+    }
+
+    public function test_activating_a_degraded_solution_stores_the_intent_only_and_a_healthy_run_prepares_its_tables(): void
+    {
+        $this->installMigratingSolutions(['notes' => [self::CREATE_NOTES => self::migrationCreating('notes_items')]]);
+        $this->app->make(DegradedSolutions::class)->record('notes', SolutionBootPhase::Boot, new RuntimeException('Broken.'));
+
+        $this->inTenant(function (): void {
+            $this->assertSame(ActivationChange::Activated, $this->app->make(SolutionActivator::class)->activate('notes', ActivationActor::console()));
+            $this->assertFalse($this->app->make(ActiveSolutions::class)->isActive('notes'), 'Degraded: not running here.');
+        });
+
+        $this->assertFalse(Schema::hasTable('notes_items'), 'None of its migrations ran.');
+        $this->assertNull(DB::table('solution_schemas')->where('solution_id', 'notes')->value('latest_migration'));
+        $this->assertSame(1, SolutionActivationRecord::query()->where('solution_id', 'notes')->count());
+
+        // A process that boots it cleanly keeps a stored-active Solution current, as platform:update does.
+        $this->app->forgetInstance(DegradedSolutions::class);
+        $this->app->forgetScopedInstances();
+        $this->artisan('solutions:migrate')->assertExitCode(0);
+
+        $this->assertTrue(Schema::hasTable('notes_items'));
+    }
+
+    public function test_the_activate_command_on_a_degraded_solution_stores_it_without_migrating(): void
+    {
+        $this->installMigratingSolutions(['notes' => [self::CREATE_NOTES => self::migrationCreating('notes_items')]]);
+        $this->app->make(DegradedSolutions::class)->record('notes', SolutionBootPhase::Register, new RuntimeException('Broken.'));
+
+        $this->artisan('solutions:activate', ['solution' => 'notes', '--tenant' => 'main'])->assertExitCode(0);
+
+        $this->assertFalse(Schema::hasTable('notes_items'));
+        $this->assertSame(1, SolutionActivationRecord::query()->where('solution_id', 'notes')->count());
+    }
+
+    public function test_turning_on_a_degraded_solution_on_the_screen_stores_it_without_migrating(): void
+    {
+        $this->seed(TenantAclSeeder::class);
+        $this->installMigratingSolutions(['notes' => [self::CREATE_NOTES => self::migrationCreating('notes_items')]]);
+        $this->app->make(DegradedSolutions::class)->record('notes', SolutionBootPhase::Boot, new RuntimeException('Broken.'));
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleEnum::Admin->value);
+
+        $this->actingAs($admin)->post($this->panelUrl('/admin/solutions/notes/activate'))->assertRedirect();
+
+        $this->assertFalse(Schema::hasTable('notes_items'));
+        $this->assertSame(1, SolutionActivationRecord::query()->where('solution_id', 'notes')->count());
     }
 
     private function inTenant(callable $callback): mixed

@@ -131,6 +131,46 @@ final class HandlerTransportTest extends TestCase
         $this->assertSame('solution_inactive', $refused->errorCode);
     }
 
+    public function test_an_action_of_a_solution_that_failed_to_boot_is_refused_as_degraded_and_its_handler_is_not_built(): void
+    {
+        $constructed = 0;
+        $this->app->bind(ProbeAction::class, static function () use (&$constructed): ProbeAction {
+            ++$constructed;
+
+            return new ProbeAction(returnPayload: ['ok' => true]);
+        });
+        $registry = $this->registry();
+        $registry->register(ProbeAction::class, 'feedback');
+        $constructed = 0;
+
+        // Degraded is asked first: the Solution is also unavailable then, and the author should see why.
+        $refused = $this->transport($registry, available: false, degraded: true)->execute(new CallRequest(target: 'core.probe'), $this->context());
+
+        $this->assertFalse($refused->success);
+        $this->assertSame('solution_degraded', $refused->errorCode);
+        $this->assertSame(['action_id' => 'core.probe', 'solution_id' => 'feedback'], $refused->metadata);
+        $this->assertSame(0, $constructed, 'The handler is not built for a refused call.');
+    }
+
+    public function test_an_action_of_a_degraded_solution_whose_registration_was_withdrawn_is_refused_as_degraded(): void
+    {
+        $refused = $this->transport($this->registry(), available: false, degraded: true)->execute(new CallRequest(target: 'broken.run'), $this->context());
+
+        $this->assertSame('solution_degraded', $refused->errorCode);
+        $this->assertSame(['action_id' => 'broken.run', 'solution_id' => 'broken'], $refused->metadata);
+
+        $this->assertSame('action_not_found', $this->transport($this->registry())->execute(new CallRequest(target: 'broken.run'), $this->context())->errorCode);
+    }
+
+    public function test_a_core_action_is_never_held_back_by_degradation(): void
+    {
+        $this->app->instance(ProbeAction::class, new ProbeAction(returnPayload: ['ok' => true]));
+        $registry = $this->registry();
+        $registry->register(ProbeAction::class);
+
+        $this->assertTrue($this->transport($registry, degraded: true)->execute(new CallRequest(target: 'core.probe'), $this->context())->success);
+    }
+
     public function test_a_core_action_is_never_held_back_by_readiness(): void
     {
         $this->app->instance(ProbeAction::class, new ProbeAction(returnPayload: ['ok' => true]));
@@ -147,11 +187,16 @@ final class HandlerTransportTest extends TestCase
         return new ActionHandlerRegistry(new ContainerActionHandlerFactory($this->app));
     }
 
-    private function transport(ActionHandlerRegistry $registry, bool $available = true, bool $ready = true): HandlerTransport
+    private function transport(ActionHandlerRegistry $registry, bool $available = true, bool $ready = true, bool $degraded = false): HandlerTransport
     {
-        return new HandlerTransport($registry, new class ($available, $ready) implements SolutionAvailabilityInterface {
-            public function __construct(private readonly bool $available, private readonly bool $ready)
+        return new HandlerTransport($registry, new class ($available, $ready, $degraded) implements SolutionAvailabilityInterface {
+            public function __construct(private readonly bool $available, private readonly bool $ready, private readonly bool $degraded)
             {
+            }
+
+            public function isDegraded(string $solutionId): bool
+            {
+                return $this->degraded;
             }
 
             public function isAvailable(?string $solutionId): bool

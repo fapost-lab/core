@@ -34,6 +34,14 @@ records you as the person who did it, in the same journal the command line write
 
 A Solution that stores data may show **Preparing** for a short while when a plan first turns it on. Its pages say that it is being prepared, and a flow that reaches it leaves the node by the **error** output with the reason `solution_not_ready` until it is ready.
 
+## Failed to load
+
+A Solution marked **Failed to load** could not start in this installation, usually after an update that brought a
+broken or misconfigured package. The card shows the error. Until it is fixed the Solution does nothing: a flow that
+reaches it leaves the node by the **error** output with the reason `solution_degraded`, and what it added to the
+console is hidden. Everything else keeps working, and your choice is kept: once the administrator of the installation
+fixes the package, it runs again where it was on. You can still turn it off.
+
 ## Turning one off
 
 Click **Turn off** and confirm. From then on:

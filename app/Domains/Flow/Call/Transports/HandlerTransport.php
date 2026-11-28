@@ -6,6 +6,7 @@ namespace App\Domains\Flow\Call\Transports;
 
 use App\Domains\Flow\Action\ActionHandlerRegistry;
 use App\Domains\Flow\Contracts\SolutionAvailabilityInterface;
+use App\Domains\Flow\Support\DegradedSolutionPrefix;
 use Fapost\Foundation\Flow\Call\CallContext;
 use Fapost\Foundation\Flow\Call\CallRequest;
 use Fapost\Foundation\Flow\Call\CallResult;
@@ -23,7 +24,8 @@ use Throwable;
  * {@code CallResult::error('action_exception', …)} — never bubble up.
  *
  * An action registered by a Solution that the current tenant has not activated is refused with
- * {@code solution_inactive} (or {@code solution_not_ready} while its tables are being prepared) before its handler is built, let alone called. The check runs on every
+ * {@code solution_inactive} (or {@code solution_not_ready} while its tables are being prepared, {@code solution_degraded} when it
+ * failed to boot in this process) before its handler is built, let alone called. The check runs on every
  * call, against the scope the call runs in. A refusal still counts as one call execution: the node
  * spends the quota before it reaches the transport.
  */
@@ -51,10 +53,21 @@ final readonly class HandlerTransport implements CallTransportInterface
         }
 
         if (!$this->registry->has($actionId)) {
+            // A Solution that failed to boot has its actions withdrawn; its id is the action's prefix.
+            $degraded = DegradedSolutionPrefix::of($actionId, $this->availability);
+
+            if (null !== $degraded) {
+                return CallResult::error('solution_degraded', metadata: ['action_id' => $actionId, 'solution_id' => $degraded]);
+            }
+
             return CallResult::error('action_not_found', metadata: ['action_id' => $actionId, 'error' => "Action handler '{$actionId}' is not registered."]);
         }
 
         $solutionId = $this->registry->ownerOf($actionId);
+
+        if (null !== $solutionId && $this->availability->isDegraded($solutionId)) {
+            return CallResult::error('solution_degraded', metadata: ['action_id' => $actionId, 'solution_id' => $solutionId]);
+        }
 
         if (!$this->availability->isAvailable($solutionId)) {
             return CallResult::error('solution_inactive', metadata: ['action_id' => $actionId, 'solution_id' => $solutionId]);

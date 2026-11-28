@@ -14,6 +14,7 @@ use App\Domains\Tenancy\Services\TenantSwitcher;
 /**
  * Lists the installed Solutions and the stored activation rows of one tenant, orphans included, with the
  * effective state and its source: `plan` or `addon` when the operator grants it, `manual` when the tenant turned it on.
+ * `degraded` is a Solution whose provider threw while this command's process booted; why is printed under the table.
  * Reads the tenant's state only.
  */
 final class ListSolutionsCommand extends SolutionTenantCommand
@@ -55,7 +56,11 @@ final class ListSolutionsCommand extends SolutionTenantCommand
                         false   => 'no',
                         default => 'unknown',
                     },
-                    $active->isActive($id) ? 'active' : 'inactive',
+                    match (true) {
+                        $active->isDegraded($id) => 'degraded',
+                        $active->isActive($id)   => 'active',
+                        default                  => 'inactive',
+                    },
                     match (true) {
                         ! $active->isActive($id)        => '-',
                         null !== $active->grantFor($id) => $active->grantFor($id)->source->value,
@@ -72,6 +77,14 @@ final class ListSolutionsCommand extends SolutionTenantCommand
             }
 
             $this->table(['Solution', 'Name', 'Version', 'Installed', 'Stored', 'Entitled', 'Effective', 'Source'], $rows);
+
+            foreach ($ids as $id) {
+                $failure = $active->bootFailureOf($id);
+
+                if (null !== $failure) {
+                    $this->components->error(sprintf('%s failed to boot (%s): %s: %s', $id, $failure->phase->value, $failure->exceptionClass, $failure->message));
+                }
+            }
 
             return self::SUCCESS;
         });

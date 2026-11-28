@@ -44,6 +44,16 @@ tables and screens. It adds to the console through extension points and ships it
 Informal synonyms: niche module.
 Use in: documentation, source code (`AbstractSolutionServiceProvider`).
 
+## Degraded Solution
+
+An installed Solution whose provider threw while this process booted. It runs nothing in that process, for any tenant:
+a call or a step of it answers `solution_degraded`, its triggers start nothing, its jobs wait. A fact of the process,
+not of a tenant, so nothing is stored; the next process that boots it cleanly runs it again
+(`adr-20261128-solution-boot-failure-isolation`). Not the same as an inactive Solution, which a tenant turned off.
+
+Informal synonyms: broken Solution, Solution that failed to load (the console's wording).
+Use in: source code (`DegradedSolutions`, `solution_degraded`), documentation.
+
 ## Extension point
 
 A place in Core's console where a Solution may add UI: an application in the app switcher,

@@ -36,6 +36,7 @@ use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Flow\Orchestration\AutomationRunDeadline;
 use App\Domains\Flow\State\SystemStateKeys;
+use App\Domains\Flow\Support\DegradedSolutionPrefix;
 use App\Domains\Flow\Trace\LoopIterations;
 use App\Domains\Flow\Trace\NodeTraceContext;
 use App\Domains\Flow\Trace\NodeTraceRecorder;
@@ -1031,12 +1032,23 @@ final readonly class FlowEngine implements FlowEngineInterface
     {
         $owner = $this->registry->ownerOf($type);
 
+        if (null !== $owner && $this->solutionAvailability->isDegraded($owner)) {
+            return $this->solutionError('solution_degraded', $owner);
+        }
+
         if (null !== $owner && ! $this->solutionAvailability->isAvailable($owner)) {
             return $this->solutionError('solution_inactive', $owner);
         }
 
         if (null !== $owner && ! $this->solutionAvailability->isReady($owner)) {
             return $this->solutionError('solution_not_ready', $owner);
+        }
+
+        // A Solution that failed to boot has its node types withdrawn, so they have no owner; its id is the prefix.
+        $degraded = null === $owner ? DegradedSolutionPrefix::of($type, $this->solutionAvailability) : null;
+
+        if (null !== $degraded) {
+            return $this->solutionError('solution_degraded', $degraded);
         }
 
         if (str_contains($type, '.') && ! $this->registry->has($type, $version)) {

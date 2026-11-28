@@ -109,4 +109,17 @@ final class TriggerTypeRegistry
     {
         $this->frozen = true;
     }
+
+    /**
+     * Removes every type the Solution registered, so a Solution whose boot failed leaves nothing behind. Refused once
+     * frozen, like a registration.
+     */
+    public function forgetOwner(string $owner): void
+    {
+        if ($this->frozen) {
+            throw new LogicException('Cannot remove trigger types after boot.');
+        }
+
+        $this->types = array_filter($this->types, static fn (array $entry): bool => $entry['owner'] !== $owner);
+    }
 }

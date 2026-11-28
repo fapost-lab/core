@@ -112,7 +112,9 @@ broken.
   (a Solution's start with its id, by the manifest), so a collision is impossible by construction; a
   duplicate or a post-freeze registration throws. `HandlerTransport` asks `SolutionAvailabilityInterface` on
   every call and returns `solution_inactive` (handler not built) for a Solution the tenant has not
-  activated; the singleton transport and registry never hold the scoped `ActiveSolutions`. The Flow
+  activated, and first `solution_degraded` for one that failed to boot in this process (`isDegraded()`,
+  `adr-20261128-solution-boot-failure-isolation`); the singleton transport and registry never hold the scoped `ActiveSolutions`.
+  The registries' `forgetOwner()` exists only to withdraw a Solution whose registration failed, before freeze. The Flow
   domain does not depend on the Solution domain. Enforced: `SolutionBoundariesTest::test_flow_does_not_depend_on_the_solution_domain`,
   `HandlerTransportTest`, `ActionHandlerRegistryTest`, `SolutionActionsRuntimeTest`
   (`adr-20261014-solution-actions-registered-per-process`).
@@ -124,7 +126,7 @@ broken.
   `ValidateFlowService`.
 - **A Solution's node is checked for activation on every step, before its handler is built.** `FlowEngine`
   asks `SolutionAvailabilityInterface` for the owner and routes the node to `error` with
-  `solution_inactive`, `solution_version_missing` (installed, version not registered) or
+  `solution_degraded` (failed to boot in this process, asked first), `solution_inactive`, `solution_version_missing` (installed, version not registered) or
   `solution_not_installed` (dotted type, no owner); a Core type without a handler still throws. Enforced:
   `FlowEngineSolutionNodeTest`, `SolutionLifecycleTest` (`adr-20261113-solution-node-types-and-state-namespace`).
 - **Only whitelisted node types write `system.*` and `rag.*`.** `system.*`: `send_message`,

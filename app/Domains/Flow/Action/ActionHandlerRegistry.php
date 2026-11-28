@@ -125,6 +125,19 @@ final class ActionHandlerRegistry
         $this->frozen = true;
     }
 
+    /**
+     * Removes every action the Solution registered, so a Solution whose boot failed leaves nothing behind. Refused once
+     * frozen, like a registration.
+     */
+    public function forgetOwner(string $solutionId): void
+    {
+        if ($this->frozen) {
+            throw new LogicException('ActionHandlerRegistry is frozen; cannot remove the actions of Solution "' . $solutionId . '".');
+        }
+
+        $this->handlers = array_filter($this->handlers, static fn (array $entry): bool => $entry['owner'] !== $solutionId);
+    }
+
     private static function describeOwner(?string $solutionId): string
     {
         return null === $solutionId ? 'Core' : sprintf('Solution "%s"', $solutionId);

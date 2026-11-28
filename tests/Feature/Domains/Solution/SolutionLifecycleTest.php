@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Domains\Solution;
 
-use Acme\Feedback\RecordFeedbackJob;
 use App\Console\Platform\PlatformMigratorInterface;
 use App\Console\Platform\UnservedChannelsFinderInterface;
 use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
 use App\Domains\Assistant\Models\Assistant;
 use App\Domains\Channels\Contracts\ChannelWebhookRegistryInterface;
 use App\Domains\Contact\Models\Contact;
+use App\Domains\Flow\Action\ActionHandlerRegistry;
 use App\Domains\Flow\Call\CallTester;
 use App\Domains\Flow\Commands\CommandActionTypeRegistry;
 use App\Domains\Flow\Commands\CommandMatcher;
@@ -22,10 +22,13 @@ use App\Domains\Flow\Contracts\FlowEngineInterface;
 use App\Domains\Flow\Contracts\NodeHandlerRegistryInterface;
 use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Services\LoadBuilderFlowService;
+use App\Domains\Solution\Console\ConsoleExtensionRegistry;
 use App\Domains\Solution\Contracts\SolutionActivationStoreInterface;
 use App\Domains\Solution\DTO\ActivationActor;
+use App\Domains\Solution\Enums\SolutionBootPhase;
 use App\Domains\Solution\Providers\SolutionServiceProvider;
 use App\Domains\Solution\Services\ActiveSolutions;
+use App\Domains\Solution\Services\DegradedSolutions;
 use App\Domains\Solution\Services\InstalledSolutions;
 use App\Domains\Solution\Services\SolutionActivator;
 use App\Domains\Solution\Services\SolutionCache;
@@ -59,7 +62,10 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Feature\FeatureTestCase;
+use Tests\Fixtures\Solution\BrokenServiceProvider;
 use Tests\Fixtures\Solution\Commands\FeedbackCommand;
 use Tests\Fixtures\Solution\FeedbackCalls;
 use Tests\Fixtures\Solution\FeedbackProbe;
@@ -89,6 +95,14 @@ final class SolutionLifecycleTest extends FeatureTestCase
 {
     use InstallsFeedbackSolution;
     use InstallsShowcaseSolution;
+
+    /**
+     * The fixture Solution's job, `Acme\Feedback\RecordFeedbackJob`. Its package is autoloaded only at run time
+     * ({@see InstallsFeedbackSolution}), so static analysis cannot see the class: it is named here, not imported.
+     *
+     * @var class-string<SolutionJob>
+     */
+    private const string FEEDBACK_JOB = 'Acme\\Feedback\\RecordFeedbackJob';
 
     private const string BETA_ID = '00000000-0000-0000-0000-0000000000b2';
 
@@ -133,6 +147,14 @@ final class SolutionLifecycleTest extends FeatureTestCase
         $this->removeShowcase();
 
         parent::tearDown();
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function brokenPhases(): array
+    {
+        return ['register' => ['register'], 'extensions' => ['extensions'], 'boot' => ['boot']];
     }
 
     public function test_a_solution_goes_from_the_image_to_a_tenant_and_back_without_touching_the_others(): void
@@ -234,6 +256,112 @@ final class SolutionLifecycleTest extends FeatureTestCase
         $this->assertSame([['feedback', 'showcase'], [], ['feedback', 'showcase']], $nested);
     }
 
+    /**
+     * The done-when of phase 4 with a real fixture: the `broken` Solution's provider throws while it is booted next to
+     * feedback and showcase; the install keeps serving feedback's flows and the console, and broken answers
+     * solution_degraded wherever it is reached.
+     */
+    #[DataProvider('brokenPhases')]
+    public function test_a_fixture_solution_that_throws_at_boot_degrades_alone_and_the_install_keeps_serving(string $phase): void
+    {
+        $this->app->instance(BrokenServiceProvider::PHASE, $phase);
+        $this->installShowcase(
+            alsoInstalled: [FakeVendor::solutionComposer(
+                ['id' => 'broken', 'name' => 'Broken', 'actions' => ['broken.run'], 'state' => null, 'provider' => BrokenServiceProvider::class],
+                ['name' => 'acme/fapost-broken'],
+            )],
+            prepareVendor: static fn (FakeVendor $vendor) => self::linkFeedback($vendor),
+        );
+        (new SolutionServiceProvider($this->app))->registerExtensions([$this->app->make(InstalledSolutions::class)->find('broken')]);
+        $this->forgetSolutionState();
+
+        $this->assertSame([$phase], array_map(static fn ($failure): string => $failure->phase->value, array_values($this->app->make(DegradedSolutions::class)->all())));
+        $this->assertSame(['broken'], array_keys($this->app->make(DegradedSolutions::class)->all()));
+
+        $this->activate($this->alpha, 'feedback', 'showcase', 'broken');
+
+        // Everything else is served.
+        $this->assertSame(['end_status' => 'success', 'call_error' => null], $this->flowResult($this->alpha));
+        $this->assertConsoleOf(visible: true);
+
+        // The broken Solution answers degraded wherever it is reached, and nothing of it remains registered.
+        $this->inTenant($this->alpha, function (): void {
+            $result = $this->app->make(CallTester::class)->run(['transport' => 'handler', 'target' => 'broken.run', 'parameters' => []], []);
+            $this->assertSame('solution_degraded', $result['error_code']);
+            $this->assertSame(['feedback', 'showcase'], $this->app->make(ActiveSolutions::class)->ids());
+            $this->assertNotContains('broken.run', $this->app->make(LoadBuilderFlowService::class)->availableActions());
+        });
+        $this->assertFalse($this->app->make(ActionHandlerRegistry::class)->has('broken.run'));
+        $this->assertArrayNotHasKey('broken', $this->app->make(ConsoleExtensionRegistry::class)->tenantRoutes());
+
+        $this->actingAs($this->admin());
+        $cards = array_column($this->props($this->get($this->panelUrl('/admin/solutions')))['solutions'], null, 'id');
+        $this->assertSame($phase, $cards['broken']['degraded']['phase']);
+        $this->assertSame('RuntimeException: The broken fixture failed in ' . $phase . '.', $cards['broken']['degraded']['reason']);
+        $this->assertTrue($cards['broken']['degraded']['on']);
+        $this->assertNull($cards['feedback']['degraded']);
+
+        $this->artisan('solutions:list', ['--tenant' => $this->alpha->getSlug()])
+            ->expectsOutputToContain('broken failed to boot (' . $phase . ')')
+            ->assertExitCode(0);
+        $this->artisan('platform:update', ['--validate-only' => true])
+            ->expectsOutputToContain('acme/fapost-broken: boot failed (' . $phase . ')')
+            ->assertExitCode(1);
+    }
+
+    public function test_a_solution_that_failed_to_boot_runs_nothing_while_the_install_keeps_serving_everything_else(): void
+    {
+        $this->artisan('platform:update')->assertExitCode(0);
+        $this->activate($this->alpha, 'feedback', 'showcase');
+        $this->assertSame('success', $this->flowResult($this->alpha)['end_status']);
+        $this->assertConsoleOf(visible: true);
+
+        // The showcase provider threw while this process booted: only showcase goes; feedback's flows and the console run.
+        $this->app->make(DegradedSolutions::class)->record('showcase', SolutionBootPhase::Boot, new RuntimeException('Missing SHOWCASE_KEY.'));
+        $this->forgetSolutionState();
+
+        $this->assertSame(['end_status' => 'success', 'call_error' => null], $this->flowResult($this->alpha));
+        $this->assertSame(['end' => 'reached', 'error' => null, 'state' => ['last_score' => 4]], $this->nodeFlowResult($this->alpha));
+        $this->assertConsoleOf(visible: false);
+        $this->assertServedTo($this->alpha, false);
+
+        // The activation screen and solutions:list say which one and why; the stored choice is untouched.
+        $cards = array_column($this->props($this->get($this->panelUrl('/admin/solutions')))['solutions'], null, 'id');
+        $this->assertSame(['phase' => 'boot', 'reason' => 'RuntimeException: Missing SHOWCASE_KEY.', 'on' => true], $cards['showcase']['degraded']);
+        $this->assertFalse($cards['showcase']['active']);
+        $this->assertNull($cards['feedback']['degraded']);
+        $this->artisan('solutions:list', ['--tenant' => $this->alpha->getSlug()])
+            ->expectsOutputToContain('degraded')
+            ->expectsOutputToContain('showcase failed to boot (boot): RuntimeException: Missing SHOWCASE_KEY.')
+            ->assertExitCode(0);
+
+        // An update does not get past it.
+        $this->artisan('platform:update', ['--validate-only' => true])
+            ->expectsOutputToContain('1 Solution(s) failed to boot')
+            ->assertExitCode(1);
+
+        // When feedback fails to boot too, its steps take the error exit with the cause, and the session still finishes.
+        $this->app->make(DegradedSolutions::class)->record('feedback', SolutionBootPhase::Extensions, new RuntimeException('Broken.'));
+        $this->forgetSolutionState();
+        $built = $this->calls->constructions;
+
+        $this->assertSame(['end_status' => 'failed', 'call_error' => 'solution_degraded: feedback'], $this->flowResult($this->alpha));
+        $this->assertSame(['end' => 'refused', 'error' => 'solution_degraded: feedback', 'state' => null], $this->nodeFlowResult($this->alpha));
+        $this->inTenant($this->alpha, function (): void {
+            $result = $this->app->make(CallTester::class)->run($this->callConfig(), []);
+            $this->assertSame('solution_degraded', $result['error_code']);
+            $this->assertSame([], $this->app->make(LoadBuilderFlowService::class)->availableActions());
+        });
+        $this->assertSame($built, $this->calls->constructions, 'No handler of a degraded Solution is built.');
+
+        // Nothing was stored: the next process that boots them cleanly runs both again, where the tenant left them on.
+        $this->app->forgetInstance(DegradedSolutions::class);
+        $this->forgetSolutionState();
+
+        $this->assertSame('success', $this->flowResult($this->alpha)['end_status']);
+        $this->assertConsoleOf(visible: true);
+    }
+
     public function test_a_job_of_the_solution_runs_in_the_schema_of_the_tenant_that_queued_it_and_is_dropped_once_the_solution_is_off(): void
     {
         $beta = $this->secondTenant();
@@ -243,8 +371,8 @@ final class SolutionLifecycleTest extends FeatureTestCase
 
         // Tenant alpha queues a job through the Solution queue; the worker takes it and it writes in alpha's schema.
         $this->queueFeedbackJob($this->alpha, 'from alpha');
-        $queued = Bus::dispatched(RecordFeedbackJob::class)->first();
-        $this->assertInstanceOf(RecordFeedbackJob::class, $queued);
+        $queued = Bus::dispatched(self::FEEDBACK_JOB)->first();
+        $this->assertInstanceOf(self::FEEDBACK_JOB, $queued);
         $this->assertSame($this->alpha->getId(), $queued->tenantId);
         $this->assertSame('solution-jobs.feedback', $queued->queue);
 
@@ -253,7 +381,7 @@ final class SolutionLifecycleTest extends FeatureTestCase
         $this->assertSame(['from alpha'], $this->feedbackJobLog($this->alpha));
         $this->assertSame(
             [$this->alpha->getId()],
-            $this->inTenant($this->alpha, fn (): array => DB::table(RecordFeedbackJob::TABLE)->pluck('tenant_id')->all()),
+            $this->inTenant($this->alpha, fn (): array => DB::table((string) constant(self::FEEDBACK_JOB . '::TABLE'))->pluck('tenant_id')->all()),
             'The row names the tenant the job ran for.',
         );
 
@@ -262,13 +390,13 @@ final class SolutionLifecycleTest extends FeatureTestCase
 
             // Beta never switched the Solution on: its job is dropped before it runs, and no table appears.
             $this->queueFeedbackJob($beta, 'from beta');
-            $this->workOff(Bus::dispatched(RecordFeedbackJob::class)->last());
+            $this->workOff(Bus::dispatched(self::FEEDBACK_JOB)->last());
             $this->assertNull($this->feedbackJobLog($beta));
         }
 
         // Alpha switches the Solution off while a job waits: the worker drops it.
         $this->queueFeedbackJob($this->alpha, 'too late');
-        $waiting = Bus::dispatched(RecordFeedbackJob::class)->last();
+        $waiting = Bus::dispatched(self::FEEDBACK_JOB)->last();
         $this->deactivate($this->alpha, 'feedback');
 
         $this->workOff($waiting);
@@ -738,7 +866,10 @@ final class SolutionLifecycleTest extends FeatureTestCase
 
     private function queueFeedbackJob(TenantInterface $tenant, string $title): void
     {
-        $this->inTenant($tenant, fn () => $this->app->make(SolutionQueueInterface::class)->dispatch(new RecordFeedbackJob($title)));
+        /** @var class-string<SolutionJob> $job */
+        $job = self::FEEDBACK_JOB;
+
+        $this->inTenant($tenant, fn () => $this->app->make(SolutionQueueInterface::class)->dispatch(new $job($title)));
     }
 
     /**

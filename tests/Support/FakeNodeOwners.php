@@ -48,4 +48,9 @@ final class FakeNodeOwners implements NodeHandlerRegistryInterface
     public function freeze(): void
     {
     }
+
+    public function forgetOwner(string $owner): void
+    {
+        throw new LogicException('Not supported.');
+    }
 }

@@ -113,6 +113,19 @@ final class NodeHandlerRegistry implements NodeHandlerRegistryInterface
         $this->frozen = true;
     }
 
+    public function forgetOwner(string $owner): void
+    {
+        if ($this->frozen) {
+            throw new LogicException('Cannot remove handlers after boot.');
+        }
+
+        $this->handlers = array_filter($this->handlers, static fn (array $entry): bool => $entry['owner'] !== $owner);
+
+        foreach (array_keys($this->owners, $owner, true) as $type) {
+            unset($this->owners[$type], $this->latestVersions[$type]);
+        }
+    }
+
     private function assertOwnership(string $type, ?string $owner): void
     {
         if (null === $owner) {

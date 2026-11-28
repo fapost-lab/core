@@ -46,4 +46,17 @@ final readonly class SolutionCoreRegistrarFactory implements SolutionRegistrarFa
 
         return new SolutionCoreRegistrar($solution, $this->actions, $this->nodes, $this->nodeFactory, $this->triggerTypes, $this->triggerTypeFactory, $this->commandActionTypes, $this->commands, $this->commandFactory, $this->builtinCommands, $this->logger);
     }
+
+    public function withdraw(InstalledSolution $solution): void
+    {
+        $this->actions->forgetOwner($solution->id);
+        $this->nodes->forgetOwner($solution->id);
+        $this->triggerTypes->forgetOwner($solution->id);
+        $this->commandActionTypes->forgetOwner($solution->id);
+        $this->commands->forgetOwner($solution->id);
+
+        if ($solution->state) {
+            $this->namespaces->forgetSolutionNamespace($solution->id);
+        }
+    }
 }

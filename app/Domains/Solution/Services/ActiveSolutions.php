@@ -7,6 +7,7 @@ namespace App\Domains\Solution\Services;
 use App\Domains\Solution\Contracts\SolutionActivationStoreInterface;
 use App\Domains\Solution\Contracts\SolutionSchemaStoreInterface;
 use App\Domains\Solution\DTO\InstalledSolution;
+use App\Domains\Solution\DTO\SolutionBootFailure;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use Fapost\Foundation\Solution\DTO\SolutionEntitlement;
 use Fapost\Foundation\Solution\DTO\SolutionGrant;
@@ -19,7 +20,8 @@ use Fapost\Foundation\Solution\DTO\SolutionGrant;
  * stored status is active and the operator allows it ({@see SolutionEntitlements}). Losing the package, the grant or
  * the entitlement makes it inactive without a write; getting it back makes it active again. A read of the tenant's
  * state never writes. When the operator's answer cannot be had (fail open), what the tenant turned on keeps running,
- * and so does what the operator's last answer granted, for at most a day; nothing else can start.
+ * and so does what the operator's last answer granted, for at most a day; nothing else can start. A Solution whose
+ * provider threw while this process booted ({@see DegradedSolutions}) is inactive for every tenant, whatever is stored.
  *
  * Bound `scoped`: the container drops the instance before every queue job and with every request, so a
  * deactivation reaches the next job of any process with no invalidation between processes. Inside one job
@@ -41,6 +43,7 @@ final class ActiveSolutions
         private readonly InstalledSolutions $installed,
         private readonly SolutionEntitlements $entitlements,
         private readonly SolutionSchemaStoreInterface $schemaStore,
+        private readonly DegradedSolutions $degraded,
     ) {
     }
 
@@ -54,30 +57,43 @@ final class ActiveSolutions
      */
     public function ids(): array
     {
-        $installed = array_map(static fn (InstalledSolution $solution): string => $solution->id, $this->installed->all());
+        return $this->effectiveIds(withDegraded: false);
+    }
 
-        if ([] === $installed) {
-            return [];
-        }
+    /**
+     * Whether the Solution would be active for the current tenant if it had booted in this process: stored or granted
+     * and allowed, as {@see isActive()} answers for a Solution that booted. Tells a degraded Solution that will run again
+     * once fixed from one the tenant has turned off.
+     */
+    public function isActiveOnceBooted(string $solutionId): bool
+    {
+        return in_array($solutionId, $this->effectiveIds(withDegraded: true), true);
+    }
 
-        $tenantId    = $this->tenantContext->get()->getId();
-        $stored      = array_values(array_filter($this->storedFor($tenantId), $this->installed->has(...)));
-        $entitlement = $this->entitlements->forTenant($tenantId);
+    /**
+     * Whether the Solution's provider threw while this process booted. Needs no tenant: it is the same for all of them.
+     */
+    public function isDegraded(string $solutionId): bool
+    {
+        return $this->degraded->has($solutionId);
+    }
 
-        if (null === $entitlement) {
-            $granted = array_map(static fn (SolutionGrant $grant): string => $grant->solutionId, $this->entitlements->lastGrantsFor($tenantId));
-            $ids     = [...$stored, ...array_intersect($granted, $installed)];
-        } else {
-            $ids = [
-                ...array_filter($installed, $entitlement->isGranted(...)),
-                ...array_filter($stored, $entitlement->allows(...)),
-            ];
-        }
+    /**
+     * Why the Solution did not boot in this process, or null when it did (or is not installed).
+     */
+    public function bootFailureOf(string $solutionId): ?SolutionBootFailure
+    {
+        return $this->degraded->failureOf($solutionId);
+    }
 
-        $ids = array_values(array_unique($ids));
-        sort($ids);
-
-        return $ids;
+    /**
+     * Every Solution that failed to boot in this process, with why; the same for every tenant.
+     *
+     * @return array<string, SolutionBootFailure> by Solution id, ordered by id
+     */
+    public function bootFailures(): array
+    {
+        return $this->degraded->all();
     }
 
     /**
@@ -144,6 +160,40 @@ final class ActiveSolutions
     {
         $this->forget($tenantId);
         $this->entitlements->forget($tenantId);
+    }
+
+    /**
+     * @return list<string> sorted
+     */
+    private function effectiveIds(bool $withDegraded): array
+    {
+        $installed = array_values(array_filter(
+            array_map(static fn (InstalledSolution $solution): string => $solution->id, $this->installed->all()),
+            fn (string $id): bool => $withDegraded || ! $this->degraded->has($id),
+        ));
+
+        if ([] === $installed) {
+            return [];
+        }
+
+        $tenantId    = $this->tenantContext->get()->getId();
+        $stored      = array_values(array_intersect($this->storedFor($tenantId), $installed));
+        $entitlement = $this->entitlements->forTenant($tenantId);
+
+        if (null === $entitlement) {
+            $granted = array_map(static fn (SolutionGrant $grant): string => $grant->solutionId, $this->entitlements->lastGrantsFor($tenantId));
+            $ids     = [...$stored, ...array_intersect($granted, $installed)];
+        } else {
+            $ids = [
+                ...array_filter($installed, $entitlement->isGranted(...)),
+                ...array_filter($stored, $entitlement->allows(...)),
+            ];
+        }
+
+        $ids = array_values(array_unique($ids));
+        sort($ids);
+
+        return $ids;
     }
 
     /**

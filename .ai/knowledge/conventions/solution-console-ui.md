@@ -43,9 +43,11 @@ MUST NOT: bundle its own Vue/Inertia/kit; add global CSS or override kit classes
 
 How Core holds it, and what a change to these files must keep:
 
-- **Declarations only from `boot()`.** `SolutionServiceProvider` opens the registry for one Solution id in
-  the provider's `booting` callback and closes it in `booted`; a call outside that window, or after
-  `freeze()`, throws `InvalidConsoleDeclarationException`. `AbstractSolutionServiceProvider::boot()` always runs `bootSolution()` inside that window, so
+- **Declarations only from `boot()`.** `SolutionServiceProvider` binds each Solution provider's `boot` method (a
+  container method binding) to `SolutionBootGuard::boot()`, which opens the registry for one Solution id around the
+  provider's own `booting()` callbacks and its `boot()`, closes it in `finally`, and only then runs its `booted()`
+  callbacks; a call outside that window, or after `freeze()`, throws `InvalidConsoleDeclarationException`, which the
+  guard turns into a degraded Solution with its declarations discarded (`adr-20261128-solution-boot-failure-isolation`). `AbstractSolutionServiceProvider::boot()` always runs `bootSolution()` inside that window, so
   Solutions declare in an overridden `boot()` after `parent::boot()` or in `bootSolution()`, never in
   `registerExtensions()`: Core calls it earlier (`adr-20261014-solution-actions-registered-per-process`),
   before any `enter`, so a console declaration there throws. The registry is frozen after

@@ -58,6 +58,13 @@ export interface Offer {
   requestPending: boolean
 }
 
+/** Why a Solution failed to load in the web process: the phase of its provider and the error, never a trace. */
+export interface Degraded {
+  phase: 'register' | 'extensions' | 'boot'
+  reason: string
+  on: boolean
+}
+
 export interface SolutionRow {
   id: string
   name: string
@@ -74,6 +81,8 @@ export interface SolutionRow {
   entitlement: Entitlement
   grant: Grant | null
   offer: Offer | null
+  /** It failed to load in this installation and runs nothing; `on`: turned on or granted, so it runs again once it loads. */
+  degraded: Degraded | null
   urls: { activate: string; deactivate: string; connect: string }
 }
 
@@ -114,6 +123,7 @@ export interface SolutionsTranslations {
     runtime: Record<RangeMismatch['component'], string>
   }
   entitlement: { badge: string; paused: string; not_entitled: string; unavailable: string; paused_note: string; off_note: string; unavailable_note: string }
+  degraded: { badge: string; note: string }
   grant: { plan_badge: string; addon_badge: string; until: string; plan_note: string; addon_note: string; addon_until: string }
   offer: { connect: string; connect_price: string; request_sent: string; trial_note: string; request_note: string; pending_note: string }
   deactivate_dialog: { title: string; description: string; confirm: string }

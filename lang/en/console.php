@@ -2064,6 +2064,10 @@ return [
             'off_note'         => 'Not available for your plan.',
             'unavailable_note' => 'Your plan could not be checked right now, so Solutions cannot be turned on or connected. Those already on keep running.',
         ],
+        'degraded' => [
+            'badge' => 'Failed to load',
+            'note'  => 'It failed to load in this installation and runs nothing until it is fixed: its flows stop at its steps with solution_degraded, and the rest of the platform keeps working. Ask whoever maintains it, or the administrator of this installation. Error: :reason',
+        ],
         'grant' => [
             'plan_badge'  => 'Included in your plan',
             'addon_badge' => 'Add-on',

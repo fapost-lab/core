@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Domains\Solution;
 
+use App\Domains\Solution\Enums\SolutionBootPhase;
+use App\Domains\Solution\Exceptions\SolutionBootFailedException;
 use App\Domains\Solution\Providers\SolutionServiceProvider;
+use App\Domains\Solution\Services\DegradedSolutions;
 use App\Domains\Solution\Services\InstalledConnectors;
 use App\Domains\Solution\Services\InstalledPackagesReader;
 use App\Domains\Solution\Services\InstalledSolutions;
@@ -13,6 +16,8 @@ use App\Domains\Solution\Services\SolutionDiscoverer;
 use App\Domains\Solution\Services\SolutionManifestValidator;
 use Fapost\Foundation\Solution\Contracts\InstalledSolutionCatalogInterface;
 use Fapost\Foundation\Solution\Manifest\ManifestParser;
+use Illuminate\Support\Facades\Exceptions;
+use RuntimeException;
 use Tests\Fixtures\Connectors\Echo\EchoConnectorServiceProvider;
 use Tests\Fixtures\Solution\FeedbackServiceProvider;
 use Tests\Support\FakeVendor;
@@ -103,6 +108,29 @@ final class SolutionServiceProviderTest extends TestCase
     public function test_the_application_boots_with_no_solutions_installed(): void
     {
         $this->assertSame([], $this->app->make(InstalledSolutionCatalogInterface::class)->all());
+    }
+
+    public function test_a_boot_failure_is_reported_once_per_solution_and_error_however_often_the_process_boots(): void
+    {
+        Exceptions::fake();
+        $degraded = $this->app->make(DegradedSolutions::class);
+        $degraded->record('feedback', SolutionBootPhase::Boot, new RuntimeException('Missing FEEDBACK_KEY.'));
+        $provider = new SolutionServiceProvider($this->app);
+
+        // Every PHP-FPM request boots the application again and finds the same failure.
+        $provider->reportDegraded();
+        $provider->reportDegraded();
+
+        Exceptions::assertReportedCount(1);
+        Exceptions::assertReported(static fn (SolutionBootFailedException $exception): bool => 'Solution "feedback" failed to boot (boot): RuntimeException: Missing FEEDBACK_KEY.' === $exception->getMessage()
+            && $exception->getPrevious() instanceof RuntimeException);
+
+        // Another error of the same Solution is news.
+        $this->app->forgetInstance(DegradedSolutions::class);
+        $this->app->make(DegradedSolutions::class)->record('feedback', SolutionBootPhase::Register, new RuntimeException('Something else.'));
+        $provider->reportDegraded();
+
+        Exceptions::assertReportedCount(2);
     }
 
     private function installedSolutions(): InstalledSolutions

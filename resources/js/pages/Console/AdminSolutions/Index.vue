@@ -159,6 +159,7 @@ function turnOff(): void {
             </StatusDot>
             <Badge v-if="solution.grant" variant="success" data-test="grant-badge">{{ grantBadge(solution) }}</Badge>
             <Badge v-if="solution.entitlement.state === 'not_entitled'" variant="warning" data-test="not-entitled">{{ t.entitlement.badge }}</Badge>
+            <Badge v-if="solution.degraded" variant="danger" data-test="degraded-badge">{{ t.degraded.badge }}</Badge>
             <Badge v-if="solution.preparing" variant="secondary" data-test="preparing-badge">{{ t.kit.preparing }}</Badge>
             <Badge v-if="solution.ui?.needsUpdate" variant="warning" data-test="needs-update-badge">{{ t.kit.needs_update }}</Badge>
             <Badge v-else-if="solution.ui && solution.ui.mismatches.length > 0" variant="warning" data-test="kit-badge">{{ t.kit.badge }}</Badge>
@@ -170,12 +171,15 @@ function turnOff(): void {
           <p class="text-muted-foreground truncate text-[13px]">
             <span v-if="solution.version">{{ interpolate(t.version, { version: solution.version }) }} · </span>{{ interpolate(t.package, { package: solution.package }) }}
           </p>
+          <p v-if="solution.degraded" class="text-destructive text-[13px] break-words" data-test="degraded-note">
+            {{ interpolate(t.degraded.note, { reason: solution.degraded.reason }) }}
+          </p>
         </CardContent>
 
         <CardFooter class="mt-auto flex flex-wrap gap-2">
           <template v-if="cardState(solution) === 'switch'">
             <Button
-              v-if="solution.active"
+              v-if="solution.active || solution.degraded?.on"
               variant="outline"
               :disabled="busy"
               data-test="deactivate"

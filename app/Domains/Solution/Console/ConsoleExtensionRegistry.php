@@ -78,6 +78,25 @@ final class ConsoleExtensionRegistry implements ConsoleExtensionsInterface
         $this->booting = null;
     }
 
+    /**
+     * Drops everything the Solution declared: its provider's `boot()` threw part-way, and a half-declared Solution must
+     * show nothing in the console.
+     */
+    public function discard(string $solutionId): void
+    {
+        unset($this->applications[$solutionId], $this->routes[$solutionId], $this->assistantRoutes[$solutionId]);
+
+        $this->declarations = array_values(array_filter(
+            $this->declarations,
+            static fn (SolutionDeclaration $declaration): bool => $declaration->solutionId !== $solutionId,
+        ));
+        $this->keys = array_filter(
+            $this->keys,
+            static fn (string $key): bool => ! str_starts_with($key, $solutionId . '|'),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
     public function freeze(): void
     {
         $this->frozen = true;

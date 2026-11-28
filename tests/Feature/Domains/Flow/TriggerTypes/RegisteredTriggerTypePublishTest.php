@@ -47,6 +47,11 @@ final class RegisteredTriggerTypePublishTest extends CredentialsTestCase
             {
             }
 
+            public function isDegraded(string $solutionId): bool
+            {
+                return false;
+            }
+
             public function isAvailable(?string $solutionId): bool
             {
                 return null === $solutionId || $this->test->feedbackActive();

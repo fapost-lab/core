@@ -230,11 +230,34 @@ final readonly class SolutionsPresenter
             'entitlement' => $this->entitlement($solution, $stored),
             'grant'       => null === $grant ? null : $this->grant($grant),
             'offer'       => null === $offer ? null : $this->offerRow($offer),
+            'degraded'    => $this->degraded($solution->id),
             'urls'        => [
                 'activate'   => $this->url('console.admin.solutions.activate', $solution->id),
                 'deactivate' => $this->url('console.admin.solutions.deactivate', $solution->id),
                 'connect'    => $this->url('console.admin.solutions.connect', $solution->id),
             ],
+        ];
+    }
+
+    /**
+     * Why the Solution runs nothing in this process because its provider threw while the web process booted, or null when
+     * it booted. `on`: it would be active for the tenant (turned on and allowed, or granted), so it runs again once it
+     * boots; the card then still offers Turn off. The reason is the error's class and its shortened message, never a trace.
+     *
+     * @return array{phase: string, reason: string, on: bool}|null
+     */
+    private function degraded(string $solutionId): ?array
+    {
+        $failure = $this->active->bootFailureOf($solutionId);
+
+        if (null === $failure) {
+            return null;
+        }
+
+        return [
+            'phase'  => $failure->phase->value,
+            'reason' => $failure->exceptionClass . ': ' . $failure->message,
+            'on'     => $this->active->isActiveOnceBooted($solutionId),
         ];
     }
 

@@ -34,9 +34,10 @@ Commands FaPost Core registers, beyond Laravel's own.
 
 `platform:update` refuses, with exit code 1 before anything is migrated, a landlord migration path that an installed Solution or connector registered with `loadMigrationsFrom()`; a Solution declares tenant migrations in its manifest instead.
 
-A Solution that breaks the registration rules stops the application from booting, so every artisan
-command fails with a message naming the Solution, including `platform:update` and `package:discover`.
-Fix or remove the package.
+A Solution that breaks the registration rules, or otherwise throws while it boots, is
+[degraded](/extending/solutions#if-your-solution-fails-to-boot): artisan commands keep running without it,
+`solutions:list` shows it as `degraded`, and `platform:update` refuses the update with its error. Fix or remove the
+package.
 
 ### Solutions
 
@@ -47,8 +48,8 @@ it. There is no "every tenant" form for them. A Solution is off until activated.
 |---|---|
 | `solutions:activate {solution} --tenant=<slug>` | Turn an installed Solution on for the tenant. Refused (exit code 1) when the id is not installed with a valid manifest, when the operator does not entitle the tenant to it, or while the operator's answer cannot be had. A Solution the operator grants is already on: nothing is written. Repeating it changes nothing |
 | `solutions:deactivate {solution} --tenant=<slug> [--reason=]` | Turn it off for the tenant. Its data is kept. Allowed for a Solution that is no longer installed, to put out a stale record; refused (exit 1) for one the operator grants (the tenant's plan or a running add-on). The optional reason is kept in the activation journal |
-| `solutions:migrate [--tenant=<slug>] [--solution=<id>]` | Apply the Solutions' pending tenant migrations. With `--tenant`, the tenant's active Solutions (granted ones included), those it turned on and those already present in its schema. Without it, every active tenant, but only the Solutions each schema has turned on or already holds tables of (what `platform:update` runs; the operator is not asked). `--solution` narrows either form to one of those Solutions; with `--tenant`, naming any other is an error. A failed tenant does not stop the others; exit code 1 if any failed, and that tenant's Solution answers `solution_not_ready` until a run succeeds |
-| `solutions:list --tenant=<slug>` | List the Solutions installed in this image and the tenant's stored activation, orphans included, whether the operator entitles the tenant to each (`yes`, `no`, `unknown` when its answer cannot be had), the effective state and its source (`plan` or `addon` when the operator grants it, `manual` when the tenant turned it on, `unknown` when the answer cannot be had). Changes nothing |
+| `solutions:migrate [--tenant=<slug>] [--solution=<id>]` | Apply the Solutions' pending tenant migrations. With `--tenant`, the tenant's active Solutions (granted ones included), those it turned on and those already present in its schema. Without it, every active tenant, but only the Solutions each schema has turned on or already holds tables of (what `platform:update` runs; the operator is not asked). `--solution` narrows either form to one of those Solutions; with `--tenant`, naming any other is an error. A failed tenant does not stop the others; exit code 1 if any failed, and that tenant's Solution answers `solution_not_ready` until a run succeeds. A Solution that failed to boot in this process is skipped with a line `- <tenant> <id>: skipped, the Solution failed to boot in this process`; that does not fail the run |
+| `solutions:list --tenant=<slug>` | List the Solutions installed in this image and the tenant's stored activation, orphans included, whether the operator entitles the tenant to each (`yes`, `no`, `unknown` when its answer cannot be had), the effective state (`degraded` for a Solution that failed to boot in this process, with the error under the table) and its source (`plan` or `addon` when the operator grants it, `manual` when the tenant turned it on, `unknown` when the answer cannot be had). Changes nothing |
 
 <Note>
   The cache is an accelerator only: when it is missing or older than the installed packages, the

@@ -11,9 +11,13 @@ paths:
   - "app/Infrastructure/Solution/**"
   - "app/Infrastructure/Flow/**"
   - "app/Domains/Flow/Action/**"
-summary: Each valid Solution registers its action handlers once per process through its own Core registrar (checked against the manifest, boot fails on violations); the registry stores classes and owners, builds handlers per call, and activation is checked per call (solution_inactive)
+summary: Each valid Solution registers its action handlers once per process through its own Core registrar (checked against the manifest; a violation degrades that Solution since adr-20261128, platform:update exits 1); the registry stores classes and owners, builds handlers per call, and activation is checked per call (solution_inactive)
 ---
 # Every installed Solution registers its actions once per process through its own registrar; activation is checked at call time
+
+> Amended 2026-11-28 by `adr-20261128-solution-boot-failure-isolation`: a violation (and anything else a Solution's
+> provider throws at boot) no longer stops the process; it degrades that Solution alone, and `platform:update` still
+> exits 1 on it. The "Registration is strict" bullet and the "Harder" consequence below read with that change.
 
 ## Context
 

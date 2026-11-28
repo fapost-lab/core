@@ -35,4 +35,10 @@ interface NodeHandlerRegistryInterface
     public function all(): array;
 
     public function freeze(): void;
+
+    /**
+     * Removes every handler the Solution registered, so a Solution whose boot failed leaves nothing behind. Refused
+     * once frozen, like a registration.
+     */
+    public function forgetOwner(string $owner): void;
 }

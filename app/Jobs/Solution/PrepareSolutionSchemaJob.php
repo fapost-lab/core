@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs\Solution;
 
 use App\Domains\Solution\Exceptions\SolutionNotInstalledException;
+use App\Domains\Solution\Services\ActiveSolutions;
 use App\Domains\Solution\Services\SolutionSchemas;
 use App\Domains\Tenancy\Contracts\TenantRepositoryInterface;
 use App\Domains\Tenancy\Services\TenantSwitcher;
@@ -57,8 +58,14 @@ final class PrepareSolutionSchemaJob implements ShouldBeUnique, ShouldQueue
         return [30, 120, 600];
     }
 
-    public function handle(TenantRepositoryInterface $tenants, TenantSwitcher $switcher, SolutionSchemas $schemas): void
+    public function handle(TenantRepositoryInterface $tenants, TenantSwitcher $switcher, SolutionSchemas $schemas, ActiveSolutions $active): void
     {
+        // A worker the Solution failed to boot in runs none of its code, its migrations included; the next refused step
+        // of a healthy process queues the preparation again.
+        if ($active->isDegraded($this->solutionId)) {
+            return;
+        }
+
         $tenant = $tenants->findById($this->tenantId);
 
         if (null === $tenant) {

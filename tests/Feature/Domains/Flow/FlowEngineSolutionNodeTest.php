@@ -33,6 +33,9 @@ final class FlowEngineSolutionNodeTest extends FeatureTestCase
     /** @var list<string> */
     private array $active = ['feedback'];
 
+    /** @var list<string> */
+    private array $degraded = [];
+
     private bool $ready = true;
 
     protected function setUp(): void
@@ -49,6 +52,11 @@ final class FlowEngineSolutionNodeTest extends FeatureTestCase
         $this->app->instance(SolutionAvailabilityInterface::class, new class ($test) implements SolutionAvailabilityInterface {
             public function __construct(private readonly FlowEngineSolutionNodeTest $test)
             {
+            }
+
+            public function isDegraded(string $solutionId): bool
+            {
+                return in_array($solutionId, $this->test->degradedSolutions(), true);
             }
 
             public function isAvailable(?string $solutionId): bool
@@ -74,6 +82,14 @@ final class FlowEngineSolutionNodeTest extends FeatureTestCase
     public function activeSolutions(): array
     {
         return $this->active;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function degradedSolutions(): array
+    {
+        return $this->degraded;
     }
 
     public function test_a_node_of_an_available_solution_runs_and_writes_its_namespace(): void
@@ -103,6 +119,30 @@ final class FlowEngineSolutionNodeTest extends FeatureTestCase
         $log = DB::table('flow_logs')->where('session_id', $session->getKey())->where('node_id', 'collect')->sole();
         $this->assertSame('feedback.collect', $log->node_type);
         $this->assertSame('error', $log->source_handle);
+    }
+
+    public function test_a_node_of_a_solution_that_failed_to_boot_takes_the_error_exit_as_degraded_without_building_the_handler(): void
+    {
+        // A degraded Solution is never active either; the engine names the cause.
+        $this->active   = [];
+        $this->degraded = ['feedback'];
+        $built          = $this->calls->constructions;
+
+        $session = $this->runFlow('feedback.collect');
+
+        $this->assertSame($built, $this->calls->constructions, 'The handler was not built.');
+        $this->assertSame('refused', $this->endNode($session));
+        $this->assertSame('solution_degraded: feedback', $this->errorLoggedFor($session, 'collect'));
+    }
+
+    public function test_a_node_of_a_degraded_solution_whose_types_were_withdrawn_takes_the_error_exit_as_degraded(): void
+    {
+        $this->degraded = ['ghost'];
+
+        $session = $this->runFlow('ghost.collect');
+
+        $this->assertSame('refused', $this->endNode($session));
+        $this->assertSame('solution_degraded: ghost', $this->errorLoggedFor($session, 'collect'));
     }
 
     public function test_a_node_of_a_solution_that_is_not_installed_takes_the_error_exit(): void

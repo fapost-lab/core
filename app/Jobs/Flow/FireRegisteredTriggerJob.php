@@ -7,6 +7,7 @@ namespace App\Jobs\Flow;
 use App\Domains\Flow\Contracts\FlowTriggerRepositoryInterface;
 use App\Domains\Flow\Contracts\SolutionAvailabilityInterface;
 use App\Domains\Flow\Registry\TriggerTypeRegistry;
+use App\Domains\Flow\Support\DegradedSolutionPrefix;
 use App\Domains\Tenancy\Contracts\TenantRepositoryInterface;
 use App\Domains\Tenancy\Queue\RespectsTenantAccessMode;
 use App\Domains\Tenancy\Queue\StoppedTenantAction;
@@ -25,7 +26,7 @@ use Throwable;
  * on the trigger's assistant if it has one, holds the payload as `flow.trigger.*` and the type as
  * `flow.trigger_type`, and carries the fire's key, so a retry of this job starts each run once.
  *
- * Nothing starts while the type's Solution is not active for the tenant, or when the type is no longer registered
+ * Nothing starts while the type's Solution is not active for the tenant, failed to boot in this process, or when the type is no longer registered
  * (the Solution was removed after the fire was queued). A type whose `matches()` throws skips that trigger only.
  */
 final class FireRegisteredTriggerJob implements ShouldQueue, TenantAccessGatedJob
@@ -80,12 +81,27 @@ final class FireRegisteredTriggerJob implements ShouldQueue, TenantAccessGatedJo
             $context = ['tenant_id' => $this->tenantId, 'trigger_type' => $this->type];
 
             if (! $types->has($this->type)) {
+                // A Solution that failed to boot has its trigger types withdrawn; its id is the type's prefix.
+                $degraded = DegradedSolutionPrefix::of($this->type, $availability);
+
+                if (null !== $degraded) {
+                    $logger->info('flow.trigger.solution_degraded', [...$context, 'solution' => $degraded]);
+
+                    return;
+                }
+
                 $logger->warning('flow.trigger.type_not_registered', $context);
 
                 return;
             }
 
             $owner = $types->ownerOf($this->type);
+
+            if (null !== $owner && $availability->isDegraded($owner)) {
+                $logger->info('flow.trigger.solution_degraded', [...$context, 'solution' => $owner]);
+
+                return;
+            }
 
             if (null !== $owner && ! $availability->isAvailable($owner)) {
                 $logger->info('flow.trigger.solution_inactive', [...$context, 'solution' => $owner]);
