@@ -140,6 +140,15 @@ is refused with `credential_host_denied` before a connection is made.
 
 Use in: source code, schema, documentation.
 
+## Form
+
+A multi-field questionnaire an assistant owns, described by a schema, that a contact fills on one screen (a Telegram
+Mini App or a hosted page) instead of a chain of `input` nodes. Each schema change is a new **form version**, whose
+**snapshot** — the schema as it was at that version — is kept unchanged, so what was sent under it is read against it.
+Not the console's own edit forms, nor the public site's lead form (`Presale`).
+
+Use in: source code (`App\Domains\Forms`), schema (`forms`, `form_versions`), documentation.
+
 ## Contact
 
 A person who writes to an assistant on a channel. Never a person who works in the admin panels —

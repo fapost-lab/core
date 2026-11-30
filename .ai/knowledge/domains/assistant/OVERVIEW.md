@@ -14,7 +14,7 @@ paths:
   - "tests/Unit/Domains/Assistant/**"
   - "tests/Feature/Assistants/**"
   - tests/Feature/AssistantPanelTest.php
-reviewed_at: 2026-10-15
+reviewed_at: 2026-11-30
 ---
 # Assistant
 
@@ -39,7 +39,8 @@ flow runtime and jobs read.
 - ADR-02 describes a `?assistant=` query parameter and a `ResolveAssistantMiddleware`. The code
   uses a path segment instead; that middleware was never registered and has been removed.
 - Consumers: Flow (`Assistant` model, `CurrentAssistantInterface`), Channels, Broadcasting,
-  Contact, Staff, Webhook, `app/Infrastructure/Flow/CachedContentTranslator.php`.
+  Contact, Staff, Webhook, Forms (a form belongs to an assistant and is deleted with it),
+  `app/Infrastructure/Flow/CachedContentTranslator.php`.
 
 ## Entry points
 
