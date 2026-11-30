@@ -1,0 +1,10 @@
+{
+    "schema": 1,
+    "solution": "%%id%%",
+    "kit": "^0.1",
+    "vue": "^3.5",
+    "inertia": "^3.9",
+    "pages": {
+        "Home": "assets/home-r8MD90Oc.js"
+    }
+}

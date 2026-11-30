@@ -167,6 +167,7 @@
             "pages": [
               "extending/development-setup",
               "extending/solutions",
+              "extending/solution-scaffold",
               "extending/connectors",
               "extending/plugins"
             ]

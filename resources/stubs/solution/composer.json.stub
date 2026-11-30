@@ -1,0 +1,34 @@
+{
+  "name": "%%package%%",
+  "description": "%%name%% - a FaPost Solution",
+  "type": "fapost-solution",
+  "license": "proprietary",
+  "require": {
+    "php": "^8.4",
+    "fapost/foundation": ">=0.19 <1.0",
+    "illuminate/support": "^12.0 || ^13.0",
+    "inertiajs/inertia-laravel": "^3.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "%%namespaceJson%%\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "%%namespaceJson%%\\Tests\\": "tests/"
+    }
+  },
+  "extra": {
+    "fapost": {
+      "schema": 1,
+      "id": "%%id%%",
+      "name": "%%name%%",
+      "description": "A greeting action and one console page.",
+      "provider": "%%namespaceJson%%\\%%class%%ServiceProvider",
+      "actions": ["%%id%%.greet"],
+      "ui": "dist/fapost-ui.json"
+    }
+  },
+  "minimum-stability": "stable"
+}

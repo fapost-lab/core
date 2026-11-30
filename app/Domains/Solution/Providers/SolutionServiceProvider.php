@@ -32,6 +32,7 @@ use App\Domains\Solution\Services\PublishedSolutionUi;
 use App\Domains\Solution\Services\SolutionActivator;
 use App\Domains\Solution\Services\SolutionCache;
 use App\Domains\Solution\Services\SolutionEntitlements;
+use App\Domains\Solution\Services\SolutionScaffolder;
 use App\Domains\Solution\Services\SolutionUiBundleReader;
 use App\Domains\Solution\Services\SolutionUiCompatibility;
 use App\Domains\Solution\Services\SolutionUiPublisher;
@@ -93,6 +94,8 @@ final class SolutionServiceProvider extends ServiceProvider
             $app->make(Filesystem::class),
             $app->publicPath(),
         ));
+        // The templates `make:solution` generates a package from live in Core's resources.
+        $this->app->when(SolutionScaffolder::class)->needs('$stubPath')->give(static fn (Application $app): string => $app->resourcePath('stubs/solution'));
         $this->app->singletonIf(PublishedSolutionUi::class);
         $this->app->singletonIf(SolutionUiCompatibility::class, static fn (Application $app): SolutionUiCompatibility => new SolutionUiCompatibility((array) config('solutions.console_runtime', [])));
 

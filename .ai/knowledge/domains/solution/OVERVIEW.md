@@ -40,6 +40,8 @@ paths:
   - tests/Support/FakeSolutionStorefront.php
   - app/Console/Commands/Platform/WatchSolutionsUiCommand.php
   - app/Console/Commands/Platform/PublishSolutionsCommand.php
+  - "resources/stubs/solution/**"
+  - app/Console/Commands/Platform/MakeSolutionCommand.php
 reviewed_at: 2026-11-30
 ---
 # Solution
@@ -242,6 +244,18 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
   The build needs a GitHub token in `auth.json` (a required build secret): the overlay's partial `composer update` scans
   Core's own GitHub VCS repositories (`fapost/foundation`, `fapost/support`) tag by tag through the API, which one
   anonymous build exhausts (60 requests an hour). The SaaS image is built the same way. Proof: `PublishSolutionsCommandTest`.
+- `make:solution {id} {package}` generates a new Solution package from the templates in `resources/stubs/solution`
+  (`SolutionScaffolder`, input `SolutionScaffold`), because the spec `first-solution` wants the template to move with Core
+  instead of ageing in a separate repository. The templates reproduce Hello World (`fapost-lab/solution-hello-world`) and
+  nothing it has not proved; an extension point joins them only once a real Solution proved it. Every template ends in
+  `.stub` so Pint, vue-tsc and Vite of Core never read it, and uses `%%token%%` placeholders because `{{ }}` belongs to
+  Vue and GitHub Actions. The manifest and `fapost-ui.json` are checked with Foundation's parsers before anything is
+  written. The prebuilt page asset is a constant: `Home.vue` carries no id and no `<style>`, so its build is the same
+  for every Solution, and the generated package's own CI (`ui` job) rebuilds and diffs it — that is where template drift
+  shows. The npm pins (`package.json`, `package-lock.json`) follow what Core ships; when Core's kit, Vue or Inertia moves
+  past the ranges in the template's `fapost-ui.json`, `MakeSolutionCommandTest` fails on `SolutionUiCompatibility`, and the
+  template is rebuilt (npm in a scratch copy) rather than edited by hand. Running the generated package in Core's CI is
+  `solution-scaffold-ci`.
 
 ## Boundaries
 
