@@ -10,7 +10,7 @@ paths:
   - .github/workflows/ci.yml
 source: docs/site/contributing/testing.mdx
 summary: "How to run and write tests: PostgreSQL locally, CI jobs, gateway golden files"
-source_hash: f05b925d9e84cfbdc764907be3e3c4df1c07354c
+source_hash: 804875402a61e6e213d74f50365e776bff1a6d75
 reviewed_at: 2026-11-30
 ---
 # Testing and architecture checks
