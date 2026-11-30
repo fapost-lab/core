@@ -8,8 +8,8 @@ paths:
   - app/Domains/Flow/Handlers/CallNodeHandler.php
 source: docs/reference/specs/flow-engine/nodes/06-call.md
 summary: "call node: transport, target, parameters and result mapping"
-source_hash: e20d09165ce0884b12182471c6a6590db1b9795a
-reviewed_at: 2026-11-26
+source_hash: 52398f829eb97b851df5b4ef1c4cef640ae38d5f
+reviewed_at: 2026-11-30
 ---
 # Node: `call`
 

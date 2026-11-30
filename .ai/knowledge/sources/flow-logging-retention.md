@@ -10,8 +10,8 @@ paths:
   - "app/Domains/Flow/Logging/**"
 source: docs/platform/architecture/platform/11-logging-retention.md
 summary: What flow_logs and analytics_events record, partition retention jobs, and what is not pruned or aggregated
-source_hash: 7d81d65b0404e12c651a1ae89d0ca6decd762657
-reviewed_at: 2026-11-25
+source_hash: 1c6f6f938b6c9f2dc755348128dfd5f814672138
+reviewed_at: 2026-11-30
 ---
 # 11 — Logging and Retention
 

@@ -8,8 +8,8 @@ paths:
   - app/Domains/Flow/Handlers/NotifyNodeHandler.php
 source: docs/reference/specs/flow-engine/nodes/notify.md
 summary: "notify node: staff and contacts modes, queues, idempotency markers"
-source_hash: 2c940b31c5120b8afa13b0903f2d9ab62300e92a
-reviewed_at: 2026-11-26
+source_hash: dd6395ddefc0f098b349afc59412a600e65553f8
+reviewed_at: 2026-11-30
 ---
 # Node: `notify`
 

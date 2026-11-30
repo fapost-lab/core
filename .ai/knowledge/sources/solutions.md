@@ -6,8 +6,8 @@ domains: []
 paths: []
 source: docs/site/extending/solutions.mdx
 summary: Writing a Solution and what of the Solution lifecycle is not product-complete
-source_hash: 41a9c02b5181229223c51330c8c6860cbb11592d
-reviewed_at: 2026-11-25
+source_hash: 3902a9972078af4cf1518f853be79b42cf697b58
+reviewed_at: 2026-11-30
 ---
 # Building a Solution
 

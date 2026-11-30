@@ -8,8 +8,8 @@ paths:
   - "app/Domains/Webhook/Jobs/**"
 source: docs/platform/architecture/platform/10-message-pipeline.md
 summary: Inbound webhook to worker pipeline steps and queue isolation by purpose
-source_hash: 7a78a65193115a801e2294f19eb136d25d7ac435
-reviewed_at: 2026-11-26
+source_hash: 3f987f16cf529d3f7b2f2585168677aa7329816e
+reviewed_at: 2026-11-30
 ---
 # 10 — Message Pipeline
 
