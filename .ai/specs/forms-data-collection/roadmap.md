@@ -55,7 +55,7 @@ Goal: an operator can build and wire a form without touching code. Done when: a 
 created on the kit can be picked on a `form` node in the builder, and publishing a flow
 rejects a `form` node that points at a form outside its own assistant.
 
-- [ ] `forms-editor-screen` — Form authoring screen on the kit with the embedded schema editor, plus `FormPolicy` and
+- [x] `forms-editor-screen` — Form authoring screen on the kit with the embedded schema editor, plus `FormPolicy` and
   its `Permission` (after: ui-foundation phase 2 — the screen is built on the kit, not Filament)
 - [ ] Builder `FormConfig.vue` override (form picker, `save_to`, field mapping), palette
   entry and `NodeIcon` (after: the form authoring screen — there is nothing to pick in the
