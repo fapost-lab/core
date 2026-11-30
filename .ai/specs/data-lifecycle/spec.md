@@ -55,13 +55,14 @@ not do.
 - Transcripts stay in PostgreSQL until a second store is chosen — owner's decision of 2026-09-23,
   first recorded on the since-closed task `conversation-reader-interface`; the reader port is built together with the
   store change, not before.
+- Erasure scope — owner's decision of 2026-11-30: deleting a contact, assistant or channel erases
+  everything of theirs together — conversation messages, media files, `flow_session_history` rows and
+  flow logs.
+- No second transcript store is planned for now — owner, 2026-11-30. Phase 3 stays parked until one is.
 
 ## Open questions
 
-- What deleting a contact must erase: messages, media, session history, flow logs — a legal call;
-  blocks the erasure item.
 - Retention per tenant or per install — decides row deletes against partition drops.
-- Which second store, if any, and when — blocks phase 3.
 
 ## Assumptions left untested
 
