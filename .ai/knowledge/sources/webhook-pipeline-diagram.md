@@ -9,8 +9,8 @@ paths:
   - app/Domains/Webhook/Jobs/IncomingMessageJob.php
 source: docs/reference/diagrams/01-webhook-pipeline.md
 summary: Sequence of an inbound webhook through the routing pipeline, lock and engine
-source_hash: 6da27545dca37ba046e93b60cd54bf11eb9818e9
-reviewed_at: 2026-10-05
+source_hash: 0fa8cc0464c0d2f8ad68006bfaf8b044bab6bb9d
+reviewed_at: 2026-11-30
 ---
 # Webhook Pipeline: an incoming message
 
