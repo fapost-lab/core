@@ -1,0 +1,182 @@
+# The checks a change has to pass before it reaches main.
+#
+# This package is not an application: it is loaded into FaPost Core. So its tests
+# run inside a checkout of Core, against the real application, and the last step
+# proves the other half of the contract: Core still boots once the package is gone.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: "8.5"
+  # The same set Core's CI installs (see its .github/workflows/ci.yml).
+  PHP_EXTENSIONS: pdo_pgsql, pdo_sqlite, intl, bcmath, zip, gd, pcntl, sockets, redis
+
+jobs:
+  # The latest stable Core release, as a tag (v0.4.0). `releases/latest` skips
+  # drafts and pre-releases. The package is checked against two Cores: the
+  # development line (main) and the last one an operator can actually run.
+  core-release:
+    name: Latest Core release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.latest.outputs.tag }}
+      refs: ${{ steps.latest.outputs.refs }}
+
+    steps:
+      # Core is public, so the token every run gets is enough, in a fork's pull request too.
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh api repos/fapost-lab/core/releases/latest --jq .tag_name)"
+          test -n "$tag"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "refs=[\"main\",\"${tag}\"]" >> "$GITHUB_OUTPUT"
+
+  package:
+    name: Package (Core ${{ matrix.core_ref }})
+    needs: core-release
+    runs-on: ubuntu-latest
+
+    strategy:
+      # One Core failing must not hide the result against the other.
+      fail-fast: false
+      matrix:
+        core_ref: ${{ fromJSON(needs.core-release.outputs.refs) }}
+
+    steps:
+      # Core is the host application; the package has nothing to boot without it.
+      # It is checked out at `main` and at the latest release (the matrix);
+      # Core is public, so no token of its own is needed.
+      - name: Check out Core
+        uses: actions/checkout@v7
+        with:
+          repository: fapost-lab/core
+          ref: ${{ matrix.core_ref }}
+          persist-credentials: false
+          path: core
+
+      # Under Core's packages/ directory, where the overlay and Core's tooling
+      # expect a package checkout to be.
+      - name: Check out the package
+        uses: actions/checkout@v7
+        with:
+          path: core/packages/%%packageDir%%
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ runner.os }}-${{ matrix.core_ref }}-${{ hashFiles('core/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      # Core's composer.json cannot name this package, so it is added on top
+      # of Core's locked versions with the composer overlay: the same mechanism
+      # local development uses.
+      - name: Describe the overlay
+        working-directory: core
+        run: |
+          cat > composer.overlay.json <<'JSON'
+          {
+            "repositories": [{ "type": "path", "url": "packages/%%packageDir%%" }],
+            "require": { "%%package%%": "@dev" }
+          }
+          JSON
+
+      - name: Install Core with the package
+        working-directory: core
+        # fapost/foundation and fapost/support are public, but they are `vcs`
+        # repositories: Composer reads them through the GitHub API and their
+        # zipballs come from api.github.com. Unauthenticated that is 60 calls
+        # an hour per IP, and past it Composer falls back to `git clone` over
+        # SSH and fails with a misleading "Permission denied (publickey)".
+        # The token every run gets automatically lifts the limit.
+        env:
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
+        # The script is run directly: through `composer
+        # overlay`, --no-scripts would disable the overlay script itself. Core's
+        # post-update scripts are skipped because they run development tooling
+        # (boost:update, ide-helper) a CI checkout has no use for; package
+        # discovery runs below through post-autoload-dump.
+        # --require-overlay: a lost overlay file must fail the job, not pass as a
+        # Core-only install.
+        run: php tools/composer-overlay.php --require-overlay -- --no-scripts --no-interaction --no-progress --prefer-dist
+
+      - name: Prepare environment
+        working-directory: core
+        # Composer commands after the overlay read the overlaid manifest.
+        env:
+          COMPOSER: composer.local.json
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          composer run-script post-autoload-dump --no-interaction
+
+      - name: Validate composer.json
+        working-directory: core/packages/%%packageDir%%
+        run: composer validate --strict
+
+      - name: Code style
+        working-directory: core/packages/%%packageDir%%
+        # Core's Pint, with the package's own pint.json. --test reports without
+        # changing anything.
+        run: ../../vendor/bin/pint --test --config pint.json src tests lang
+
+      - name: Tests
+        working-directory: core/packages/%%packageDir%%
+        # Inside Core's application: tests/bootstrap.php loads Core's autoloader.
+        run: php ../../vendor/bin/phpunit -c phpunit.xml
+
+      # Core works with and without this package and never checks whether it is
+      # installed. Dropping the overlay must leave a Core that still boots — the
+      # same move a developer makes with a plain `composer install`.
+      - name: Core without the package
+        working-directory: core
+        env:
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist --no-scripts
+          composer run-script post-autoload-dump --no-interaction
+          php artisan about --only=environment
+          test ! -e vendor/composer/installed.json || ! grep -q '"name": "%%package%%"' vendor/composer/installed.json
+
+  # The console bundle in dist/ is committed, because Core has no Node. Rebuilding it from the
+  # sources must give the same files, or the committed bundle is stale.
+  ui:
+    name: UI bundle
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: dist/ matches the sources
+        run: |
+          git add --intent-to-add dist
+          git diff --exit-code dist/

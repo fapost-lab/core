@@ -1,0 +1,17 @@
+{
+    "name": "%%npmPackage%%",
+    "private": true,
+    "type": "module",
+    "description": "Builds the prebuilt console UI bundle (dist/) of the %%name%% Solution",
+    "scripts": {
+        "build": "vite build"
+    },
+    "devDependencies": {
+        "@fapost/ui": "0.1.2",
+        "@fapost/vite-plugin-solution": "0.1.2",
+        "@inertiajs/vue3": "3.9.1",
+        "@vitejs/plugin-vue": "6.0.10",
+        "vite": "8.3.5",
+        "vue": "3.5.44"
+    }
+}

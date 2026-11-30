@@ -1,0 +1,23 @@
+import { createElementBlock as e, createElementVNode as t, createTextVNode as n, createVNode as r, defineComponent as i, openBlock as a, ref as o, toDisplayString as s, unref as c, withCtx as l } from "vue";
+import { Head as u } from "@inertiajs/vue3";
+import { Button as d } from "@fapost/ui/components/button";
+// resources/js/pages/Home.vue
+var f = /* @__PURE__ */ i({
+	__name: "Home",
+	props: {
+		title: {},
+		greeting: {}
+	},
+	setup(i) {
+		let f = i, p = o(0);
+		return (i, o) => (a(), e("section", null, [
+			r(c(u), { title: f.title }, null, 8, ["title"]),
+			t("h1", null, s(f.greeting), 1),
+			r(c(d), { onClick: o[0] ||= (e) => p.value++ }, {
+				default: l(() => [n("Clicked " + s(p.value), 1)]),
+				_: 1
+			})
+		]));
+	}
+});
+export { f as default };
