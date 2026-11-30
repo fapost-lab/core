@@ -95,3 +95,8 @@ broadcaster), which changes together with Core's PHP. Spec `ui-foundation`, task
 - A kit release that changes `surface.json` fails Core's `ui-surface.test.ts` until Core's copy and the `ui` entry
   follow.
 - The tokens and boundary tests of the kit now run in `fapost-lab/ui`, not in Core.
+
+**2026-11-30, `first-solution` has no subject of its own.** The owner dropped the Feedback Solution. "`1.0.0` comes
+after `first-solution` has lived on the kit" now reads: after the Solutions being built with console pages
+(`dacha-cooperative`, `web-widget`, `ai-solution`) have shipped releases on the kit and its surface stopped changing
+for them.
