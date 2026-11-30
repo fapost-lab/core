@@ -39,6 +39,7 @@ entry pointing at a missing file fails the build.
 - [`platform/current-state.md`](./platform/current-state.md) — what exists in code today.
 - [`platform/ROADMAP.md`](./platform/ROADMAP.md) — history of the engineering milestones.
 - [`platform/TASKS.md`](./platform/TASKS.md) — what was implemented, by area.
+- [`platform/solution-gaps.md`](./platform/solution-gaps.md) — contract gaps Solutions hit or specs named, with workaround and status.
 
 ### Design documents linked into agent knowledge
 
