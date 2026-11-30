@@ -79,6 +79,7 @@ IncomingMessageJob / MessageSender / BroadcastSendJob
         -> MessageLogEntry
         -> ConversationLoggerInterface::log()      (non-blocking, scoped, tenant-aware)
         -> PersistConversationMessageJob           (queue messaging.logging)
+        -> MessageRedaction                        (tagged MessageRedactorInterface chain; none = no-op)
         -> ConversationStoreInterface              (driver from config/conversation.php)
              ensureConversation (upsert aggregate) + appendMessage (idempotent)
 ```
@@ -114,6 +115,12 @@ A column-store driver may buffer and batch inside the driver; the port does not 
   in every active tenant schema; `ensureMonthlyPartition` on each insert remains as a safety net.
 - The console's conversation inbox (`ConversationController`, `ConversationInbox`; list and view) with operator
   reply and ownership handover; the router skips the flow engine for staff-owned threads.
+- PII redaction seam: redactors tagged `MessageRedactorInterface::TAG` (`conversation.message_redactors`) by an
+  install's own service provider rewrite a message's text and payload in `PersistConversationMessageJob`, inside the
+  tenant switch and before the store; none is registered by default, so text is stored verbatim unless an install
+  adds one. A throwing redactor fails the job (nothing stored raw). Not redacted: what is sent to the channel, media
+  descriptors (`file_name`), and the raw entry in the queue payload and `failed_jobs`. Core-internal, not a
+  Foundation contract: a package cannot implement it until it moves there. No built-in detector.
 
 **Differs from the original design:**
 
@@ -126,7 +133,6 @@ A column-store driver may buffer and batch inside the driver; the port does not 
 
 - Read port `ConversationReaderInterface` and a ClickHouse driver (see the spec item "Transcript read port"
   in `.ai/specs/data-lifecycle/`).
-- PII redaction hook (`PiiRedactorInterface`); text is stored verbatim.
 - Delivery status ingestion: `updateDeliveryStatus()` and its job exist, but no webhook (WhatsApp
   sent/delivered/read) calls them yet.
 - Message and media erasure on contact deletion.

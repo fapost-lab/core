@@ -59,4 +59,34 @@ final readonly class MessageLogEntry
             platform: $this->platform,
         );
     }
+
+    /**
+     * The same message with its free text and payload replaced; every other field is carried over unchanged.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function withContent(?string $text, array $payload): self
+    {
+        return new self(
+            tenantId: $this->tenantId,
+            assistantId: $this->assistantId,
+            contactId: $this->contactId,
+            channelId: $this->channelId,
+            platform: $this->platform,
+            direction: $this->direction,
+            senderType: $this->senderType,
+            contentType: $this->contentType,
+            text: $text,
+            payload: $payload,
+            media: $this->media,
+            providerMessageId: $this->providerMessageId,
+            replyToProviderMessageId: $this->replyToProviderMessageId,
+            origin: $this->origin,
+            originRef: $this->originRef,
+            idempotencyKey: $this->idempotencyKey,
+            status: $this->status,
+            occurredAt: $this->occurredAt,
+            senderStaffUserId: $this->senderStaffUserId,
+        );
+    }
 }

@@ -9,6 +9,7 @@ use App\Domains\Conversation\DTO\MessageLogEntry;
 use App\Domains\Conversation\Enums\MessageDirection;
 use App\Domains\Conversation\Live\ConversationActivityNotifier;
 use App\Domains\Conversation\Notifications\ConversationOperatorNotifier;
+use App\Domains\Conversation\Services\MessageRedaction;
 use App\Domains\Conversation\Settings\ConversationSettings;
 use App\Domains\Tenancy\Contracts\TenantRepositoryInterface;
 use App\Domains\Tenancy\Services\TenantSwitcher;
@@ -37,10 +38,11 @@ final class PersistConversationMessageJob implements ShouldQueue
         TenantSwitcher $switcher,
         ConversationActivityNotifier $activity,
         ConversationOperatorNotifier $operators,
+        MessageRedaction $redaction,
     ): void {
         $tenant = $tenants->getById($this->entry->tenantId);
 
-        $switcher->runForTenant($tenant, function () use ($store, $activity, $operators): void {
+        $switcher->runForTenant($tenant, function () use ($store, $activity, $operators, $redaction): void {
             // Resolved inside the switch, in the entry's own tenant: a tenant that has turned its log off after the
             // entry was queued writes nothing. The memo is per tenant id, so a scoped instance is safe either way.
             $settings = app(ConversationSettings::class);
@@ -49,8 +51,12 @@ final class PersistConversationMessageJob implements ShouldQueue
                 return;
             }
 
-            $conversationId = $store->ensureConversation($this->entry->ref());
-            $messageId      = $store->appendMessage($conversationId, $this->entry);
+            // Redacted inside the tenant switch, and only here: a redactor that throws fails the job, so nothing is ever
+            // stored raw. What was sent to the channel is untouched, and media is not redacted.
+            $entry = $redaction->apply($this->entry);
+
+            $conversationId = $store->ensureConversation($entry->ref());
+            $messageId      = $store->appendMessage($conversationId, $entry);
 
             if (null !== $messageId) {
                 $this->fetchMediaIfNeeded($messageId, $settings);
