@@ -235,6 +235,35 @@ protects them too.
 
 ## Building the bundle
 
+Build the bundle with FaPost's Vite preset,
+[`@fapost/vite-plugin-solution`](https://github.com/fapost-lab/vite-plugin-solution),
+published to npm from version 0.1.0. Install it with Vite, the Vue plugin, and
+`vue`, `@inertiajs/vue3` and `@fapost/ui` at the versions the Core you target ships,
+then name your pages and components in `vite.config.js`:
+
+```js
+import fapostSolution from '@fapost/vite-plugin-solution'
+import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+    plugins: [
+        vue(),
+        fapostSolution({
+            pages: { 'Board/Index': 'resources/js/pages/Board/Index.vue' },
+            components: { 'Widgets/Stats': 'resources/js/components/Widgets/Stats.vue' },
+        }),
+    ],
+})
+```
+
+`vite build` writes the modules to `dist/assets/` and `dist/fapost-ui.json` beside
+them, with your Solution `id` from `extra.fapost.id` in `composer.json` and the
+`kit`, `vue` and `inertia` ranges of the installed packages. It keeps the specifiers
+below external, and fails on an import of those packages the console does not map
+and on a file type publication would leave behind. The rest of this section is
+what the preset does for you, and what a bundle built another way must do.
+
 Build your front end into a directory of its own, such as `dist/`, with
 `fapost-ui.json` next to the files. Every page and component is an ES module whose
 default export is a Vue component. Keep these specifiers **external** — do not
@@ -392,11 +421,12 @@ permissions. Prefix your own CSS classes so they cannot collide with the kit's.
 
 ## Not ready yet
 
-- **The Vite preset** that builds `dist/` and writes `fapost-ui.json` is still to
-  come. The kit itself is published: install
-  [`@fapost/ui`](https://www.npmjs.com/package/@fapost/ui) to build and type-check
-  against it. Until the preset exists a bundle is built with your own Vite
-  configuration in library mode, with the specifiers above external.
+- **The preset's first release.** Until `@fapost/vite-plugin-solution` 0.1.0 is on
+  npm, install it from a checkout of
+  [its repository](https://github.com/fapost-lab/vite-plugin-solution) next to your
+  Solution (`npm install --save-dev file:../vite-plugin-solution`). The kit itself is
+  published: install [`@fapost/ui`](https://www.npmjs.com/package/@fapost/ui) to
+  build and type-check against it.
 - **The version check.** `kit`, `vue` and `inertia` are compared with the versions
   the console ships (the syntax is in the table above). `platform:update` warns about
   a mismatch, and the [Solutions page](/using/solutions#a-console-interface-that-does-not-fit)
