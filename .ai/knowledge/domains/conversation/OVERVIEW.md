@@ -32,7 +32,13 @@ Capture sites build a `MessageLogEntry` through `ConversationCaptureFactory` and
 `ConversationLoggerInterface`. The logger queues `PersistConversationMessageJob`
 (`messaging.logging`), which writes through `ConversationStoreInterface`
 (`ensureConversation`, `appendMessage`, `updateMessageMedia`, `updateStatus`) and, for inbound media,
-dispatches `FetchConversationMediaJob`. The capture sites are Webhook's `IncomingMessageJob`,
+dispatches `FetchConversationMediaJob`. Before the store, inside the tenant switch, the job runs the message's text and payload
+through `Services/MessageRedaction`: every redactor tagged `MessageRedactorInterface::TAG`
+(`conversation.message_redactors`), in registration order; none is registered by default (no-op). Redaction is for
+the stored transcript only (row and `last_message_preview`), never what is sent. A redactor that throws fails the
+job, so nothing is stored raw; the raw entry still sits in the queue payload and `failed_jobs`, and media descriptors
+(`file_name`) are not redacted. The contract is Core-internal, for an install's own service provider: a package
+cannot implement it until it moves to Foundation (ARCHITECTURE: extensions depend only on contracts). The capture sites are Webhook's `IncomingMessageJob`,
 `MessageSender` (`app/Domains/Messaging/MessageSender.php`, Messaging — not Channels), Flow's
 `FlowMessageSender` and `ConversationReplyService`. Inbound is logged before routing, outbound after
 the delivery result.

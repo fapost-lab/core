@@ -73,6 +73,12 @@ broken.
 - **Keep storage-specific code behind `ConversationStoreInterface`.** New read features should
   not add direct `ConversationMessage` queries; `ConversationInbox::transcript` (the console inbox) is the existing
   exception. Review only. *(proposed)*
+- **Free text reaches the store only through `MessageRedaction`, in `PersistConversationMessageJob` after the tenant's
+  logging check.** A redactor may change only `RedactableContent` (text, payload); ids, time, direction and media are
+  carried over so dedup and partitioning hold. It fails closed: an exception fails the job, never a raw write. Why the
+  job and not the logger: the job runs in the entry's own tenant, and the logger's never-throws rule would turn a
+  redactor failure into a silent drop. Enforced: `PersistConversationMessageRedactionTest`,
+  `MessageLogEntryWithContentTest`.
 - **`conversation_messages` has no foreign key** (the table is partitioned), so deleting a
   contact or thread leaves its messages behind. Deletion and retention work must remove them
   explicitly.

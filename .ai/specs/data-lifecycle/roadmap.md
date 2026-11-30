@@ -22,7 +22,7 @@ Goal: removing a contact, assistant or channel removes its transcript. Done when
 contact, no message, media file or history row of theirs remains, as the erasure decision defines.
 
 - [ ] `conversation-erasure` — Erasure of a contact's, assistant's and channel's messages, media, session history and flow logs (scope: everything together, owner 2026-11-30)
-- [ ] `conversation-pii-redaction-hook` — PII redaction hook before a message is persisted
+- [x] `conversation-pii-redaction-hook` — PII redaction hook before a message is persisted
 - [x] `conversation-delivery-status-ingestion` — Delivery status ingestion for outbound messages
 
 ## Phase 3 — A second transcript store
