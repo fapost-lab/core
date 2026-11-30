@@ -9,7 +9,9 @@ Step 7 of the product roadmap, in the owner's words: "Extension documentation fo
 Extending section rewritten against contracts that survived a real build."
 
 Updated 2026-10-07: written after the UI kit (`ui-foundation`) and after the first Solution
-(`first-solution`, whose subject is Feedback); the scaffold command is part of what it describes.
+(`first-solution`); the scaffold command is part of what it describes. Updated 2026-11-30:
+`first-solution` no longer builds a Solution of its own (Feedback was dropped); the gap record it
+keeps is fed by the Solutions being built — `dacha-cooperative`, `web-widget`, `ai-solution`.
 
 ## Goal and problem
 
@@ -27,9 +29,8 @@ Updated 2026-10-07: written after the UI kit (`ui-foundation`) and after the fir
 - Hidden assumptions — "this holds only if …":
   - That step 6 produced an honest gap record. Documentation written from a build whose detours
     went unrecorded describes the happy path only.
-  - That one Solution's shape generalises. Feedback ships an interface, its own tables and a flow
-    trigger, but not a `call` action handler, so that part of the section stays written from
-    design rather than from evidence.
+  - That the Solutions in flight between them cover the surface the section describes. What none
+    of them exercises stays written from design rather than from evidence.
   - That Filament is a fair reference point for documentation quality. The brief names it as the
     bar; holding it single-handed is listed as a project risk. It is only a documentation-quality
     benchmark now: Filament is no longer part of what an extension author touches.
@@ -73,14 +74,16 @@ Updated 2026-10-07: written after the UI kit (`ui-foundation`) and after the fir
 - Written in English, like every published page.
 - Changed 2026-10-07: written after the kit and after the first Solution, whose subject is Feedback
   (not HR); the publishing path for UI is prebuilt bundles + composer overlay + derived image, and
-  the scaffold command is documented with Feedback as the worked example — superseded: the earlier
-  framing of a handler-only first Solution and of Filament resources as the UI path.
+  the scaffold command is documented with a worked example — superseded: the earlier framing of a
+  handler-only first Solution and of Filament resources as the UI path.
+- Changed 2026-11-30: the worked example is Hello World (`fapost-lab/solution-hello-world`), grown
+  from the scaffold with the extension points the Solutions in flight proved — rejected: Feedback,
+  dropped with `first-solution`'s subject; rejected: one of the Solutions in flight, because
+  `dacha-cooperative` is private, `ai-solution` is sold, and a product's business logic hides the
+  contracts the example is meant to show.
 
 ## Open questions
 
-- Whether an example Solution repository ships alongside the section — settled by the first-solution
-  spec: Feedback is the full worked example, and the scaffold command generates the small starting
-  package; what remains is whether Feedback's repository is public as it stands.
 - Who reads it as an outsider before it is called done — nobody on the project can.
 
 ## Assumptions left untested
