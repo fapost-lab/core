@@ -36,7 +36,7 @@ Goal: what the Solutions in flight hit is fixed where it belongs. Done when: eac
 UI-contract change or a written-down decision not to close it, and a Solution installs from the
 published packages into a clean environment as it did against the development symlinks.
 
-- [ ] `solution-gap-record` — The gap record — one place where every missing contract, workaround and consulted Core
+- [x] `solution-gap-record` — The gap record — one place where every missing contract, workaround and consulted Core
       source file is written down by the task that hit it, which step 7 can be written from
       (after: nothing — it starts with the next gap a Solution hits)
 - [ ] fog: the contract additions — what the gaps call for, made in the Foundation repository and the UI
