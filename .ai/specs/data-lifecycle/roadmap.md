@@ -23,7 +23,7 @@ contact, no message, media file or history row of theirs remains, as the erasure
 
 - [ ] `conversation-erasure` — Erasure of a contact's, assistant's and channel's messages, media, session history and flow logs (scope: everything together, owner 2026-11-30)
 - [ ] `conversation-pii-redaction-hook` — PII redaction hook before a message is persisted
-- [ ] `conversation-delivery-status-ingestion` — Delivery status ingestion for outbound messages
+- [x] `conversation-delivery-status-ingestion` — Delivery status ingestion for outbound messages
 
 ## Phase 3 — A second transcript store
 

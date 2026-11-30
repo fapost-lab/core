@@ -36,7 +36,9 @@ interface ConversationStoreInterface
     public function updateMessageMedia(string $messageId, array $media): void;
 
     /**
-     * Update the delivery status of an outbound message by provider message id.
+     * Move an outbound message of the channel, found by provider message id, forward
+     * to the given delivery status. Never moves a status backwards; an unknown id is
+     * a no-op.
      */
-    public function updateStatus(string $providerMessageId, DeliveryStatus $status): void;
+    public function updateStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void;
 }

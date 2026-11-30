@@ -112,10 +112,19 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
             ->update(['media' => $this->encode($media)]);
     }
 
-    public function updateStatus(string $providerMessageId, DeliveryStatus $status): void
+    public function updateStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void
     {
+        $allowedFrom = array_map(static fn (DeliveryStatus $from): string => $from->value, $status->precededBy());
+
+        if ([] === $allowedFrom) {
+            return;
+        }
+
         DB::table('conversation_messages')
+            ->where('channel_id', $channelId)
             ->where('provider_message_id', $providerMessageId)
+            ->where('direction', MessageDirection::Outbound->value)
+            ->whereIn('status', $allowedFrom)
             ->update(['status' => $status->value]);
     }
 

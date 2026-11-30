@@ -23,7 +23,10 @@ interface ConversationLoggerInterface
 
     /**
      * Update the delivery status of a previously-logged outbound message, keyed by
-     * its provider message id (WhatsApp delivered/read status webhooks, spec §7.5).
+     * its channel and provider message id. A connector's inbound adapter reports
+     * receipts through ReportsDeliveryReceiptsInterface. The update is scoped to the
+     * channel, applies to outbound rows only and only moves a status forward; an
+     * unknown id is a no-op.
      */
-    public function updateDeliveryStatus(string $providerMessageId, DeliveryStatus $status): void;
+    public function updateDeliveryStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void;
 }

@@ -73,7 +73,7 @@ final class ConversationLoggerTest extends TestCase
     {
         Bus::fake();
 
-        $this->makeLogger(enabled: false)->updateDeliveryStatus('pmid-1', DeliveryStatus::Delivered);
+        $this->makeLogger(enabled: false)->updateDeliveryStatus('chan-1', 'pmid-1', DeliveryStatus::Delivered);
 
         Bus::assertNotDispatched(UpdateConversationDeliveryStatusJob::class);
     }
@@ -82,11 +82,12 @@ final class ConversationLoggerTest extends TestCase
     {
         Bus::fake();
 
-        $this->makeLogger(enabled: true)->updateDeliveryStatus('pmid-1', DeliveryStatus::Delivered);
+        $this->makeLogger(enabled: true)->updateDeliveryStatus('chan-1', 'pmid-1', DeliveryStatus::Delivered);
 
         Bus::assertDispatched(
             UpdateConversationDeliveryStatusJob::class,
             static fn (UpdateConversationDeliveryStatusJob $job): bool => 'tenant-1' === $job->tenantId
+                && 'chan-1' === $job->channelId
                 && 'pmid-1' === $job->providerMessageId
                 && DeliveryStatus::Delivered === $job->status,
         );
@@ -97,7 +98,7 @@ final class ConversationLoggerTest extends TestCase
         Bus::fake();
 
         $this->makeLogger(enabled: true, resolvedTenantId: null)
-            ->updateDeliveryStatus('pmid-1', DeliveryStatus::Delivered);
+            ->updateDeliveryStatus('chan-1', 'pmid-1', DeliveryStatus::Delivered);
 
         Bus::assertNotDispatched(UpdateConversationDeliveryStatusJob::class);
     }

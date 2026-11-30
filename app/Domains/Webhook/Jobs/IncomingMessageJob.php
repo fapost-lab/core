@@ -11,6 +11,7 @@ use App\Domains\Contact\Contracts\ContactServiceInterface;
 use App\Domains\Contact\Services\InboundContactGate;
 use App\Domains\Conversation\Capture\ConversationCaptureFactory;
 use App\Domains\Conversation\Contracts\ConversationLoggerInterface;
+use App\Domains\Conversation\Enums\DeliveryStatus;
 use App\Domains\Flow\Routing\MessageRouter;
 use App\Domains\Flow\Routing\RoutingOutcome;
 use App\Domains\Tenancy\Queue\RespectsTenantAccessMode;
@@ -21,11 +22,14 @@ use App\Domains\Tenancy\ValueObjects\RuntimeTenant;
 use App\Domains\Webhook\Exceptions\AdapterNotFoundException;
 use App\Domains\Webhook\Services\ChannelAdapterResolver;
 use Carbon\CarbonImmutable;
+use Fapost\Foundation\Channel\ChannelInboundAdapterInterface;
 use Fapost\Foundation\Channel\InboundEventIgnoredException;
+use Fapost\Foundation\Channel\ReportsDeliveryReceiptsInterface;
 use Fapost\Foundation\DTO\InboundWebhookPayload;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Webhook ingress job. Performs only transport-level work and then hands
@@ -34,14 +38,17 @@ use Illuminate\Support\Facades\Log;
  *
  * Execution order (must be strictly preserved):
  *   1. Switch to tenant schema.
- *   2. Normalize raw payload → IncomingMessage via channel adapter; no adapter for the type ends the job (logged,
- *      not retried). An adapter that throws InboundEventIgnoredException ends the job quietly (debug log only).
- *   3. Resolve the assistant.
- *   4. Ask the active-contact gate; a refused sender is recorded and the job ends
+ *   2. Resolve the channel adapter; no adapter for the type ends the job (logged, not retried). Apply the delivery
+ *      receipts the body carries, when the adapter reports them (ReportsDeliveryReceiptsInterface); a body may
+ *      carry a message as well.
+ *   3. Normalize raw payload → IncomingMessage via the adapter. An adapter that throws InboundEventIgnoredException
+ *      ends the job quietly (debug log only).
+ *   4. Resolve the assistant.
+ *   5. Ask the active-contact gate; a refused sender is recorded and the job ends
  *      before anything about them is stored.
- *   5. Resolve contact + channel.
- *   6. Delegate to MessageRouter::route().
- *   7. Release-with-delay if the router signalled a transient lock miss
+ *   6. Resolve contact + channel.
+ *   7. Delegate to MessageRouter::route().
+ *   8. Release-with-delay if the router signalled a transient lock miss
  *      that warrants retrying this job (vs the user-facing busy notice).
  */
 final class IncomingMessageJob implements ShouldQueue, TenantAccessGatedJob
@@ -111,6 +118,8 @@ final class IncomingMessageJob implements ShouldQueue, TenantAccessGatedJob
 
                     return;
                 }
+
+                $this->applyDeliveryReceipts($adapter, $conversationLogger);
 
                 // A delivery that is no user's message for the flow (the bot's own message, an edit, a system event)
                 // leaves nothing behind: no contact, no transcript, no retry.
@@ -196,6 +205,32 @@ final class IncomingMessageJob implements ShouldQueue, TenantAccessGatedJob
                 }
             }
         );
+    }
+
+    private function applyDeliveryReceipts(ChannelInboundAdapterInterface $adapter, ConversationLoggerInterface $conversationLogger): void
+    {
+        if (! $adapter instanceof ReportsDeliveryReceiptsInterface) {
+            return;
+        }
+
+        // A receipt only updates the transcript: whatever goes wrong reading it must not stop a message the same body
+        // carries, nor retry the job.
+        try {
+            foreach ($adapter->deliveryReceipts($this->payload->rawPayload) as $receipt) {
+                $conversationLogger->updateDeliveryStatus(
+                    $this->payload->channelId,
+                    $receipt->providerMessageId,
+                    DeliveryStatus::fromReceipt($receipt->status),
+                );
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Delivery receipts of an inbound delivery could not be read.', [
+                'tenant_id'  => $this->payload->tenantId,
+                'channel_id' => $this->payload->channelId,
+                'platform'   => $this->payload->platform,
+                'error'      => $exception->getMessage(),
+            ]);
+        }
     }
 
     private function shouldRetry(RoutingOutcome $outcome): bool
