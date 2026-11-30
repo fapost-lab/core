@@ -8,6 +8,8 @@ use App\Domains\Assistant\Contracts\AssistantServiceInterface;
 use App\Domains\Assistant\Models\Assistant;
 use App\Domains\Flow\Actions\CreateFlowAction;
 use App\Domains\Flow\Services\PublishFlowService;
+use App\Domains\Onboarding\Enums\CoreOnboardingStep;
+use App\Domains\Onboarding\Services\OnboardingState;
 use App\Domains\Onboarding\Services\OnboardingWizard;
 use App\Domains\Tenancy\Contracts\TenantInterface;
 use App\Domains\Tenancy\Models\Tenant;
@@ -20,17 +22,23 @@ use RuntimeException;
 /**
  * Gives a freshly installed tenant an assistant that answers: a demo assistant whose default flow is published.
  *
- * The step after `platform:install` on the first-contact path:
+ * Run after `platform:install` and after a person has signed in to the panel and confirmed the languages step of the
+ * setup wizard:
  *
  *     php artisan db:seed --class=FirstRunSeeder --force
+ *
+ * Publishing the demo flow fixes the tenant's content base language for good (ADR-15), and on a fresh installation
+ * that language is a default nobody chose. So the seeder refuses until the languages step is confirmed: the language
+ * is a person's choice, and a scripted install in one pass stops here.
  *
  * It creates no tenant and no channel. The tenant and its administrator come from `platform:install`, which takes
  * the credentials a seeder cannot; the bot is connected in the panel, because a channel registers a webhook with the
  * provider and needs a real token. Once one is connected, any message to the bot starts the default flow.
  *
  * It only ever seeds a single-tenant installation, and leaves a tenant that already has an assistant as it is: a
- * demo added to a tenant someone works in is clutter they did not ask for. No tenant, or several, throws, so a
- * scripted install stops there; a tenant that already has an assistant is not an error and the run ends cleanly.
+ * demo added to a tenant someone works in is clutter they did not ask for. No tenant, several, or languages nobody
+ * confirmed throw, so a scripted install stops there; a tenant that already has an assistant is not an error and the
+ * run ends cleanly, checked before the languages so that running it again on a seeded tenant never fails.
  *
  * Everything goes through the domain services (the assistant and flow limits, the publish validation) and nothing
  * through factories, which are not installed in a production image.
@@ -130,12 +138,19 @@ final class FirstRunSeeder extends Seeder
                 return;
             }
 
+            if (! app(OnboardingState::class)->isConfirmed(CoreOnboardingStep::Languages->value)) {
+                throw new RuntimeException(
+                    "The content languages of tenant {$tenant->slug} are not confirmed yet. Sign in to the panel, confirm "
+                    . 'the languages in the setup wizard, then run this seeder: its demo flow fixes the content base language.',
+                );
+            }
+
             $assistant = $this->seedAssistant($tenant);
 
             $language = app(TenantSettings::class)->content_base_language;
 
             $this->command?->info("Tenant {$tenant->slug} · assistant {$assistant->name} · default flow " . self::FLOW_NAME);
-            $this->command?->info("The demo texts are in [{$language}], now the tenant's fixed content base language.");
+            $this->command?->info("The demo texts are in [{$language}], the content base language confirmed in the setup wizard and now fixed by the published flow.");
             $this->command?->info('Connect a Telegram bot to the assistant in the panel, then write to the bot.');
         });
     }

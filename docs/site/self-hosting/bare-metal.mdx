@@ -158,19 +158,6 @@ php artisan platform:install
 `platform:install` asks for the first tenant slug, administrator email and
 password, then provisions the tenant schema and its ACL.
 
-To try the platform with an assistant that already answers, seed a demo one into
-the new tenant:
-
-```bash
-php artisan db:seed --class=FirstRunSeeder --force
-```
-
-Its default flow greets whoever writes and repeats their next message back once a
-Telegram bot is connected to it in the panel. The texts are in the tenant's
-content base language, which the first published flow fixes; see
-[Docker Compose](/self-hosting/docker-compose#optional-a-demo-assistant-that-answers)
-for what the seeder does and does not do.
-
 ## 6. Start the services
 
 This is the step that distinguishes a working installation from one that merely
@@ -202,6 +189,23 @@ php artisan horizon:status
 systemctl status fapost-scheduler.timer
 curl -I https://fapost.example.com/
 ```
+
+## Optional: a demo assistant that answers
+
+To try the platform with an assistant that already answers, first sign in to the
+panel and confirm the languages step of the setup wizard: the demo texts are in
+the tenant's content base language, which the first published flow fixes, so the
+seeder refuses to run until a person has chosen it. Then seed a demo assistant
+into the tenant:
+
+```bash
+php artisan db:seed --class=FirstRunSeeder --force
+```
+
+Its default flow greets whoever writes and repeats their next message back once a
+Telegram bot is connected to it in the panel; see
+[Docker Compose](/self-hosting/docker-compose#optional-a-demo-assistant-that-answers)
+for what the seeder does and does not do.
 
 ## Optional: the webhook gateway
 
