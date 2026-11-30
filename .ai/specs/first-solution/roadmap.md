@@ -27,7 +27,7 @@ Core's Vue and kit.
 - [ ] `solution-derived-image` — The derived-image recipe — `FROM` Core's image, the overlay, `composer install`, assets
       published; documented for self-hosters and used by the SaaS (after: prebuilt Solution UI —
       the recipe has no Node step only because of it)
-- [ ] The development loop — a Solution rebuilt on save and picked up by a running Core (after:
+- [ ] `solution-dev-loop` — The development loop — a Solution rebuilt on save and picked up by a running Core (after:
       prebuilt Solution UI)
 
 ## Phase 1 — Feedback inside a tenant
