@@ -216,3 +216,9 @@ author's Vite preset is the npm package `@fapost/vite-plugin-solution` in its ow
 the kit's subpaths from the installed `surface.json`, and writes `fapost-ui.json` from the build. Its `src/contract.js`
 mirrors the Foundation and Core rules it checks and changes with them. Tailwind's preflight is not handled by the
 preset; its README tells authors to import Tailwind without it.
+
+**2026-11-30, `first-solution` has no subject of its own.** The owner dropped the Feedback Solution; `first-solution`
+keeps the install path, the development loop, the gap record and the scaffold. "Until `first-solution` has exercised
+it" above now reads: until a Solution being built (`dacha-cooperative`, `web-widget`, `ai-solution`) has used the
+point in a release and its gaps, if any, are closed or recorded in `first-solution`'s gap record. A point none of them
+uses stays `@experimental`.

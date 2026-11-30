@@ -24,9 +24,6 @@ final class SolutionUiPublicationTest extends TestCase
 
     private FakePlatformMigrator $migrator;
 
-    /** @var list<string> */
-    private array $copies = [];
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,10 +36,7 @@ final class SolutionUiPublicationTest extends TestCase
     protected function tearDown(): void
     {
         $this->removeShowcase();
-
-        foreach ($this->copies as $copy) {
-            (new Filesystem())->deleteDirectory($copy);
-        }
+        $this->removeShowcaseCopies();
 
         parent::tearDown();
     }
@@ -285,7 +279,7 @@ final class SolutionUiPublicationTest extends TestCase
         $hashes = [];
 
         foreach ([1, 2, 3] as $build) {
-            $this->rewriteUi($package, static fn (array $ui): array => ['x-build' => $build] + $ui);
+            $this->rewriteShowcaseUi($package, static fn (array $ui): array => ['x-build' => $build] + $ui);
             $this->artisan('platform:update')->assertExitCode(0);
 
             $hashes[] = mb_substr(hash_file('sha256', $package . '/dist/fapost-ui.json'), 0, 12);
@@ -311,7 +305,7 @@ final class SolutionUiPublicationTest extends TestCase
         $this->assertSame(['showcase'], array_keys($this->app->make(SolutionCache::class)->bundles() ?? []));
 
         // A new build that nobody published yet: the cache goes stale, and the new hash has no directory.
-        $this->rewriteUi($package, static fn (array $ui): array => ['x-build' => 2] + $ui);
+        $this->rewriteShowcaseUi($package, static fn (array $ui): array => ['x-build' => 2] + $ui);
         clearstatcache();
 
         $this->assertNull($this->app->make(SolutionCache::class)->bundles());
@@ -326,22 +320,9 @@ final class SolutionUiPublicationTest extends TestCase
      */
     private function copyPackage(callable $change): string
     {
-        $copy = sys_get_temp_dir() . '/fapost-showcase-' . bin2hex(random_bytes(6));
-        (new Filesystem())->copyDirectory(self::showcasePackage(), $copy);
-        $this->copies[] = $copy;
-        $this->rewriteUi($copy, $change);
+        $copy = $this->copyShowcasePackage();
+        $this->rewriteShowcaseUi($copy, $change);
 
         return $copy;
-    }
-
-    /**
-     * @param  callable(array<string, mixed>): array<string, mixed>  $change
-     */
-    private function rewriteUi(string $package, callable $change): void
-    {
-        $file = $package . '/dist/fapost-ui.json';
-        $ui   = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
-
-        file_put_contents($file, json_encode($change($ui), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 }
