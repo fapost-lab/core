@@ -54,7 +54,10 @@ The Telegram mini app (`resources/js/tma`) is a separate surface and not part of
 
 - Routes: `routes/builder.php` (middleware `auth`, `tenant`, `verified`); controllers in
   `app/Http/Controllers/Builder/`.
-- Frontend: `resources/js/builder/app.ts`, the single page `pages/FlowBuilder/FlowEditor.vue`,
+- A second page, the form schema editor (`pages/FormBuilder/FormEditor.vue`, `BuilderFormController`,
+  `builder.forms.show|update`), is built from the kit and loads lazily with the kit's stylesheet; the flow builder is
+  not migrated to the kit (`adr-20261130-forms-own-schema-editor`).
+- Frontend: `resources/js/builder/app.ts`, the flow page `pages/FlowBuilder/FlowEditor.vue`,
   stores in `store/` (`builderStore`, `registryStore`, `selectionStore`, …), API client
   `api/builderApi.ts`, autosave `useAutoSave`.
 - Two layouts of the builder tab over the same draft (`adr-20261123-flow-builder-graph-mode`): the tree

@@ -31,16 +31,21 @@ final readonly class FormSchemaRules
         $fields = $schema['fields'] ?? null;
 
         if (!is_array($fields) || [] === $fields || !array_is_list($fields)) {
-            throw InvalidFormSchemaException::because('"fields" must be a list of at least one field.');
+            throw InvalidFormSchemaException::because(FormSchemaError::FieldsMissing, '"fields" must be a list of at least one field.');
         }
 
         $parsed = [];
 
-        foreach ($fields as $field) {
-            $parsed[] = $read = FormField::fromSchema($field);
+        foreach ($fields as $index => $field) {
+            $parsed[] = $read = FormField::fromSchema($field, $index);
 
             if (count(array_filter($parsed, static fn (FormField $seen): bool => $seen->id === $read->id)) > 1) {
-                throw InvalidFormSchemaException::because(sprintf('field id "%s" is used twice.', $read->id));
+                throw InvalidFormSchemaException::because(
+                    FormSchemaError::IdDuplicate,
+                    sprintf('field id "%s" is used twice.', $read->id),
+                    $index,
+                    'id',
+                );
             }
         }
 

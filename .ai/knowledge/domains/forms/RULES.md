@@ -24,7 +24,13 @@ reviewed_at: 2026-11-30
   version is rendered and its answers read against that version's schema
   (`adr-20261130-forms-schema-version-snapshots`). Enforced: `FormRepositoryTest`.
 - **A form and its snapshots are read only within the current tenant and through the assistant that owns the form.**
-  Why: one assistant's form id must not reach another assistant's data. Enforced: `FormRepositoryTest`.
+  The builder's editor, whose URL carries no assistant, is the one reader that finds a form within the tenant
+  (`FormRepository::findInTenant`); it opens the form only when `FormPolicy` grants access to the form's own assistant
+  (`adr-20261130-forms-own-schema-editor`). Why: one assistant's form id must not reach another assistant's data.
+  Enforced: `FormRepositoryTest`, `BuilderFormEditorTest`.
+- **A schema is checked before it is written.** `FormAuthoringService` runs `FormSchemaRules` on every create and save,
+  so no version holds a schema the server cannot check answers against; a save against a version that is no longer
+  current writes nothing. Enforced: `FormAuthoringServiceTest`, `BuilderFormEditorTest`.
 
 - **Answers are never accepted against a schema the server cannot check.** No or an empty field list, an unknown
   type, a field id that is not a plain string key (`.`, `*`, digits only), a repeated id, a select without options,

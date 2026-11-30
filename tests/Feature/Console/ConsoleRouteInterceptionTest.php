@@ -38,6 +38,7 @@ use App\Http\Controllers\Console\FlowGroupController;
 use App\Http\Controllers\Console\FlowLogController;
 use App\Http\Controllers\Console\FlowSessionController;
 use App\Http\Controllers\Console\FlowTemplateController;
+use App\Http\Controllers\Console\FormController;
 use App\Http\Controllers\Console\LocaleController;
 use App\Http\Controllers\Console\NotificationController;
 use App\Http\Controllers\Console\TranslationController;
@@ -152,6 +153,9 @@ final class ConsoleRouteInterceptionTest extends FeatureTestCase
             'segment update'             => ['console.contact-segments.update', ContactSegmentController::class, 'update', 'PUT', 'assistant/{assistant}/contact-segments/{record}'],
             'segment destroy'            => ['console.contact-segments.destroy', ContactSegmentController::class, 'destroy', 'DELETE', 'assistant/{assistant}/contact-segments/{record}'],
             'segment count'              => ['console.contact-segments.count', ContactSegmentController::class, 'refreshCount', 'POST', 'assistant/{assistant}/contact-segments/{record}/count'],
+            'forms list'                 => ['console.forms.index', FormController::class, 'index', 'GET', 'assistant/{assistant}/forms'],
+            'form store'                 => ['console.forms.store', FormController::class, 'store', 'POST', 'assistant/{assistant}/forms'],
+            'form destroy'               => ['console.forms.destroy', FormController::class, 'destroy', 'DELETE', 'assistant/{assistant}/forms/{record}'],
             'broadcast reach'            => ['console.broadcasts.reach', BroadcastController::class, 'reach', 'GET', 'assistant/{assistant}/broadcasts/reach'],
             'broadcast store'            => ['console.broadcasts.store', BroadcastController::class, 'store', 'POST', 'assistant/{assistant}/broadcasts'],
             'broadcast update'           => ['console.broadcasts.update', BroadcastController::class, 'update', 'PUT', 'assistant/{assistant}/broadcasts/{record}'],

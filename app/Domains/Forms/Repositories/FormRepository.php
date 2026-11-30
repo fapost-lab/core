@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Forms\Repositories;
 
+use App\Domains\Forms\Exceptions\StaleFormVersionException;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Models\FormVersion;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
@@ -35,6 +36,18 @@ final readonly class FormRepository
     }
 
     /**
+     * Whether two schemas are the same, compared strictly with the keys of every object sorted: a `jsonb` column gives
+     * keys back in its own order, and a loose comparison would take `null` for `false`.
+     *
+     * @param  array<array-key, mixed>  $left
+     * @param  array<array-key, mixed>  $right
+     */
+    public static function sameSchema(array $left, array $right): bool
+    {
+        return self::canonical($left) === self::canonical($right);
+    }
+
+    /**
      * @param  array<array-key, mixed>  $schema
      */
     public function create(string $assistantId, string $name, array $schema): Form
@@ -56,6 +69,23 @@ final readonly class FormRepository
         });
     }
 
+    /**
+     * A form of the current tenant whatever its assistant, with that assistant loaded: the builder opens a form by its
+     * id alone and asks the policy about the form's own assistant.
+     */
+    public function findInTenant(string $formId): ?Form
+    {
+        if (!Str::isUuid($formId)) {
+            return null;
+        }
+
+        return Form::query()
+            ->with('assistant')
+            ->where('tenant_id', $this->tenantId())
+            ->whereKey($formId)
+            ->first();
+    }
+
     public function findForAssistant(string $formId, string $assistantId): ?Form
     {
         if (!Str::isUuid($formId)) {
@@ -67,6 +97,18 @@ final readonly class FormRepository
             ->where('assistant_id', $assistantId)
             ->whereKey($formId)
             ->first();
+    }
+
+    /**
+     * The forms of an assistant in the current tenant, as a query a list screen narrows and pages.
+     *
+     * @return Builder<Form>
+     */
+    public function queryForAssistant(string $assistantId): Builder
+    {
+        return Form::query()
+            ->where('forms.tenant_id', $this->tenantId())
+            ->where('forms.assistant_id', $assistantId);
     }
 
     /**
@@ -115,6 +157,68 @@ final readonly class FormRepository
     }
 
     /**
+     * Saves what the schema editor sends, in one transaction: the row is read again under a lock and its version
+     * compared with the one the editor loaded first, so a stale save writes nothing — neither the name nor the schema.
+     * The name is then written as given; the schema raises the version and adds its snapshot only when it differs from
+     * the current one ({@see self::sameSchema()}), so saving an unchanged form adds no version. The given model is
+     * refreshed with the result.
+     *
+     * @param  array<array-key, mixed>  $schema
+     *
+     * @throws StaleFormVersionException when the form is no longer at `$expectedVersion`
+     */
+    public function save(Form $form, string $name, array $schema, int $expectedVersion): Form
+    {
+        $tenantId = $this->tenantId();
+
+        $saved = $this->db->connection()->transaction(function () use ($tenantId, $form, $name, $schema, $expectedVersion): Form {
+            $locked = Form::query()
+                ->where('tenant_id', $tenantId)
+                ->whereKey($form->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->version !== $expectedVersion) {
+                throw new StaleFormVersionException($expectedVersion, $locked->version);
+            }
+
+            $locked->name = $name;
+
+            $changed = !self::sameSchema($locked->schema, $schema);
+
+            if ($changed) {
+                $locked->forceFill([
+                    'schema'  => $schema,
+                    'version' => $locked->version + 1,
+                ]);
+            }
+
+            $locked->save();
+
+            if ($changed) {
+                $this->snapshot($locked);
+            }
+
+            return $locked;
+        });
+
+        $form->setRawAttributes($saved->getAttributes(), true);
+
+        return $form;
+    }
+
+    /**
+     * Deletes the form; its snapshots go with it (foreign key `cascadeOnDelete`).
+     */
+    public function delete(Form $form): void
+    {
+        Form::query()
+            ->where('tenant_id', $this->tenantId())
+            ->whereKey($form->getKey())
+            ->delete();
+    }
+
+    /**
      * The schema snapshot of one version of a form the assistant owns in the current tenant; null when there is none.
      */
     public function findVersion(string $formId, string $assistantId, int $version): ?FormVersion
@@ -133,6 +237,26 @@ final readonly class FormRepository
                 $form->where('tenant_id', $tenantId)->where('assistant_id', $assistantId);
             })
             ->first();
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $value
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function canonical(array $value): array
+    {
+        if (!array_is_list($value)) {
+            ksort($value, SORT_STRING);
+        }
+
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = self::canonical($item);
+            }
+        }
+
+        return $value;
     }
 
     private function snapshot(Form $form): void

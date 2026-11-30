@@ -46,6 +46,7 @@ final class ConsoleShellTest extends FeatureTestCase
             'console.flows.index',
             'console.flow-templates.index',
             'console.flow-groups.index',
+            'console.forms.index',
         ], $this->keys($props['navigation']['groups'][2]));
         $this->assertSame([
             'console.flow-sessions.index',

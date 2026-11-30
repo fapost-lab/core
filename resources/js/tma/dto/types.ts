@@ -1,21 +1,13 @@
-export type FormFieldType = 'text' | 'checkbox' | 'select'
+import type { FormAnswers, FormFieldSchema } from '@shared/forms/schema'
 
-export interface FormField {
-    id: string
-    type: FormFieldType
-    label: string
-    required?: boolean
-    placeholder?: string
-    options?: string[]
-}
+export type { FormAnswers }
 
+/** A form as the mini app's API returns it: the schema of the version the contact was sent, with a title. */
 export interface FormDefinition {
     id: string
     title?: string
-    fields: FormField[]
+    fields: FormFieldSchema[]
 }
-
-export type FormAnswers = Record<string, string | boolean>
 
 export interface FormSubmitResponse {
     success: boolean
