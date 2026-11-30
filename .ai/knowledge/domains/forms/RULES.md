@@ -2,7 +2,7 @@
 id: rule-forms
 type: rule
 status: active
-summary: Snapshots immutable and written with every version through FormRepository; reads scoped to tenant and owning assistant; answers never accepted against an uncheckable schema; no dependency on the runtime
+summary: Snapshots immutable and written with every version through FormRepository; reads scoped to tenant and owning assistant; answers never accepted against an uncheckable schema; a hosted link token used at most once and verifying it never writes; no dependency on the runtime
 domains:
   - forms
 topics: []
@@ -11,6 +11,7 @@ requires: []
 paths:
   - "app/Domains/Forms/**"
   - "database/migrations/tenant/*forms*"
+  - "database/migrations/tenant/*form_link_token*"
 reviewed_at: 2026-11-30
 ---
 # Forms rules
@@ -30,6 +31,18 @@ reviewed_at: 2026-11-30
   a constraint or `required` of the wrong kind: `InvalidFormSchemaException`, never rules that let answers through.
   Why: the server check is the one that counts; the renderer's is a convenience (spec `forms-data-collection`).
   Enforced: `FormAnswerValidatorTest`.
+
+- **A hosted-page form link token is used at most once, also under concurrent requests.** `consume()` inserts the mark
+  keyed by the token id with `ON CONFLICT DO NOTHING` and never reads it first; an insert-then-catch would abort the
+  caller's transaction on Postgres. It writes on the current connection without a transaction of its own, so a caller
+  that resumes the flow in a transaction rolls the mark back with it. Marks are removed only an hour after their token
+  expired, so a worker whose clock lags cannot reuse a token whose mark a faster clock already removed. Enforced:
+  `FormLinkTokenServiceTest`.
+- **Verifying a form link token never writes, and nothing of a token reaches the database before its signature,
+  expiry, audience and binding are checked.** The expected binding is the caller's — the tenant from the current
+  tenant context, the session, node and form version from what the session recorded — never read from the token.
+  Why: verify runs on every form open and on a submission that may still fail validation, which must not burn the
+  link. Enforced: `FormLinkTokenServiceTest`.
 
 ## Rules
 

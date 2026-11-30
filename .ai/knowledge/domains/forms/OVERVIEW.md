@@ -2,7 +2,7 @@
 id: domain-forms
 type: domain
 status: active
-summary: "Forms an assistant owns: current schema, immutable version snapshots, the schema format the server reads and the server-side check of answers; the runtime depends on it"
+summary: "Forms an assistant owns: current schema, immutable version snapshots, the schema format the server reads, the server-side check of answers and the signed form link token; the runtime depends on it"
 domains:
   - forms
 topics: []
@@ -12,6 +12,7 @@ paths:
   - "database/migrations/tenant/*forms*"
   - "tests/Feature/Domains/Forms/**"
   - tests/Architecture/FormsBoundariesTest.php
+  - "database/migrations/tenant/*form_link_token*"
 reviewed_at: 2026-11-30
 ---
 # Forms
@@ -20,8 +21,8 @@ reviewed_at: 2026-11-30
 
 Forms an assistant owns, for collecting several fields on one screen (spec `forms-data-collection`): the current
 schema and its version on `forms`, and an immutable snapshot of every version in `form_versions`
-(`adr-20261130-forms-schema-version-snapshots`), and the server-side check of submitted answers against a version's
-schema. The domain does not send forms, render them or resume a flow. Those are the `form` node, the submission path
+(`adr-20261130-forms-schema-version-snapshots`), the server-side check of submitted answers against a version's
+schema, and the signed token of a form link. The domain does not send forms, render them or resume a flow. Those are the `form` node, the submission path
 and the mini app, built in later phases on top of it.
 
 ## Schema format
@@ -41,6 +42,17 @@ failed field by id; keys the schema lacks are dropped. Error texts are the frame
 label as the attribute; their translation through the content chain is phase 2's. The phone parse repeats Flow's
 `InputValidator` on purpose (the boundary below), without an assistant country list.
 
+## Form link token
+
+`FormLinkTokenService` issues and checks the signed token of a form link: bound to (tenant, session, node, form
+version) and an audience (`hosted` or `telegram`), with a lifetime (a constant default of 24 hours, overridable per
+issue up to 30 days; not a setting). The signature is an HMAC under a key derived from `APP_KEY` (HKDF, context
+`fapost.forms.link-token.v1`), verified also under `app.previous_keys`, so no environment variable of its own. A
+hosted-page token is the only protection of that path, so it is single-use: `consume()` writes a mark keyed by the
+token id into the tenant table `form_link_token_uses`. A Telegram token is backed by initData HMAC and may be opened
+again. The domain issues the primitive only; the `form` node, the submission endpoint and the hosted page call it in
+phase 2.
+
 ## Boundaries
 
 - Forms depends on the Assistant model (the owner), the Tenancy contracts and `fapost/support`; it does not depend on
@@ -55,3 +67,5 @@ label as the attribute; their translation through the content chain is phase 2's
   read a version's snapshot.
 - `app/Domains/Forms/Models/Form.php`, `FormVersion.php`; the tenant migration `*_create_forms_table.php`.
 - `app/Domains/Forms/Validation/FormAnswerValidator.php` — checks a submission against a `FormVersion`'s schema.
+- `app/Domains/Forms/Services/FormLinkTokenService.php` — issue, verify and consume a form link token; its use marks are
+  `FormLinkTokenUse` in the tenant migration `*_create_form_link_token_uses_table.php`.
