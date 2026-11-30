@@ -12,7 +12,7 @@ with a prebuilt page is installed into an image derived from Core's published im
 and no change to Core's files, activated, and its page renders inside the console's shell on
 Core's Vue and kit.
 
-- [ ] Prebuilt Solution UI, the author's half — the npm Vite preset for Solutions
+- [ ] `vite-plugin-solution` — Prebuilt Solution UI, the author's half — the npm Vite preset for Solutions
       (`@fapost/vite-plugin-solution`), building against the extracted `@fapost/ui`, and the
       kit-range check that refuses activation on a mismatch, with `composer/semver` added to
       Core's `require` for it (approved by the owner, 2026-10-14); the run-time half (import map,
