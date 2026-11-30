@@ -36,14 +36,14 @@ Goal: what the Solutions in flight hit is fixed where it belongs. Done when: eac
 UI-contract change or a written-down decision not to close it, and a Solution installs from the
 published packages into a clean environment as it did against the development symlinks.
 
-- [ ] The gap record — one place where every missing contract, workaround and consulted Core
+- [ ] `solution-gap-record` — The gap record — one place where every missing contract, workaround and consulted Core
       source file is written down by the task that hit it, which step 7 can be written from
       (after: nothing — it starts with the next gap a Solution hits)
-- [ ] The contract additions the gaps call for, made in the Foundation repository and the UI
+- [ ] fog: the contract additions — what the gaps call for, made in the Foundation repository and the UI
       extension contract, consumed by the Solutions from the published packages rather than the
       development symlinks (after: the gap record — an addition nobody recorded a need for is a
       guess)
-- [ ] An install from the published channel — a Solution installed from Packagist and the
+- [ ] `solution-published-install` — An install from the published channel — a Solution installed from Packagist and the
       published `@fapost/ui` into a clean environment, with no `dev:link`, in CI (after: the
       derived-image recipe — the clean environment it installs into)
 
@@ -53,21 +53,20 @@ Goal: a developer starts a Solution in one command, on a template as current as 
 the command generates a package that installs into Core and passes its own tests, and Core's CI
 proves it on every run.
 
-- [ ] The generator command — a Solution package with what Hello World proves (manifest, an
+- [ ] `solution-scaffold-command` — The generator command — a Solution package with what Hello World proves (manifest, an
       action, a prebuilt console page, the Vite preset, tests and CI), installed through the
       overlay (after: the development loop — the generated package comes with it set up)
-- [ ] Core's CI generates, installs and tests a fresh package on every run (after: the generator
-      command)
+- [ ] `solution-scaffold-ci` — The scaffold in Core's CI — Core's CI generates, installs and tests a fresh package on every
+      run (after: the generator command)
 - [ ] fog: the scaffold grows with the contracts — one example of each extension point a Solution
       in flight proved (an application with pages, a shell slot, a contextual action, an event into
       a flow, a node with its handler, a tenant migration, a permission), added as each is proved
 
 ## Waves
 
-0. The derived-image recipe and the development loop
-1. The gap record; an install from the published channel
-2. The generator command; the contract additions as gaps come in
-3. The scaffold in Core's CI
+0. The derived-image recipe; The development loop
+1. The gap record; An install from the published channel; The generator command
+2. The scaffold in Core's CI
 
 <!--
 Rules (jig-idea §8):
