@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Onboarding\Settings\OnboardingAnnouncementSettings;
+use App\Domains\Onboarding\Settings\OnboardingChecklistSettings;
 use App\Domains\Onboarding\Settings\OnboardingSettings;
 use App\Domains\Tenancy\Settings\TenantSettings;
 use Spatie\LaravelData\Data;
@@ -17,12 +18,14 @@ return [
         TenantSettings::class,
         OnboardingSettings::class,
         OnboardingAnnouncementSettings::class,
+        OnboardingChecklistSettings::class,
     ],
 
     'tenant_settings' => [
         TenantSettings::class,
         OnboardingSettings::class,
         OnboardingAnnouncementSettings::class,
+        OnboardingChecklistSettings::class,
     ],
 
     'setting_class_path' => app_path('Settings'),
