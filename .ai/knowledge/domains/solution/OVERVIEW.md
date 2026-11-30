@@ -129,7 +129,8 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
   - `solutions:watch` (`WatchSolutionsUiCommand`) is the development loop: it polls every Solution's bundle (polling,
     because the author's Node runs on the host and Core in a container), publishes a changed hash through
     `SolutionUiPublisher` and rewrites `SolutionCache`, so a running Core serves the build `vite build --watch` wrote.
-    It is the only writer of `public/solutions/` and of the cache besides `platform:update` and `solutions:cache`, and
+    It is the only writer of `public/solutions/` and of the cache besides `platform:update`, `solutions:publish` and
+    `solutions:cache`, and
     refuses production; a request still never writes either. It reads the catalog and the PHP declarations once, so
     when `installed.json` or a candidate's `composer.json` changes under it, it forgets the cache rather than
     stamping its old catalog as fresh, and stops. Rejected: publishing from a request (a request would write to the web
