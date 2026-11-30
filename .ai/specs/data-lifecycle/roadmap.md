@@ -21,7 +21,7 @@ exists before the first write of the month.
 Goal: removing a contact, assistant or channel removes its transcript. Done when: after deleting a
 contact, no message, media file or history row of theirs remains, as the erasure decision defines.
 
-- [ ] Erasure of a contact's, assistant's and channel's messages and media (after: the erasure open question — its scope is a legal call)
+- [ ] `conversation-erasure` — Erasure of a contact's, assistant's and channel's messages, media, session history and flow logs (scope: everything together, owner 2026-11-30)
 - [x] `conversation-pii-redaction-hook` — PII redaction hook before a message is persisted
 - [ ] `conversation-delivery-status-ingestion` — Delivery status ingestion for outbound messages
 
@@ -30,13 +30,13 @@ contact, no message, media file or history row of theirs remains, as the erasure
 Goal: transcripts can move off PostgreSQL without touching the panels. Done when: the inbox reads
 through `ConversationReaderInterface` and a second store passes the same tests.
 
-- [ ] Transcript read port (after: the second-store decision — the owner tied the port to the store change)
+- [ ] Transcript read port (after: a second store is chosen — the owner tied the port to the store change; none is planned as of 2026-11-30)
 - [ ] fog: ClickHouse (or another) transcript store — no store has been chosen
 
 ## Waves
 
 1. `conversation-retention`; Message partitions pre-created ahead of writes; `flow_session_history` retention; Keep the last N published flow versions
-2. Erasure of a contact's, assistant's and channel's messages and media; PII redaction hook before a message is persisted; Delivery status ingestion for outbound messages
+2. `conversation-erasure`; PII redaction hook before a message is persisted; Delivery status ingestion for outbound messages
 3. Transcript read port
 
 <!--

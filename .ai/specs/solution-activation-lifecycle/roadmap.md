@@ -37,7 +37,7 @@ permission activates and deactivates a Solution for their tenant and sees the re
       Solution registers through the ui-foundation extension contract, and the reason when its kit
       range does not match Core's (after: activation storage — the screen edits that state; after:
       ui-foundation phase 3 — the screen is built on the kit)
-- [ ] `solution-ui-per-tenant` — A Solution's prebuilt UI reaches the console for the tenants that activated it — installed
+- [x] `solution-ui-per-tenant` — A Solution's prebuilt UI reaches the console for the tenants that activated it — installed
       by composer overlay and derived image, no rebuild; its pages and extension points appear on
       activation and disappear on deactivation (after: ui-foundation's extension contract — the
       declarations, the import map, the `<id>::<Page>` resolver and `dist/` publication it relies

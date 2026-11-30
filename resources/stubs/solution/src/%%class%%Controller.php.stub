@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace %%namespace%%;
+
+use %%namespace%%\Actions\GreetAction;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * The page of the Solution. Access is the route group's (`can:%%id%%.use` of the application).
+ */
+final class %%class%%Controller
+{
+    public function home(): Response
+    {
+        return Inertia::render('%%id%%::Home', [
+            'title'    => __('%%id%%::console.app'),
+            'greeting' => GreetAction::greeting(null),
+        ]);
+    }
+}

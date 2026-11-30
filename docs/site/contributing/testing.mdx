@@ -86,14 +86,20 @@ pull request and on every push to `main`. Six jobs run in parallel:
   [Hello World Solution](https://github.com/fapost-lab/solution-hello-world),
   installed into the pull request's Core with the composer overlay, runs its own
   test suite. It is pinned to a commit in `ci.yml`; a Core change that breaks
-  installing or testing an external Solution fails here. When the Solution's
-  tests change, move the pin in a Core pull request.
+  installing or testing an external Solution fails here. The commit is the one
+  of the Hello World release the Images job installs from Packagist, so the two
+  jobs test the same code: when the Solution's tests change, move both pins
+  together, to a new release, in a Core pull request.
 - **Gateway** — `go vet` and `go test` in `gateway/`.
 - **Frontend** — `vue-tsc` type check, Vitest, and the production Vite build.
 - **Images** — builds the `core` and `web` image targets and checks that
   `public/build` (the Vite manifest and assets) is identical in both. The console
   view reads the manifest in the PHP container, so a `core` image without it
-  passes every PHP test and answers 500 in production.
+  passes every PHP test and answers 500 in production. It then builds images
+  derived from these by the documented recipe (the Dockerfile is read from the
+  Docker Compose page) with Hello World from Packagist, installs it into a fresh
+  stack, activates it and checks that its console UI asset and its page are
+  served. The Hello World release is pinned in `ci.yml`.
 - **Release scripts** — ShellCheck and the tests of
   `.github/scripts/release-tag.sh`, the checks the Release tag workflow makes
   before it pushes a tag.
@@ -107,7 +113,9 @@ each commit on `main` is checked in a run of its own.
 A pull request runs only the parts it changes. A light `Changes` job reads the
 pull request's diff: a change that touches only documents (`.ai/`, `docs/`,
 `.mdx`, root-level Markdown) skips the work of every job but Release scripts,
-which takes seconds and always runs; a change to `gateway/`
+which takes seconds and always runs. The one document that is not skipped is the
+Docker Compose self-hosting page: the Images job builds its Dockerfile recipe, so
+a change to it runs Images. A change to `gateway/`
 skips the front end, a change to `resources/` skips the gateway, and anything
 else in the application skips both. A change to a workflow, a dependency manifest
 or lockfile, `docker/` or a Makefile runs everything, and so does every push to

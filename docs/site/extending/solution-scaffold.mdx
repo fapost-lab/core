@@ -1,0 +1,72 @@
+---
+title: "Starting a Solution"
+description: "Generate a Solution package from the templates in Core and develop it against a running Core."
+---
+
+`php artisan make:solution` writes a new [Solution](/extending/solutions) package: the same pieces as
+[Hello World](https://github.com/fapost-lab/solution-hello-world), under your own vendor and namespace, ready to
+install into a Core checkout. Run it from the root of the checkout.
+
+```bash
+php artisan make:solution tickets acme/solution-tickets
+```
+
+| Argument or option | Meaning |
+|---|---|
+| `id` | The Solution id, `extra.fapost.id` in the manifest. Foundation's rules apply. |
+| `package` | The Composer package name, `vendor/name`. |
+| `--namespace=` | The PHP namespace of the package. Default: the studly vendor and name without a leading `solution-`, so `acme/solution-tickets` gives `Acme\Tickets`. |
+| `--name=` | The display name. Default: the headline of the id. |
+| `--path=` | The directory to write, relative to Core's root or absolute. Default: `packages/<name part of the package>`. |
+
+Everything is checked before anything is written. The command exits with 1 and writes nothing when the package name
+is not a valid Composer name, when a namespace segment is not a PHP identifier (pass `--namespace`, for example for
+`acme/solution-2fa`), when Foundation rejects the manifest, or when the target directory exists and is not empty.
+
+## What it generates
+
+| Piece | Where |
+|---|---|
+| The manifest | `composer.json` |
+| An action for the flow `call` node, `<id>.greet` | `src/Actions/GreetAction.php` |
+| A provider that registers the action, an ability, one console application and one route | `src/<Class>ServiceProvider.php`, `src/<Class>Controller.php` |
+| One console page written as a Vue component, and its prebuilt bundle | `resources/js/pages/Home.vue`, `dist/` |
+| Unit and integration tests that run inside Core with its [testing kit](/extending/testing) | `tests/` |
+| CI that runs them against Core `main` and the latest release, and rebuilds the UI bundle | `.github/workflows/ci.yml` |
+| Pint, PHPUnit and Vite configuration, `package.json` and its lock file | repository root |
+| A README with the steps below | `README.md` |
+
+`<Class>` is the last segment of the namespace.
+
+## Next steps
+
+<Steps>
+  <Step title="Install it into Core">
+    Add the package to `composer.overlay.json`, then run `composer overlay`. See
+    [Development setup](/extending/development-setup#packages-core-does-not-require).
+  </Step>
+  <Step title="Let Core validate it and switch it on">
+    ```bash
+    php artisan platform:update
+    php artisan solutions:activate tickets --tenant=<slug>
+    ```
+  </Step>
+  <Step title="Develop the UI against the running Core">
+    In the package run `npm ci`, then `npx vite build --watch`. In Core run `php artisan solutions:watch`: it
+    publishes each build to the running Core, see
+    [Developing against a running Core](/extending/console-ui#developing-against-a-running-core). Before you
+    commit, run `npm run build` and commit `dist/`.
+  </Step>
+  <Step title="Run the tests">
+    From the package directory inside Core: `php ../../vendor/bin/phpunit -c phpunit.xml`.
+  </Step>
+</Steps>
+
+## What it does not show yet
+
+The templates reproduce Hello World and nothing more. Whatever Hello World does not prove, the generated package does
+not either: for example tenant migrations, jobs, node types, chat commands and connectors are not in it. Add them from
+[Building a Solution](/extending/solutions).
+
+The templates are kept in Core and follow its version. A generated package does not update itself: a newer Core
+generates newer files, and the ones you already have stay as they are.
