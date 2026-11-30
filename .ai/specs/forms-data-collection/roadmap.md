@@ -18,7 +18,7 @@ server-side rules, with a signed token that round-trips through verification.
   `assistant_id`), model and repository
 - [ ] `forms-link-token` — Signed link token bound to `(tenant, session, node, form_version)` with a TTL;
   single-use for the hosted page
-- [ ] Server-side validation of submitted answers against the form's schema (schema →
+- [ ] `forms-answer-validation` — Server-side validation of submitted answers against the form's schema (schema →
   Laravel rules), returning per-field errors
 - [ ] Open-source schema editor selected and license-checked — MIT only
   (`@bpmn-io/form-js`, `@formio/js`); AGPL editors (Formbricks, OpnForm, HeyForm,
