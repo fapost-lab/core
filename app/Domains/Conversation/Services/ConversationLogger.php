@@ -52,7 +52,7 @@ final readonly class ConversationLogger implements ConversationLoggerInterface
         }
     }
 
-    public function updateDeliveryStatus(string $providerMessageId, DeliveryStatus $status): void
+    public function updateDeliveryStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void
     {
         try {
             if (! $this->settings->loggingEnabled()) {
@@ -69,9 +69,10 @@ final readonly class ConversationLogger implements ConversationLoggerInterface
                 return;
             }
 
-            UpdateConversationDeliveryStatusJob::dispatch($tenantId, $providerMessageId, $status);
+            UpdateConversationDeliveryStatusJob::dispatch($tenantId, $channelId, $providerMessageId, $status);
         } catch (Throwable $exception) {
             $this->logger->warning('conversation.log.status_dispatch_failed', [
+                'channel_id'          => $channelId,
                 'provider_message_id' => $providerMessageId,
                 'status'              => $status->value,
                 'error'               => $exception->getMessage(),

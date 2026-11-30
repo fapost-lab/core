@@ -12,8 +12,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
- * Applies a provider delivery-status update (WhatsApp sent/delivered/read) to a
- * previously-logged outbound message, in the owning tenant's schema. Low-priority
+ * Applies a provider delivery receipt (sent/delivered/read/failed) to a
+ * previously-logged outbound message of one channel, in the owning tenant's schema. Low-priority
  * alongside message persistence.
  */
 final class UpdateConversationDeliveryStatusJob implements ShouldQueue
@@ -22,6 +22,7 @@ final class UpdateConversationDeliveryStatusJob implements ShouldQueue
 
     public function __construct(
         public readonly string $tenantId,
+        public readonly string $channelId,
         public readonly string $providerMessageId,
         public readonly DeliveryStatus $status,
     ) {
@@ -36,7 +37,7 @@ final class UpdateConversationDeliveryStatusJob implements ShouldQueue
         $tenant = $tenants->getById($this->tenantId);
 
         $switcher->runForTenant($tenant, function () use ($store): void {
-            $store->updateStatus($this->providerMessageId, $this->status);
+            $store->updateStatus($this->channelId, $this->providerMessageId, $this->status);
         });
     }
 }

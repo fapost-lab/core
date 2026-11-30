@@ -42,8 +42,11 @@ cannot implement it until it moves to Foundation (ARCHITECTURE: extensions depen
 `MessageSender` (`app/Domains/Messaging/MessageSender.php`, Messaging — not Channels), Flow's
 `FlowMessageSender` and `ConversationReplyService`. Inbound is logged before routing, outbound after
 the delivery result.
-`ConversationLogger::updateDeliveryStatus` queues `UpdateConversationDeliveryStatusJob`, but no caller
-outside the domain uses it, so delivery statuses are not updated in practice.
+Delivery receipts: Webhook's `IncomingMessageJob` passes each receipt a connector's inbound adapter reports
+(`ReportsDeliveryReceiptsInterface`) to `ConversationLogger::updateDeliveryStatus(channelId, providerMessageId, status)`,
+which queues `UpdateConversationDeliveryStatusJob`; the store applies it as one conditional UPDATE within the channel,
+on outbound rows only, forward only (`DeliveryStatus::precededBy()`). Telegram has no receipts, so its messages stay
+`sent` (`adr-20261130-delivery-receipts-from-inbound-adapter`).
 
 ## Storage port
 

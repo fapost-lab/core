@@ -9,7 +9,7 @@
 | 3. Idempotency check | Redis `SET NX processed:{key}` with a 24h TTL; duplicates get 200 and are dropped |
 | 4. Routing envelope | The registry entry gives `{tenant_id, assistant_id, channel_id}` plus the tenant `schema`, platform and secret token |
 | 5. Dispatch + 200 | `IncomingMessageJob` is queued on `flow.execution`; the response is an immediate `{"ok": true}` |
-| 6. Worker: setup | Switch to the tenant schema, normalize the payload through the channel adapter, find or create the contact, capture the inbound message into the conversation transcript |
+| 6. Worker: setup | Switch to the tenant schema, apply the delivery receipts the adapter reports (if any), normalize the payload through the channel adapter, find or create the contact, capture the inbound message into the conversation transcript |
 | 7. Worker: routing | `MessageRouter`: built-in commands, typing indicator, session lock, staff-ownership check, session state classification |
 | 8. Worker: flow | `FlowOrchestrator` → `FlowEngine`: resume the waiting session or start via a trigger |
 | 9. Worker: send | `FlowMessageSender` → `MessageSender` (idempotency, rate limit, delivery) inline in the worker |

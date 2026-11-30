@@ -133,8 +133,6 @@ A column-store driver may buffer and batch inside the driver; the port does not 
 
 - Read port `ConversationReaderInterface` and a ClickHouse driver (see the spec item "Transcript read port"
   in `.ai/specs/data-lifecycle/`).
-- Delivery status ingestion: `updateDeliveryStatus()` and its job exist, but no webhook (WhatsApp
-  sent/delivered/read) calls them yet.
 - Message and media erasure on contact deletion.
 
 ## Open questions

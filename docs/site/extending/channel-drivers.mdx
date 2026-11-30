@@ -110,6 +110,35 @@ channel can show is declared through `ChannelCapabilities`. A press on a callbac
 comes back as an `IncomingMessage` of type `CallbackQuery` whose `text` is the payload
 unchanged. See [Buttons and capabilities](/extending/connectors#buttons-and-capabilities).
 
+### Delivery receipts
+
+A provider that reports what happened to a sent message (sent, delivered, read, failed)
+usually does it through the same webhook. The inbound adapter hands those reports to Core
+by also implementing `ReportsDeliveryReceiptsInterface` (Foundation 0.51, experimental):
+
+```php
+interface ReportsDeliveryReceiptsInterface
+{
+    /** @return list<DeliveryReceipt> */
+    public function deliveryReceipts(array $payload): array;
+}
+```
+
+Each `DeliveryReceipt` names the provider's message id, the one your sender returned in
+`DeliveryResult`, and a `DeliveryReceiptStatus`. That id must be unique within the channel:
+a provider that numbers messages per chat makes it unique by composing the chat and the
+message (`<chat>:<message>`) in its sender and in its receipts alike, or one receipt would
+update every message with that number. Core calls `deliveryReceipts()` before
+`normalize()`, inside the channel's tenant, and updates the status of that outbound message
+in the conversation transcript, which the inbox shows. A body that carries only receipts
+still makes `normalize()` throw `InboundEventIgnoredException`.
+
+Report what the provider says and do not filter: Core looks the message up within the
+channel and among outbound messages only, moves a status only forward (sent, delivered,
+read), applies `failed` only before the message was delivered, and ignores a receipt for a
+message it does not know, including one that arrives before the message is written to the
+transcript. The webhook's idempotency key must tell receipts apart, as it does messages.
+
 ## Media
 
 **Sending.** A channel either uploads files to the provider or lets the provider fetch them.

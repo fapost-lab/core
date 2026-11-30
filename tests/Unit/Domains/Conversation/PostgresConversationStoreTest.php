@@ -155,15 +155,87 @@ final class PostgresConversationStoreTest extends TestCase
         $this->assertNull($conversation->last_inbound_at);
     }
 
-    public function test_update_status_sets_delivery_state_by_provider_message_id(): void
+    public function test_update_status_moves_a_sent_message_to_delivered(): void
+    {
+        $this->appendOutbound('pmid-9');
+
+        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Delivered);
+
+        $this->assertSame('delivered', $this->statusOf('pmid-9'));
+    }
+
+    public function test_a_late_sent_receipt_does_not_move_a_read_message_back(): void
+    {
+        $this->appendOutbound('pmid-9');
+        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Read);
+
+        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Sent);
+
+        $this->assertSame('read', $this->statusOf('pmid-9'));
+    }
+
+    public function test_failed_overrides_sent(): void
+    {
+        $this->appendOutbound('pmid-9');
+
+        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Failed);
+
+        $this->assertSame('failed', $this->statusOf('pmid-9'));
+    }
+
+    public function test_failed_does_not_override_delivered(): void
+    {
+        $this->appendOutbound('pmid-9');
+        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Delivered);
+
+        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Failed);
+
+        $this->assertSame('delivered', $this->statusOf('pmid-9'));
+    }
+
+    public function test_delivered_does_not_override_failed(): void
+    {
+        $this->appendOutbound('pmid-9');
+        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Failed);
+
+        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Delivered);
+
+        $this->assertSame('failed', $this->statusOf('pmid-9'));
+    }
+
+    public function test_update_status_leaves_the_same_provider_id_on_another_channel_untouched(): void
+    {
+        $this->appendOutbound('pmid-9');
+
+        $this->store->updateStatus('00000000-0000-0000-0000-0000000000d2', 'pmid-9', DeliveryStatus::Delivered);
+
+        $this->assertSame('sent', $this->statusOf('pmid-9'));
+    }
+
+    public function test_update_status_leaves_an_inbound_row_with_the_same_provider_id_untouched(): void
     {
         $conversationId = $this->store->ensureConversation($this->ref());
-        $this->store->appendMessage($conversationId, $this->outbound('out-9', 'Sent', providerMessageId: 'pmid-9'));
+        $this->store->appendMessage($conversationId, $this->entry(
+            MessageDirection::Inbound,
+            MessageSenderType::Contact,
+            DeliveryStatus::Received,
+            'in-1',
+            'Hi',
+            'pmid-9',
+        ));
 
-        $this->store->updateStatus('pmid-9', DeliveryStatus::Read);
+        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Read);
 
-        $message = DB::table('conversation_messages')->where('provider_message_id', 'pmid-9')->first();
-        $this->assertSame('read', $message->status);
+        $this->assertSame('received', $this->statusOf('pmid-9'));
+    }
+
+    public function test_update_status_for_an_unknown_provider_id_is_a_no_op(): void
+    {
+        $this->appendOutbound('pmid-9');
+
+        $this->store->updateStatus($this->ref()->channelId, 'unknown', DeliveryStatus::Delivered);
+
+        $this->assertSame('sent', $this->statusOf('pmid-9'));
     }
 
     public function test_append_is_idempotent_even_when_occurred_at_drifts_on_retry(): void
@@ -199,6 +271,17 @@ final class PostgresConversationStoreTest extends TestCase
 
         $this->assertSame('mf-1', $media[0]['media_file_id']);
         $this->assertSame('ready', $media[0]['status']);
+    }
+
+    private function appendOutbound(string $providerMessageId): void
+    {
+        $conversationId = $this->store->ensureConversation($this->ref());
+        $this->store->appendMessage($conversationId, $this->outbound('out-' . $providerMessageId, 'Sent', providerMessageId: $providerMessageId));
+    }
+
+    private function statusOf(string $providerMessageId): string
+    {
+        return (string) DB::table('conversation_messages')->where('provider_message_id', $providerMessageId)->value('status');
     }
 
     /**

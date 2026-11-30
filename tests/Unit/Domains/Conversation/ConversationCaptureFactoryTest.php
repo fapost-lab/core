@@ -179,6 +179,7 @@ final class ConversationCaptureFactoryTest extends TestCase
         $this->assertSame('ct-1', $entry->contactId);
         $this->assertSame('a-1', $entry->assistantId);
         $this->assertSame('Hello from support', $entry->text);
+        $this->assertSame('provider-msg-1', $entry->providerMessageId);
     }
 
     /**
