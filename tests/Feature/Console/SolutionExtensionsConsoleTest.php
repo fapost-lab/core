@@ -364,6 +364,8 @@ final class SolutionExtensionsConsoleTest extends FeatureTestCase
         // A request first, so the Solution's routes are registered.
         $this->actingAs($this->admin())->get($this->panelUrl('/admin/_probe'))->assertOk();
         $this->app->make(CurrentAssistantInterface::class)->set($this->assistant);
+        // Asked outside a request, so in the tenant a request of its host would be in.
+        $this->app->make(TenantContextInterface::class)->set(Tenant::query()->firstOrFail());
 
         $operator = User::factory()->create();
         $operator->givePermissionTo(Permission::ViewConversations->value);
