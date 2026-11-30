@@ -20,9 +20,7 @@ server-side rules, with a signed token that round-trips through verification.
   single-use for the hosted page
 - [x] `forms-answer-validation` — Server-side validation of submitted answers against the form's schema (schema →
   Laravel rules), returning per-field errors
-- [ ] Open-source schema editor selected and license-checked — MIT only
-  (`@bpmn-io/form-js`, `@formio/js`); AGPL editors (Formbricks, OpnForm, HeyForm,
-  Typebot) excluded
+- [x] Schema editor decided: our own editor on the kit, no third-party builder (adr-20261130-forms-own-schema-editor)
 
 ## Phase 2 — Runtime
 
@@ -33,7 +31,8 @@ answers saved.
 
 - [ ] `FormNodeHandler` v1: `web_app` button for Telegram, plain link for other
   channels; saves answers to a `json`-typed `save_to` variable; handles `submitted` /
-  `timeout`
+  `timeout`; deleting a form that a flow or an open session uses is refused (deletion is
+  allowed today because nothing references forms yet)
 - [ ] Submission endpoint and a separate resume path in `FlowEngine` (not through
   `MessageRouter`), using the same `(tenant, contact, assistant)` lock as inbound
   messages (after: `FormNodeHandler` v1 — there is nothing to resume from before a node
@@ -43,8 +42,9 @@ answers saved.
   code path)
 - [ ] Timeout sweeper modeled on `SubflowTimeoutSweeper`, moving the session down the
   `timeout` handle once the token's TTL expires
-- [ ] `TmaFormRenderer` renders the real schema instead of the hardcoded stub, and
-  checks that the initData Telegram id matches the session's contact
+- [ ] The shared renderer for all 7 field types is done (`resources/js/shared/forms`,
+  PR #593); the Mini App loads the real schema from the API instead of the hardcoded stub,
+  and checks that the initData Telegram id matches the session's contact
 - [ ] Hosted form page for non-Telegram channels (WhatsApp)
 - [ ] Label / placeholder / error text through the content translator chain; `value`
   stays language-agnostic
@@ -55,7 +55,7 @@ Goal: an operator can build and wire a form without touching code. Done when: a 
 created on the kit can be picked on a `form` node in the builder, and publishing a flow
 rejects a `form` node that points at a form outside its own assistant.
 
-- [x] `forms-editor-screen` — Form authoring screen on the kit with the embedded schema editor, plus `FormPolicy` and
+- [x] `forms-editor-screen` — Own editor as a builder page plus the forms list on the kit, plus `FormPolicy` and
   its `Permission` (after: ui-foundation phase 2 — the screen is built on the kit, not Filament)
 - [ ] Builder `FormConfig.vue` override (form picker, `save_to`, field mapping), palette
   entry and `NodeIcon` (after: the form authoring screen — there is nothing to pick in the
@@ -78,7 +78,7 @@ contact field, appears in the transcript, and can be exported.
 ## Waves
 
 1. Phase 1 — foundation (`Forms` domain, link token, initData HMAC, server-side
-   validation, editor license decision): no runtime dependency on the other phases.
+   validation): no runtime dependency on the other phases.
 2. Phase 2 (runtime: node handler, resume path, sweeper, renderer, hosted page) and
    Phase 3 (authoring: kit screen, builder override, publish validation) — both
    depend only on the Phase 1 domain and token, not on each other; runtime touches

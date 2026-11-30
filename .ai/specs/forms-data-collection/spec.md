@@ -51,8 +51,11 @@ submission, and an acceptable look.
     has neither.
 - Other shapes considered, and why this one: an AGPL hosted form editor (Formbricks,
   OpnForm, HeyForm, Typebot) was considered for the schema editor and rejected because
-  the repository is Apache-2.0 and AGPL components don't fit; MIT-licensed
-  `@bpmn-io/form-js` and `@formio/js` remain candidates. A synthetic `IncomingMessage`
+  the repository is Apache-2.0 and AGPL components don't fit; the MIT candidates were
+  checked and rejected too (decided 2026-11-30, `adr-20261130-forms-own-schema-editor`): `@bpmn-io/form-js` (MIT plus a
+  mandatory bpmn.io watermark), `@formio/js` (Bootstrap look, no official Tailwind templates,
+  its own schema), SurveyJS Creator and Vueform Builder (commercial), form-create (Element
+  Plus), React builders (a second runtime). A synthetic `IncomingMessage`
   through `MessageRouter` was considered for session resume and rejected for the
   classification reason above; a dedicated `FlowEngine` entry point was chosen instead.
 
@@ -104,12 +107,14 @@ submission, and an acceptable look.
 - **Schema editor.** The schema editor lives in an Inertia/Vue screen on the kit (changed
   2026-10-07: was a Filament `FormResource`, superseded because Core's operator UI leaves Filament
   and no new screen is built on it — `ui-foundation`); the builder
-  only lets an author pick an existing form in the node's config. An existing
-  open-source editor is embedded rather than hand-built; the dependency needs separate
-  agreement and a license filter — rejected: AGPL editors (Formbricks, OpnForm, HeyForm,
-  Typebot), because the repository is Apache-2.0. MIT candidates: `@bpmn-io/form-js`
-  (editor + viewer, JSON schema, framework-agnostic), `@formio/js` (builder + renderer,
-  has a Vue wrapper); SurveyJS is a partial fit (renderer is MIT, Creator is commercial).
+  only lets an author pick an existing form in the node's config. No third-party schema
+  editor (decided 2026-11-30, `adr-20261130-forms-own-schema-editor`): the editor is our own, on the kit, as a second page of
+  the builder app (`/builder/forms/{form}`), with the forms list in the console. Checked and
+  rejected: `@bpmn-io/form-js` (MIT plus a mandatory bpmn.io watermark), `@formio/js` (MIT,
+  Bootstrap look, no official Tailwind templates, own schema), SurveyJS Creator and Vueform
+  Builder (commercial), form-create (Element Plus), React builders (a second runtime); AGPL
+  editors (Formbricks, OpnForm, HeyForm, Typebot) are excluded because the repository is
+  Apache-2.0.
 - **Timeout and abandoned forms.** A form not completed within the token's TTL moves the
   session down the `timeout` handle via a sweeper, modeled on `SubflowTimeoutSweeper`.
 
@@ -133,10 +138,6 @@ submission, and an acceptable look.
   needs replacing — taken at normal depth from the source's own description of "what
   already exists in the code"; would be tested by reading those files in detail once
   Phase 1 starts.
-- `@bpmn-io/form-js` and `@formio/js` actually fit the embedding need (JSON schema
-  compatibility inside a Vue screen on the kit, a usable Vue integration) — taken at normal depth as a
-  named candidate list, not a verified fit; would be tested with a short embedding spike
-  before committing to one in Phase 1.
 - `docs/roadmap.md` § Out of scope reflects the current, still-valid product priority —
   taken at face value from that document as of this migration; would be tested by
   checking whether that file's "Out of scope" entry for forms has changed before this
