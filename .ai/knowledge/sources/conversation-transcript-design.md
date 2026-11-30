@@ -9,7 +9,7 @@ paths:
   - config/conversation.php
 source: docs/reference/specs/messaging/conversation-logging.md
 summary: "Why the conversation transcript is a separate port-backed domain: invariants, channel-scoped threads, queue, partitioning, takeover, and what is not built"
-source_hash: 03659ad963d0ee93693612922bb5ff67aec8b1b1
+source_hash: 7b838bb1ebe51800353412d204c770bde0a6e24e
 reviewed_at: 2026-11-30
 ---
 # Conversation Transcript: Design Decisions
