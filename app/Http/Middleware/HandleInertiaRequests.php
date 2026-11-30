@@ -426,10 +426,10 @@ final class HandleInertiaRequests extends Middleware
 
     /**
      * The setup checklist of a tenant that went through the wizard, for a user who may do its steps: every step with
-     * its state and link, how many are open, and where to hide it. `null` when there is nothing to show (see
+     * its state and link, how many are left, where to hide it and where to accept it for the tenant. `null` when there is nothing to show (see
      * {@see OnboardingChecklist::for()}); never for the platform support user.
      *
-     * @return array{items: list<array{key: string, required: bool, complete: bool, url: string}>, remaining: int, hideUrl: string}|null
+     * @return array{items: list<array{key: string, required: bool, complete: bool, accepted: bool, url: string}>, remaining: int, hideUrl: string, acceptUrl: string}|null
      */
     private function onboardingChecklist(Request $request): ?array
     {
@@ -452,6 +452,7 @@ final class HandleInertiaRequests extends Middleware
             'items'     => $view->items,
             'remaining' => $view->remaining(),
             'hideUrl'   => route('console.admin.onboarding.checklist.hide', [], false),
+            'acceptUrl' => route('console.admin.onboarding.checklist.accept', [], false),
         ];
     }
 

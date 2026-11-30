@@ -217,6 +217,7 @@ Route::domain(TenantHost::panelDomain())->group(function (): void {
         Route::get('admin/onboarding/team', [AdminOnboardingTeamController::class, 'create'])->name('console.admin.onboarding.team.create');
         Route::post('admin/onboarding/team', [AdminOnboardingTeamController::class, 'store'])->name('console.admin.onboarding.team.store');
         Route::post('admin/onboarding/checklist/hide', [AdminOnboardingChecklistController::class, 'hide'])->name('console.admin.onboarding.checklist.hide');
+        Route::post('admin/onboarding/checklist/accept', [AdminOnboardingChecklistController::class, 'accept'])->name('console.admin.onboarding.checklist.accept');
 
         // `assistant` is no screen but may be bookmarked: it sends on to an assistant the user may open.
         Route::get('assistant', [AssistantHomeController::class, 'index'])->name('console.entry');

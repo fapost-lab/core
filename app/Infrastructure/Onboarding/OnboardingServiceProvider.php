@@ -10,6 +10,7 @@ use App\Domains\Onboarding\Enums\OnboardingOrigin;
 use App\Domains\Onboarding\OnboardingBlock;
 use App\Domains\Onboarding\Services\OnboardingAnnouncements;
 use App\Domains\Onboarding\Services\OnboardingChecklist;
+use App\Domains\Onboarding\Services\OnboardingChecklistAcceptance;
 use App\Domains\Onboarding\Services\OnboardingLateSteps;
 use App\Domains\Onboarding\Services\OnboardingProgress;
 use App\Domains\Onboarding\Services\OnboardingRegistry;
@@ -42,6 +43,7 @@ final class OnboardingServiceProvider extends ServiceProvider
         $this->app->scoped(OnboardingWizard::class);
         $this->app->scoped(OnboardingAnnouncements::class);
         $this->app->scoped(OnboardingChecklist::class);
+        $this->app->scoped(OnboardingChecklistAcceptance::class);
         $this->app->scoped(OnboardingLateSteps::class);
         $this->app->scoped(LateStepAnnouncer::class);
 

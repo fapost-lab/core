@@ -214,14 +214,19 @@ export interface OnboardingChecklistItem {
   key: string
   required: boolean
   complete: boolean
+  /** An optional step the tenant accepted with "Accept all": open by its data, but no longer left to do. */
+  accepted: boolean
   /** A path on this host; the step's page. */
   url: string
 }
 
 export interface OnboardingChecklistData {
   items: OnboardingChecklistItem[]
+  /** Steps left to do: open and not accepted. */
   remaining: number
   hideUrl: string
+  /** Accepts the optional steps for the whole tenant. */
+  acceptUrl: string
 }
 
 export interface OnboardingLateStepsData {
@@ -297,6 +302,10 @@ export interface OnboardingTranslations {
     optional: string
     done: string
     hide: string
+    accept_all: string
+    accept_all_hint: string
+    accepted: string
+    accept_failed: string
   }
   late: {
     banner: string

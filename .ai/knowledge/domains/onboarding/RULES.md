@@ -16,7 +16,7 @@ paths:
   - app/Console/Commands/Ops/TenantsOnboardingRestartCommand.php
   - "tests/Feature/Onboarding/**"
   - "resources/js/console/shell/OnboardingChecklist*.vue"
-reviewed_at: 2026-10-25
+reviewed_at: 2026-11-30
 ---
 # Onboarding rules
 
@@ -49,7 +49,8 @@ Each entry names what enforces it. "Review only" means nothing fails automatical
 - **A complete tenant costs the gate one settings read, and a page builds the steps once.** Progress — every step's
   check — runs only for a pending tenant; the gate of a complete tenant builds no step. `OnboardingProgress` (scoped)
   builds the step instances once per request or job and never memoizes their answers; the state is still read fresh by
-  each consumer (one read each: the gate, the late-step and the checklist props), never cached, as the ADR asks. A full
+  each consumer (one read each: the gate, the late-step and the checklist props, plus the checklist's read of its
+  acceptance once a step is open), never cached, as the ADR asks. A full
   page of a complete tenant builds the steps once for the late-step keys; a tenant that went through the wizard with the
   checklist not hidden also runs every check. The props are closures, so partial reloads (the bell's polling) pay none
   of it. Enforced: `EnsureTenantOnboardedTest::test_an_onboarded_tenant_does_not_ask_the_steps_anything` (no check,
@@ -59,16 +60,23 @@ Each entry names what enforces it. "Review only" means nothing fails automatical
   `known_steps`) is written only through the wizard: `OnboardingWizard::close()` — also the entry for a seeder or
   import that creates a populated tenant (`close(populated: true)`) — and `OnboardingState::start()`. Which late steps reached the bell lives in
   a separate group, `OnboardingAnnouncementSettings` (`onboarding_announcements`), written only through
-  `OnboardingAnnouncements` and cleared by `start()`. Why: spatie saves every property of a class, so a page load
+  `OnboardingAnnouncements` and cleared by `start()`; which steps the tenant accepted with the checklist's "Accept all"
+  lives in a third, `OnboardingChecklistSettings` (`onboarding_checklist`), written only through
+  `OnboardingChecklistAcceptance` and cleared by `start()`. Why: spatie saves every property of a class, so a page load
   writing into `OnboardingSettings` could save a stale `state` over an operator's restart. Enforced:
   `OnboardingLateStepTest::test_announcing_never_writes_the_wizards_state`,
-  `test_starting_the_wizard_again_forgets_the_known_and_announced_steps`.
+  `test_starting_the_wizard_again_forgets_the_known_and_announced_steps`,
+  `OnboardingChecklistTest::test_accepting_needs_the_settings_permission_and_never_writes_the_wizards_state`,
+  `test_starting_the_wizard_again_forgets_the_acceptance`.
 - **The onboarding settings classes have no property defaults.** Spatie fills a missing row with the property's
   default on load and fails only on save, so with defaults a tenant the settings migrations have not reached reads as
   `complete` with no `known_steps`: every required step looks late, the banner shows over configured data, and the
   announcement fails to save after notifying. Without defaults that load throws `MissingSettings`, which the gate, the
-  checklist and the late steps already treat as "unreadable, show nothing". Enforced:
-  `OnboardingLateStepTest::test_a_tenant_the_settings_migrations_did_not_reach_gets_no_banner_and_no_notification`.
+  checklist and the late steps already treat as "unreadable, show nothing". `OnboardingChecklistSettings` has none
+  either: an unreadable acceptance counts as nothing accepted (the checklist shows as before), and "Accept all" on it
+  logs a warning and answers with an error toast, never a 500. Enforced:
+  `OnboardingLateStepTest::test_a_tenant_the_settings_migrations_did_not_reach_gets_no_banner_and_no_notification`,
+  `OnboardingChecklistTest::test_an_unreadable_acceptance_shows_the_checklist_as_before_and_accepting_it_fails_softly`.
 - **A late step is recorded as announced before anyone is notified, and a tenant's bell gets at most one late-step
   announcement a day.** A record that cannot be written stops the announcement (the banner still shows), so a failure
   never turns into a notification on every page load; the daily `Cache::add` per tenant holds even when the record is
@@ -93,7 +101,10 @@ Each entry names what enforces it. "Review only" means nothing fails automatical
   still open (Core: `channel`, `team`), landing in the console after the last. Their pages work for any tenant that
   is not pending and send a pending one back to the wizard's entry. Skipping is `console.admin.onboarding.continue`,
   which records nothing: a skipped step stays open, by its data, for the checklist (D6a). Why: a recorded skip would
-  be a second state with a second writer, and an optional step must never hold the console. A step that cannot be
+  be a second state with a second writer, and an optional step must never hold the console. The one recorded
+  decision about optional steps is the administrator's explicit "Accept all" on the checklist (owner's decision,
+  2026-11-30: "count the wizard as done" for the tenant) — tenant state in its own settings group, never in the
+  wizard's. A step that cannot be
   done for this user (no assistant, a limit reached) is passed over, not shown. Enforced:
   `OnboardingOptionalStepsTest::test_skipping_walks_on_to_the_console_and_writes_nothing`,
   `test_the_optional_pages_send_the_person_back_while_a_required_step_is_open`.
@@ -106,7 +117,8 @@ Each entry names what enforces it. "Review only" means nothing fails automatical
 - **Restarting is an operator's action**: it holds a working tenant's console until the required steps are done,
   so the command and every caller of `TenantOnboardingInterface` ask first. Enforced: `CoreTenantOnboardingTest`.
 - **The checklist is only for a tenant that went through the wizard.** It shows when `started_at` is set
-  (provisioning or a restart), the wizard is closed, a step is still open, and the user holds `ManageSettings`; never
+  (provisioning or a restart), the wizard is closed, a step is still open and not accepted, and the user holds
+  `ManageSettings`; never
   to the platform support user. A tenant that existed before the wizard never gets one — its `confirmed_steps` is
   empty, so "Content languages" would stay open forever. Its items are every registered step, optional ones included,
   linking to the step's wizard page; those pages, once the wizard is closed, send the person to where the thing lives
@@ -119,6 +131,14 @@ Each entry names what enforces it. "Review only" means nothing fails automatical
   moment on the user (`users.onboarding_checklist_hidden`); it hides the shell indicator and the dashboard widget, and
   the checklist returns by itself when a step outside that list is registered. Enforced:
   `OnboardingChecklistTest::test_hiding_is_per_user_and_a_new_step_brings_the_checklist_back`.
+- **Accepting the checklist is per tenant, and closes optional steps only.** "Accept all"
+  (`console.admin.onboarding.checklist.accept`, `ManageSettings`) adds the step keys registered at that moment to the
+  tenant's `onboarding_checklist.accepted_steps`; an optional step among them no longer keeps the checklist open for
+  anyone (it shows as accepted, and is not counted as left). A required step is never accepted, so one that is open —
+  late, or reopened by the data — keeps the checklist (and the late-step banner and bell) as before; a new step that is
+  open brings the checklist back for everyone. Unlike hiding, a new step that is already done does not. A restart
+  forgets the acceptance. Enforced: `OnboardingChecklistTest::test_accepting_closes_the_checklist_for_the_whole_tenant_and_a_new_open_step_brings_it_back`,
+  `test_accepting_never_closes_an_open_required_step`, `test_accepting_never_closes_a_late_required_step`.
 - **A late step is a required step not in `known_steps`.** Closing the wizard records every registered key; the
   settings migration gives existing tenants Core's keys. A late step that is open shows a banner to the whole tenant
   (platform support included) with a link to its page, and is announced once in the bell of the tenant's active staff

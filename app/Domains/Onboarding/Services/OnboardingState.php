@@ -106,7 +106,8 @@ final readonly class OnboardingState
     }
 
     /**
-     * Holds the tenant in the wizard from now: confirmations are forgotten, steps derived from data stay as they are.
+     * Holds the tenant in the wizard from now: confirmations, announcements and the checklist's acceptance are
+     * forgotten, steps derived from data stay as they are.
      * Starting a pending wizard again starts it over.
      */
     public function start(): void
@@ -119,8 +120,10 @@ final readonly class OnboardingState
         $settings->completed_at    = null;
         $settings->save();
 
-        // Announcements live in a group of their own; the restart forgets them without writing anything else.
+        // Announcements and the checklist's acceptance live in groups of their own; the restart forgets them without
+        // writing anything else.
         (new OnboardingAnnouncements())->forget();
+        (new OnboardingChecklistAcceptance())->forget();
     }
 
     /**
