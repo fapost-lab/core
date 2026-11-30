@@ -39,6 +39,7 @@ paths:
   - "tests/Feature/Testing/**"
   - tests/Support/FakeSolutionStorefront.php
   - app/Console/Commands/Platform/WatchSolutionsUiCommand.php
+  - app/Console/Commands/Platform/PublishSolutionsCommand.php
 reviewed_at: 2026-11-30
 ---
 # Solution
@@ -229,6 +230,17 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
   `PlatformUpdateSolutionRollbackTest`. Any validation violation exits 1 before the database or the cache is touched. `--validate-only` needs no
   database. `solutions:cache` / `solutions:clear` hang on `optimize` / `optimize:clear`; the container
   entrypoint runs `solutions:cache` with the other caches.
+- `solutions:publish` (`PublishSolutionsCommand`) is the image build's half of `platform:update`: it calls
+  `platform:update --validate-only`, refuses on any of its failures, then publishes the bundles and writes the cache —
+  never the migrator or the unserved-channels finder, so it needs no database. It exists because publication otherwise
+  happens only after the migrations, which a `docker build` cannot run. The derived-image recipe
+  (docs.fapost.in `self-hosting/docker-compose#adding-solutions-to-the-published-images`) builds two images from one
+  Dockerfile and one Core version: `FROM core` (overlay, `composer install --no-dev`, `solutions:publish` as `www-data`,
+  so a later `platform:update` can touch and prune the build directories) and `FROM web` with `public/solutions`
+  copied in, because nginx serves `/solutions/` from its own image and never sees the app container's `public/`.
+  The build needs a GitHub token in `auth.json` (a required build secret): the overlay's partial `composer update` scans
+  Core's own GitHub VCS repositories (`fapost/foundation`, `fapost/support`) tag by tag through the API, which one
+  anonymous build exhausts (60 requests an hour). The SaaS image is built the same way. Proof: `PublishSolutionsCommandTest`.
 
 ## Boundaries
 
@@ -250,7 +262,7 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
 ## Entry points
 
 - `app/Domains/Solution/Providers/SolutionServiceProvider.php`
-- `app/Console/Commands/Platform/UpdatePlatformCommand.php`
+- `app/Console/Commands/Platform/UpdatePlatformCommand.php`, `PublishSolutionsCommand.php`
 - `app/Domains/Solution/Services/ActiveSolutions.php`, `SolutionActivator.php`
 - `app/Console/Commands/Platform/ActivateSolutionCommand.php`, `DeactivateSolutionCommand.php`, `ListSolutionsCommand.php`
 - `app/Http/Controllers/Admin/SolutionController.php`, `app/Http/Shell/SolutionsPresenter.php`, `resources/js/pages/Console/AdminSolutions/`

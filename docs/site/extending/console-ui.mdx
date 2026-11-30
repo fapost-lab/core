@@ -383,6 +383,13 @@ development machine ([below](#developing-against-a-running-core)). The console's
 asset version includes the published bundles of the tenant's active Solutions, so
 activating, deactivating or updating one reloads the page on the next visit.
 
+Publication writes to the `public/` of the container that runs the command. A single-tree
+install — development, bare metal — serves it at once. The Docker Compose installation
+serves static files from its separate `web` image, so there the Solution goes into
+[images built from the published ones](/self-hosting/docker-compose#adding-solutions-to-the-published-images):
+`php artisan solutions:publish` runs the same checks and publishes the bundle while the
+image is built, with no database, and the `web` image copies `public/solutions/` from it.
+
 ## Developing against a running Core
 
 Install the Solution into a Core checkout from your own checkout with a `path`
@@ -473,12 +480,6 @@ permissions. Prefix your own CSS classes so they cannot collide with the kit's.
   needing an update, and its routes answer `503` with a page saying so (a user its
   application's ability does not let in still gets `404`). A build that fits is served
   again after the next `platform:update`.
-- **The derived image.** Publication writes to the `public/` of the container that
-  runs `platform:update`. The Docker Compose installation serves static files from
-  its separate `web` image, which does not see that directory, so it does not serve
-  `/solutions/` yet; the recipe for an image with a Solution's assets published is
-  still to be written. A single-tree install — development, bare metal — serves
-  them as soon as the command has run.
 - **Activation.** A tenant turns a Solution on from the Solutions page of the admin
   panel or with `solutions:activate` and `solutions:deactivate`; see
   [Building a Solution](/extending/solutions#activation).

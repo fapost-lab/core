@@ -44,7 +44,7 @@ ps: ## Show service status
 logs: ## Follow logs (SERVICE=app to narrow)
 	$(COMPOSE) logs -f $(SERVICE)
 
-build: ## Build images locally instead of pulling (needed when you ship your own Solutions)
+build: ## Build Core's images from this clone instead of pulling
 	$(COMPOSE_BUILD) build $(SERVICE)
 
 up-built: ## Start the stack from locally built images

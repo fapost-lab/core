@@ -21,7 +21,6 @@ use App\Domains\Solution\DTO\SolutionDiscovery;
 use App\Domains\Solution\DTO\SolutionViolation;
 use App\Domains\Solution\Services\ActiveSolutions;
 use App\Domains\Solution\Services\PublishedSolutionUi;
-use App\Domains\Solution\Services\SolutionCache;
 use App\Domains\Solution\Services\SolutionDiscoverer;
 use App\Domains\Solution\Services\SolutionUiCompatibility;
 use App\Domains\Solution\Services\SolutionUiPublisher;
@@ -70,7 +69,6 @@ final class UpdatePlatformCommand extends Command
 
     public function handle(
         SolutionDiscoverer $discoverer,
-        SolutionCache $cache,
         PlatformMigratorInterface $migrator,
         ActionHandlerRegistry $actions,
         NodeHandlerRegistryInterface $nodes,
@@ -204,14 +202,12 @@ final class UpdatePlatformCommand extends Command
             ));
         }
 
-        $bundles = $publisher->publish($ui['sources']);
+        $bundles = $published->publishAndCache($ui['sources'], $all);
 
         if ([] !== $bundles) {
             $this->components->info(sprintf('Console UI published (%d Solution(s)).', count($bundles)));
         }
 
-        $computed = $published->compute($discovery->valid);
-        $cache->write($discovery, array_values($computed['bundles']), $computed['watched'], $all->connectors);
         $this->components->info('Solution catalog cached.');
         $this->line('Restart the queue workers so they run the new code: php artisan horizon:terminate');
 

@@ -24,13 +24,14 @@ use RuntimeException;
  * the next request serves it and the console's asset version makes the browser reload.
  *
  * A bundle that does not hold up (a build still being written, or a broken one) is reported once and left alone; the
- * previous build stays published and the next look tries again. A request never publishes: only this command and
- * `platform:update` write to `public/solutions/`.
+ * previous build stays published and the next look tries again. A request never publishes: only this command,
+ * `platform:update` and `solutions:publish` (an image build) write to `public/solutions/`.
  *
  * It reads the catalog and the Solutions' PHP declarations once, when it starts: a newly declared component needs a
  * restart. When `installed.json` or a candidate's `composer.json` changes under it (a Solution installed, removed or its
  * manifest edited), it forgets the Solution cache instead of recording its out-of-date catalog as fresh, and stops. It
- * runs no migrations and refuses to run in production, where `platform:update` is the only way a build is published.
+ * runs no migrations and refuses to run in production, where a build is published by `platform:update` (or, in an image
+ * build, `solutions:publish`).
  */
 final class WatchSolutionsUiCommand extends Command
 {

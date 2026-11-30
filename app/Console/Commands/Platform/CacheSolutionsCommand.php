@@ -35,7 +35,7 @@ final class CacheSolutionsCommand extends Command
             return self::FAILURE;
         }
 
-        // Records what is published; publishing itself is platform:update's.
+        // Records what is published; publishing itself is platform:update's and solutions:publish's.
         $computed = $published->compute($discovery->valid);
         $cache->write($discovery, array_values($computed['bundles']), $computed['watched'], $all->connectors);
         $this->components->info(sprintf('Solution catalog cached (%d installed).', count($discovery->valid)));

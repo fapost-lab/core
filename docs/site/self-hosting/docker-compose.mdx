@@ -412,7 +412,153 @@ package that binds its own answer opens them. Without one, watch the queues with
 ## Building your own images
 
 Solutions and Plugins are Composer packages, so they have to be inside the
-application image.
+application image. Add them to the published images with a short Dockerfile of
+your own; building Core itself from source is only for changing Core.
+
+### Adding Solutions to the published images
+
+The recipe builds two images from the published ones, `core` and `web`, without a
+clone of Core and without Node: a Solution ships its console UI prebuilt, and the
+build only copies it into place. Keep it in a directory beside `compose.yaml`:
+
+```text
+fapost/
+├── compose.yaml
+├── compose.override.yaml
+├── .env
+├── auth.json
+└── solutions/
+    ├── Dockerfile
+    └── composer.overlay.json
+```
+
+<Steps>
+  <Step title="Name the packages in solutions/composer.overlay.json">
+    The [composer overlay](/extending/development-setup#packages-core-does-not-require) file: each package's
+    repository and a version. Here, [Hello World](https://github.com/fapost-lab/solution-hello-world):
+
+    ```json
+    {
+      "repositories": [{ "type": "vcs", "url": "https://github.com/fapost-lab/solution-hello-world" }],
+      "require": { "fapost/solution-hello-world": "dev-main" }
+    }
+    ```
+
+    The packages are installed against Core's locked versions; one that would move them is refused and
+    the build fails.
+  </Step>
+
+  <Step title="Give Composer a GitHub token in auth.json">
+    Core's own packages, and most Solutions, are read from GitHub repositories through GitHub's API.
+    Without a token GitHub allows 60 requests an hour per address, fewer than one build makes, and the
+    build stops with `Could not authenticate against github.com`. A token with no scopes is enough for
+    public repositories; add the credentials of any private package host beside it:
+
+    ```json
+    { "github-oauth": { "github.com": "<token>" } }
+    ```
+
+    The file reaches the build as a secret and never a layer of the image. Keep it out of version control.
+  </Step>
+
+  <Step title="Write solutions/Dockerfile">
+    ```dockerfile
+    # FaPost with Solutions: the published images plus the Composer packages in composer.overlay.json.
+    ARG REGISTRY=ghcr.io/fapost-lab
+    ARG CORE_VERSION=latest
+
+    FROM ${REGISTRY}/core:${CORE_VERSION} AS core
+
+    # The Core image has no Composer and runs as www-data: Composer comes back for this step only.
+    USER root
+    COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+    COPY --chown=www-data:www-data composer.overlay.json ./
+
+    # Composer's credentials (auth.json) come in as a build secret, so they never reach a layer.
+    RUN --mount=type=secret,id=composer_auth,required=true \
+        export COMPOSER_AUTH="$(cat /run/secrets/composer_auth)" COMPOSER_CACHE_DIR=/tmp/composer-cache \
+        && php tools/composer-overlay.php --require-overlay -- --no-dev --no-scripts --optimize-autoloader \
+        && COMPOSER=composer.local.json composer run-script post-autoload-dump --no-interaction \
+        && chown -R www-data:www-data bootstrap/cache composer.local.json composer.local.lock \
+        && rm -rf /tmp/composer-cache /usr/bin/composer
+    USER www-data
+
+    # The packages' own post-install steps, then the Solutions checked and their console UI published. No database.
+    RUN php tools/composer-overlay.php --require-overlay --post-install-only \
+        && php artisan solutions:publish \
+        && mkdir -p public/solutions
+
+    FROM ${REGISTRY}/web:${CORE_VERSION} AS web
+
+    # nginx serves /solutions/ from its own image, so the published console UI is copied here.
+    COPY --from=core /var/www/html/public/solutions /var/www/html/public/solutions
+    ```
+
+    `solutions:publish` runs the checks of `platform:update --validate-only` and stops the build on a
+    wrong manifest or console UI, then copies each Solution's console UI to `public/solutions/` and
+    caches the Solution catalog. It touches no database: the migrations wait for `platform:update`
+    on the running installation. Both images come from the same `CORE_VERSION`, so the web tier never
+    serves another release's front end.
+  </Step>
+
+  <Step title="Point Compose at the new images in compose.override.yaml">
+    Compose reads `compose.override.yaml` beside `compose.yaml` on its own. The images are named under
+    `localhost/`, so no public registry can answer for them: a `docker compose pull` leaves them alone
+    instead of replacing your build with someone else's image.
+
+    ```yaml
+    # Runs this installation on images with your Solutions, built from solutions/.
+    x-core-build: &core-build
+      context: ./solutions
+      target: core
+      secrets: [composer_auth]
+      args: &core-args
+        REGISTRY: ${REGISTRY:-ghcr.io/fapost-lab}
+        CORE_VERSION: ${APP_VERSION:-latest}
+
+    services:
+      app:
+        image: localhost/fapost-solutions/core:${APP_VERSION:-latest}
+        build: *core-build
+      horizon:
+        image: localhost/fapost-solutions/core:${APP_VERSION:-latest}
+        build: *core-build
+      scheduler:
+        image: localhost/fapost-solutions/core:${APP_VERSION:-latest}
+        build: *core-build
+      reverb:
+        image: localhost/fapost-solutions/core:${APP_VERSION:-latest}
+        build: *core-build
+      web:
+        image: localhost/fapost-solutions/web:${APP_VERSION:-latest}
+        build:
+          context: ./solutions
+          target: web
+          args: *core-args
+
+    secrets:
+      composer_auth:
+        file: ./auth.json
+    ```
+  </Step>
+
+  <Step title="Build, start and update">
+    ```bash
+    docker compose build --pull
+    docker compose up -d
+    docker compose exec app php artisan platform:update
+    ```
+
+    `--pull` fetches the published images the build starts from. `platform:update` runs the
+    Solutions' migrations along with the platform's. A Solution is then turned on per workspace, from
+    **Solutions** in the admin panel or with `php artisan solutions:activate <id> --tenant=<slug>`.
+  </Step>
+</Steps>
+
+Composer's cache lives in a temporary directory removed in the same `RUN` as the credentials, so
+neither reaches a layer. The build fails rather than resolve without them (`required=true`).
+
+### Building Core from source
 
 This is the one path that needs a clone: the build context is the repository, not
 a compose file on its own. Building is then an explicit choice, made by merging
@@ -457,6 +603,9 @@ The first command checks the installed Solutions in the new image while the old 
 caches the Solution catalog. `horizon:terminate` lets running jobs finish and exits; Compose restarts the
 container with the new code. Workers hold the previous release in memory until
 this happens.
+
+On [images with your Solutions](#adding-solutions-to-the-published-images), `docker compose build --pull`
+takes the place of `docker compose pull`: raise `APP_VERSION` and rebuild, and the rest is the same.
 
 See [Upgrading and rollback](/self-hosting/upgrading) for the details, including tenant migrations.
 

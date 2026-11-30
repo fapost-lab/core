@@ -16,10 +16,11 @@
 # the .env, screens update as things happen:
 #   docker compose --profile realtime up -d
 #
-# Images are pulled from the registry. To build them locally instead — which is
-# what you need when shipping Solutions or Plugins of your own, since those are
-# Composer packages that must live inside the application image — merge the build
-# overlay on top:
+# Images are pulled from the registry. Solutions and Plugins of your own are
+# Composer packages that must live inside the application image: add them in
+# images built from the published ones, with a compose.override.yaml beside this
+# file (https://docs.fapost.in/self-hosting/docker-compose#adding-solutions-to-the-published-images).
+# To build Core itself from a clone instead, merge the build overlay on top:
 #
 #   ENV_FILE=../.env docker compose -f compose.yaml -f compose.build.yaml up -d --build
 #

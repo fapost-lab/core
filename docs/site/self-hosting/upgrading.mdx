@@ -39,6 +39,9 @@ the container with the new image. Killing workers outright drops whatever they
 were processing — and for an inbound webhook that means a message the provider
 already considers delivered.
 
+On [images with your Solutions](/self-hosting/docker-compose#adding-solutions-to-the-published-images), the first
+command is `docker compose build --pull` instead: the images are rebuilt from the new release.
+
 Pin a version rather than tracking `latest` if you want upgrades to be a decision
 rather than an event:
 
@@ -64,7 +67,8 @@ acme/fapost-feedback: extra.fapost.id: must match ^[a-z][a-z0-9_]{1,31}$
 
 changes nothing and exits with code 1. A package with a wrong manifest, and both packages when two
 declare the same id, are not used by Core even if you start it anyway. To check without upgrading,
-for example in a pipeline or when building a derived image:
+for example in a pipeline (an [image with your Solutions](/self-hosting/docker-compose#adding-solutions-to-the-published-images)
+runs the same check in `solutions:publish`):
 
 ```bash
 php artisan platform:update --validate-only

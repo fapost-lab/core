@@ -21,6 +21,12 @@ Building your own? See [Building a Solution](/extending/solutions).
 A Solution is a Composer package added on top of Core with a **composer overlay**, so Core's own
 `composer.json` and `composer.lock` stay untouched.
 
+<Note>
+  On the Docker images, the packages go into images built from the published ones; follow
+  [Adding Solutions to the published images](/self-hosting/docker-compose#adding-solutions-to-the-published-images)
+  instead of the steps below.
+</Note>
+
 <Steps>
   <Step title="Describe the package in composer.overlay.json">
     At Core's root (the file is git-ignored), name the package's repository and a version:
