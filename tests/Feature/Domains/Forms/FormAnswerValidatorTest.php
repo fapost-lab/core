@@ -1,0 +1,257 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Domains\Forms;
+
+use App\Domains\Forms\Models\FormVersion;
+use App\Domains\Forms\Validation\FormAnswerValidationResult;
+use App\Domains\Forms\Validation\FormAnswerValidator;
+use App\Domains\Forms\Validation\InvalidFormSchemaException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * The server-side check of a submission against a form version's schema: per type, required and optional, the
+ * normalized answers, the errors by field id, and the schemas it refuses to check against.
+ */
+final class FormAnswerValidatorTest extends TestCase
+{
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: mixed, 2: mixed}>
+     */
+    public static function acceptedAnswers(): array
+    {
+        return [
+            'text is trimmed'               => [['type' => 'text'], '  Ada Lovelace ', 'Ada Lovelace'],
+            'text within its limits'        => [['type' => 'text', 'validation' => ['min_length' => 2, 'max_length' => 5]], 'abcde', 'abcde'],
+            'text matching its pattern'     => [['type' => 'text', 'validation' => ['pattern' => '/^[A-Z]{3}$/']], 'ABC', 'ABC'],
+            'number as a float'             => [['type' => 'number'], '3.5', 3.5],
+            'number given as a JSON int'    => [['type' => 'number'], 42, 42.0],
+            'integer_only as an int'        => [['type' => 'number', 'validation' => ['integer_only' => true, 'min' => 1, 'max' => 10]], '7', 7],
+            'email'                         => [['type' => 'email'], 'ada@example.com', 'ada@example.com'],
+            'international phone to E.164'  => [['type' => 'phone'], '+44 20 7946 0958', '+442079460958'],
+            'national phone with country'   => [['type' => 'phone', 'validation' => ['country' => 'GB']], '020 7946 0958', '+442079460958'],
+            'date'                          => [['type' => 'date'], '2026-02-28', '2026-02-28'],
+            'select string option'          => [['type' => 'select', 'options' => ['HR', 'Engineering']], 'HR', 'HR'],
+            'select value of an object'     => [['type' => 'select', 'options' => [['value' => 'eng', 'label' => 'Engineering, R&D']]], 'eng', 'eng'],
+            'select value with a comma'     => [['type' => 'select', 'options' => ['a,b', 'c']], 'a,b', 'a,b'],
+            'select next to a backslash'    => [['type' => 'select', 'options' => ['a\\', 'b']], 'b', 'b'],
+            'select value with a backslash' => [['type' => 'select', 'options' => ['a\\', 'b']], 'a\\', 'a\\'],
+            'ticked checkbox'               => [['type' => 'checkbox'], true, true],
+            'checkbox ticked as "1"'        => [['type' => 'checkbox'], '1', true],
+            'unticked optional checkbox'    => [['type' => 'checkbox'], false, false],
+        ];
+    }
+
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: mixed}>
+     */
+    public static function rejectedAnswers(): array
+    {
+        return [
+            'text as an array'              => [['type' => 'text'], ['Ada']],
+            'text too short'                => [['type' => 'text', 'validation' => ['min_length' => 3]], 'ab'],
+            'text too long'                 => [['type' => 'text', 'validation' => ['max_length' => 3]], 'abcd'],
+            'text against its pattern'      => [['type' => 'text', 'validation' => ['pattern' => '/^[A-Z]{3}$/']], 'abc'],
+            'number that is not one'        => [['type' => 'number'], 'twelve'],
+            'number as a boolean'           => [['type' => 'number', 'validation' => ['integer_only' => true]], true],
+            'fraction for integer_only'     => [['type' => 'number', 'validation' => ['integer_only' => true]], '3.5'],
+            'number below its min'          => [['type' => 'number', 'validation' => ['min' => 18]], '17'],
+            'number above its max'          => [['type' => 'number', 'validation' => ['max' => 99]], 100],
+            'number too large to be finite' => [['type' => 'number'], '1e999'],
+            'negative infinite number'      => [['type' => 'number'], '-1e999'],
+            'email that is not one'         => [['type' => 'email'], 'ada@'],
+            'phone that is not one'         => [['type' => 'phone'], '+1 23'],
+            'national phone with no region' => [['type' => 'phone'], '020 7946 0958'],
+            'phone of another country'      => [['type' => 'phone', 'validation' => ['country' => 'DE']], '+44 20 7946 0958'],
+            'date in another format'        => [['type' => 'date'], '28.02.2026'],
+            'date that does not exist'      => [['type' => 'date'], '2026-02-30'],
+            'select value not offered'      => [['type' => 'select', 'options' => ['HR']], 'Sales'],
+            'select label for an object'    => [['type' => 'select', 'options' => [['value' => 'eng', 'label' => 'Engineering']]], 'Engineering'],
+            'checkbox as text'              => [['type' => 'checkbox'], 'maybe'],
+        ];
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: mixed}>
+     */
+    public static function requiredFieldsLeftEmpty(): array
+    {
+        return [
+            'text missing'        => ['text', null],
+            'text blank'          => ['text', '   '],
+            'number empty'        => ['number', ''],
+            'email missing'       => ['email', null],
+            'phone empty'         => ['phone', ''],
+            'date missing'        => ['date', null],
+            'select empty'        => ['select', ''],
+            'checkbox not ticked' => ['checkbox', false],
+            'checkbox missing'    => ['checkbox', null],
+        ];
+    }
+
+    /**
+     * @return array<string, array{0: array<array-key, mixed>}>
+     */
+    public static function invalidSchemas(): array
+    {
+        return [
+            'no fields'                 => [[]],
+            'empty field list'          => [['fields' => []]],
+            'id of digits only'         => [['fields' => [['id' => '123', 'type' => 'text']]]],
+            'negative integer id'       => [['fields' => [['id' => '-1', 'type' => 'text']]]],
+            'required not a boolean'    => [['fields' => [['id' => 'f', 'type' => 'text', 'required' => 'true']]]],
+            'fields not a list'         => [['fields' => ['a' => ['id' => 'a', 'type' => 'text']]]],
+            'field not an object'       => [['fields' => ['text']]],
+            'field without an id'       => [['fields' => [['type' => 'text']]]],
+            'id with a dot'             => [['fields' => [['id' => 'name.first', 'type' => 'text']]]],
+            'id with a wildcard'        => [['fields' => [['id' => '*', 'type' => 'text']]]],
+            'unknown type'              => [['fields' => [['id' => 'f', 'type' => 'file']]]],
+            'repeated id'               => [['fields' => [['id' => 'f', 'type' => 'text'], ['id' => 'f', 'type' => 'email']]]],
+            'select without options'    => [['fields' => [['id' => 'f', 'type' => 'select']]]],
+            'select option no value'    => [['fields' => [['id' => 'f', 'type' => 'select', 'options' => [['label' => 'A']]]]]],
+            'pattern that is not one'   => [['fields' => [['id' => 'f', 'type' => 'text', 'validation' => ['pattern' => '[a-z']]]]],
+            'max_length not an integer' => [['fields' => [['id' => 'f', 'type' => 'text', 'validation' => ['max_length' => '10']]]]],
+            'min not a number'          => [['fields' => [['id' => 'f', 'type' => 'number', 'validation' => ['min' => 'one']]]]],
+            'country not a region'      => [['fields' => [['id' => 'f', 'type' => 'phone', 'validation' => ['country' => 'gb']]]]],
+            'validation not an object'  => [['fields' => [['id' => 'f', 'type' => 'text', 'validation' => 'required']]]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     */
+    #[DataProvider('acceptedAnswers')]
+    public function test_a_valid_answer_passes_and_is_normalized(array $field, mixed $answer, mixed $normalized): void
+    {
+        $result = $this->validate([['id' => 'f', ...$field]], ['f' => $answer]);
+
+        $this->assertTrue($result->passes(), json_encode($result->errors(), JSON_THROW_ON_ERROR));
+        $this->assertSame(['f' => $normalized], $result->answers());
+        $this->assertSame([], $result->errors());
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     */
+    #[DataProvider('rejectedAnswers')]
+    public function test_an_invalid_answer_fails_with_errors_under_its_field_id(array $field, mixed $answer): void
+    {
+        $result = $this->validate([['id' => 'f', 'label' => 'Field', ...$field]], ['f' => $answer]);
+
+        $this->assertFalse($result->passes());
+        $this->assertSame(['f'], array_keys($result->errors()));
+        $this->assertNotEmpty($result->errors()['f']);
+        $this->assertSame([], $result->answers());
+    }
+
+    #[DataProvider('requiredFieldsLeftEmpty')]
+    public function test_a_required_field_left_empty_fails(string $type, mixed $answer): void
+    {
+        $field = ['id' => 'f', 'type' => $type, 'required' => true, 'options' => ['A']];
+
+        $result = $this->validate([$field], null === $answer ? [] : ['f' => $answer]);
+
+        $this->assertFalse($result->passes());
+        $this->assertArrayHasKey('f', $result->errors());
+    }
+
+    public function test_optional_fields_left_empty_come_back_as_null_or_false(): void
+    {
+        $result = $this->validate([
+            ['id' => 'name', 'type' => 'text'],
+            ['id' => 'age', 'type' => 'number'],
+            ['id' => 'email', 'type' => 'email'],
+            ['id' => 'phone', 'type' => 'phone'],
+            ['id' => 'born', 'type' => 'date'],
+            ['id' => 'team', 'type' => 'select', 'options' => ['HR']],
+            ['id' => 'news', 'type' => 'checkbox'],
+        ], ['name' => '', 'email' => '  ']);
+
+        $this->assertTrue($result->passes());
+        $this->assertSame([
+            'name'  => null,
+            'age'   => null,
+            'email' => null,
+            'phone' => null,
+            'born'  => null,
+            'team'  => null,
+            'news'  => false,
+        ], $result->answers());
+    }
+
+    public function test_keys_the_schema_does_not_have_are_dropped(): void
+    {
+        $result = $this->validate(
+            [['id' => 'name', 'type' => 'text', 'required' => true]],
+            ['name' => 'Ada', 'is_admin' => true, 'name.first' => 'x', 0 => 'y'],
+        );
+
+        $this->assertTrue($result->passes());
+        $this->assertSame(['name' => 'Ada'], $result->answers());
+    }
+
+    public function test_errors_name_the_field_by_its_label_and_cover_every_failed_field(): void
+    {
+        $result = $this->validate([
+            ['id' => 'f1', 'type' => 'text', 'label' => 'Full name', 'required' => true],
+            ['id' => 'f2', 'type' => 'email', 'label' => 'Work email'],
+            ['id' => 'f3', 'type' => 'text', 'label' => 'Nickname'],
+        ], ['f2' => 'not-an-email', 'f3' => 'ok']);
+
+        $this->assertSame(['f1', 'f2'], array_keys($result->errors()));
+        $this->assertCount(1, $result->errors()['f2']);
+        $this->assertStringContainsString('Full name', $result->errors()['f1'][0]);
+        $this->assertStringContainsString('Work email', $result->errors()['f2'][0]);
+    }
+
+    public function test_the_tma_renderer_schema_is_checked_as_is(): void
+    {
+        $fields = [
+            ['id' => 'f1', 'type' => 'text', 'label' => 'Full name', 'required' => true, 'placeholder' => 'Enter your name'],
+            ['id' => 'f2', 'type' => 'select', 'label' => 'Department', 'required' => true, 'options' => ['HR', 'Engineering', 'Sales']],
+            ['id' => 'f3', 'type' => 'checkbox', 'label' => 'I agree to the terms', 'required' => true],
+        ];
+
+        $result = $this->validate($fields, ['f1' => 'Ada', 'f2' => 'Sales', 'f3' => true]);
+
+        $this->assertTrue($result->passes());
+        $this->assertSame(['f1' => 'Ada', 'f2' => 'Sales', 'f3' => true], $result->answers());
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $schema
+     */
+    #[DataProvider('invalidSchemas')]
+    public function test_a_schema_it_cannot_check_is_refused(array $schema): void
+    {
+        $this->expectException(InvalidFormSchemaException::class);
+
+        $this->validator()->validate($this->version($schema), []);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $fields
+     * @param  array<array-key, mixed>     $answers
+     */
+    private function validate(array $fields, array $answers): FormAnswerValidationResult
+    {
+        return $this->validator()->validate($this->version(['fields' => $fields]), $answers);
+    }
+
+    /**
+     * A snapshot built in memory: the validator reads only its schema.
+     *
+     * @param  array<array-key, mixed>  $schema
+     */
+    private function version(array $schema): FormVersion
+    {
+        return new FormVersion(['version' => 1, 'schema' => $schema]);
+    }
+
+    private function validator(): FormAnswerValidator
+    {
+        return $this->app->make(FormAnswerValidator::class);
+    }
+}

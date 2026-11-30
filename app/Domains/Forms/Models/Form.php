@@ -15,8 +15,8 @@ use Illuminate\Support\Carbon;
  * A form an assistant owns: its current schema and that schema's version number. Every version, the current one
  * included, also has an immutable snapshot in {@see FormVersion}. One form may be sent from several flows.
  *
- * Read and written through {@see \App\Domains\Forms\Repositories\FormRepository}; the schema's shape is the editor's
- * and is not interpreted here.
+ * Read and written through {@see \App\Domains\Forms\Repositories\FormRepository}; the schema is stored as given, and
+ * answers are checked against a version's schema by {@see \App\Domains\Forms\Validation\FormAnswerValidator}.
  *
  * @property string                         $id
  * @property string                         $tenant_id

@@ -2,7 +2,7 @@
 id: rule-forms
 type: rule
 status: active
-summary: Snapshots are immutable and written with every version through FormRepository; reads scoped to tenant and owning assistant; no dependency on the runtime
+summary: Snapshots immutable and written with every version through FormRepository; reads scoped to tenant and owning assistant; answers never accepted against an uncheckable schema; no dependency on the runtime
 domains:
   - forms
 topics: []
@@ -24,6 +24,12 @@ reviewed_at: 2026-11-30
   (`adr-20261130-forms-schema-version-snapshots`). Enforced: `FormRepositoryTest`.
 - **A form and its snapshots are read only within the current tenant and through the assistant that owns the form.**
   Why: one assistant's form id must not reach another assistant's data. Enforced: `FormRepositoryTest`.
+
+- **Answers are never accepted against a schema the server cannot check.** No or an empty field list, an unknown
+  type, a field id that is not a plain string key (`.`, `*`, digits only), a repeated id, a select without options,
+  a constraint or `required` of the wrong kind: `InvalidFormSchemaException`, never rules that let answers through.
+  Why: the server check is the one that counts; the renderer's is a convenience (spec `forms-data-collection`).
+  Enforced: `FormAnswerValidatorTest`.
 
 ## Rules
 
