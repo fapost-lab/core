@@ -53,7 +53,7 @@ Goal: a developer starts a Solution in one command, on a template as current as 
 the command generates a package that installs into Core and passes its own tests, and Core's CI
 proves it on every run.
 
-- [ ] `solution-scaffold-command` — The generator command — a Solution package with what Hello World proves (manifest, an
+- [x] `solution-scaffold-command` — The generator command — a Solution package with what Hello World proves (manifest, an
       action, a prebuilt console page, the Vite preset, tests and CI), installed through the
       overlay (after: the development loop — the generated package comes with it set up)
 - [ ] `solution-scaffold-ci` — The scaffold in Core's CI — Core's CI generates, installs and tests a fresh package on every
