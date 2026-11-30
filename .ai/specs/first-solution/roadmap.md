@@ -23,7 +23,7 @@ Core's Vue and kit.
       (`fapost-lab/solution-hello-world`): one action, one console page from a prebuilt `dist/`,
       installed by the composer overlay and tested inside Core; the demo the Extending docs point
       to, and the candidate fixture for this phase's done-when (owner, 2026-10-16)
-- [ ] `solution-derived-image` — The derived-image recipe — `FROM` Core's image, the overlay, `composer install`, assets
+- [x] `solution-derived-image` — The derived-image recipe — `FROM` Core's image, the overlay, `composer install`, assets
       published; documented for self-hosters and used by the SaaS (after: prebuilt Solution UI —
       the recipe has no Node step only because of it)
 - [x] `solution-dev-loop` — The development loop — a Solution rebuilt on save and picked up by a running Core (after:
