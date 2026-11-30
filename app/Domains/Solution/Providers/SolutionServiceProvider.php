@@ -96,6 +96,7 @@ final class SolutionServiceProvider extends ServiceProvider
         ));
         // The templates `make:solution` generates a package from live in Core's resources.
         $this->app->when(SolutionScaffolder::class)->needs('$stubPath')->give(static fn (Application $app): string => $app->resourcePath('stubs/solution'));
+        $this->app->when(SolutionScaffolder::class)->needs('$corePath')->give(static fn (Application $app): string => $app->basePath());
         $this->app->singletonIf(PublishedSolutionUi::class);
         $this->app->singletonIf(SolutionUiCompatibility::class, static fn (Application $app): SolutionUiCompatibility => new SolutionUiCompatibility((array) config('solutions.console_runtime', [])));
 
