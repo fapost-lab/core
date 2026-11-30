@@ -53,6 +53,23 @@ final class InstallPlatformCommandTest extends FeatureTestCase
         );
     }
 
+    public function test_refuses_on_an_installed_platform_with_the_real_repository(): void
+    {
+        // The harness has migrated the landlord and seeded the tenant `main`.
+        Artisan::shouldReceive('call')->never();
+
+        $this->bindUninvolvedProvisioningService();
+
+        $exitCode = $this->executeInstallCommand([
+            '--tenant-slug'    => 'app',
+            '--admin-email'    => 'admin@example.test',
+            '--admin-password' => 'secret',
+        ]);
+
+        self::assertSame(InstallPlatformCommand::FAILURE, $exitCode);
+        self::assertStringContainsString('Platform is already installed', $this->lastCommandDisplay);
+    }
+
     public function test_fails_when_landlord_migrations_fail_and_does_not_provision(): void
     {
         $this->mockLandlordConnectionCheck();

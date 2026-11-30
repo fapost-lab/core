@@ -17,6 +17,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 /**
@@ -33,9 +34,16 @@ final class TenantRepository implements TenantRepositoryInterface
 
     /**
      * Check if at least one tenant exists.
+     *
+     * A landlord schema that has not been migrated yet holds no tenant: `platform:install` asks this
+     * before it runs the landlord migrations, on a database that may still be empty.
      */
     public function existsAny(): bool
     {
+        if (! Schema::connection('landlord')->hasTable((new Tenant())->getTable())) {
+            return false;
+        }
+
         return Tenant::on('landlord')->exists();
     }
 
