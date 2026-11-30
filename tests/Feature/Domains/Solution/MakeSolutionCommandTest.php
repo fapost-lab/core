@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Domains\Solution;
 
 use App\Domains\Solution\DTO\SolutionUiBundle;
+use App\Domains\Solution\Services\SolutionScaffolder;
 use App\Domains\Solution\Services\SolutionUiCompatibility;
 use Fapost\Foundation\Console\Bundle\UiBundleParser;
 use Fapost\Foundation\Solution\Manifest\ManifestParser;
@@ -167,6 +168,75 @@ final class MakeSolutionCommandTest extends TestCase
         }
     }
 
+    public function test_the_readme_commands_fit_a_package_inside_core(): void
+    {
+        $readme = $this->generateInsideCore('');
+
+        $this->assertStringContainsString('"url": "' . $readme['path'] . '"', $readme['text']);
+        $this->assertStringContainsString('cd ' . $readme['path'] . "\n", $readme['text']);
+        $this->assertStringContainsString('php ../../../../vendor/bin/phpunit -c phpunit.xml', $readme['text']);
+        $this->assertStringContainsString('`../../../../vendor/bin/pint --config pint.json', $readme['text']);
+    }
+
+    public function test_the_readme_commands_follow_the_depth_of_a_package_inside_core(): void
+    {
+        $readme = $this->generateInsideCore('/nested/solution-tickets');
+
+        $this->assertStringContainsString('"url": "' . $readme['path'] . '"', $readme['text']);
+        $this->assertStringContainsString('php ../../../../../../vendor/bin/phpunit', $readme['text']);
+    }
+
+    public function test_the_readme_commands_fit_a_package_outside_core(): void
+    {
+        $target = $this->generate('tickets', 'acme/solution-tickets');
+        $readme = (string) file_get_contents($target . '/README.md');
+
+        $this->assertStringContainsString('"url": "' . $target . '"', $readme);
+        $this->assertStringContainsString('cd ' . $target . "\n", $readme);
+        $this->assertStringContainsString('php ' . base_path() . '/vendor/bin/phpunit -c phpunit.xml', $readme);
+        $this->assertStringContainsString('FAPOST_CORE_PATH', $readme);
+    }
+
+    public function test_the_readme_commands_quote_a_path_with_a_space(): void
+    {
+        $target = $this->root . "/my solutions/it's tickets";
+
+        $this->artisan('make:solution', ['id' => 'tickets', 'package' => 'acme/solution-tickets', '--path' => $target])->assertExitCode(0);
+
+        $readme = (string) file_get_contents($target . '/README.md');
+
+        $this->assertStringContainsString('"url": "' . $target . '"', $readme);
+        $this->assertStringContainsString("cd '" . str_replace("'", "'\\''", $target) . "'\n", $readme);
+    }
+
+    public function test_a_path_that_climbs_out_of_core_counts_as_outside(): void
+    {
+        $scaffolder = $this->app->make(SolutionScaffolder::class);
+        $root       = base_path();
+
+        $this->assertSame('packages/solution-tickets', $scaffolder->packagePath($root . '/packages/./solution-tickets'));
+        $this->assertSame('../..', $scaffolder->coreFromPackage($root . '/packages/x/../solution-tickets'));
+        $this->assertSame('..', $scaffolder->coreFromPackage($root . '\\modules'));
+
+        foreach ([$root . '/../elsewhere/pkg', $root . '/packages/../../x', $root . '/packages/..', $root] as $escaping) {
+            $this->assertStringStartsNotWith('packages', $scaffolder->packagePath($escaping));
+            $this->assertSame($root, $scaffolder->coreFromPackage($escaping), $escaping);
+        }
+
+        $this->assertSame(dirname($root) . '/elsewhere/pkg', $scaffolder->packagePath($root . '/../elsewhere/pkg'));
+    }
+
+    public function test_windows_paths_keep_their_root(): void
+    {
+        $scaffolder = $this->app->make(SolutionScaffolder::class, ['corePath' => 'C:\\Core\\']);
+
+        $this->assertSame('packages/solution-tickets', $scaffolder->packagePath('c:\\Core\\packages\\solution-tickets\\'));
+        $this->assertSame('../..', $scaffolder->coreFromPackage('c:\\Core\\packages\\solution-tickets'));
+        $this->assertSame('D:/work/pkg', $scaffolder->packagePath('D:\\work\\x\\..\\pkg'));
+        $this->assertSame('//server/share/pkg', $scaffolder->packagePath('\\\\server\\share\\pkg'));
+        $this->assertSame('C:/Core', $scaffolder->coreFromPackage('//server/share/pkg'));
+    }
+
     public function test_an_empty_existing_directory_is_accepted(): void
     {
         mkdir($this->root . '/empty');
@@ -199,6 +269,25 @@ final class MakeSolutionCommandTest extends TestCase
             ->assertExitCode(1);
 
         $this->assertSame(['keep.txt'], array_map('basename', glob($this->root . '/taken/*') ?: []));
+    }
+
+    /**
+     * Generates into a directory under Core's root (with an optional subdirectory) and returns the README with the path the package sits at.
+     *
+     * @return array{path: string, text: string}
+     */
+    private function generateInsideCore(string $subdirectory): array
+    {
+        $base = 'storage/framework/testing/make-solution-' . bin2hex(random_bytes(6));
+        $path = $base . $subdirectory;
+
+        try {
+            $this->artisan('make:solution', ['id' => 'tickets', 'package' => 'acme/solution-tickets', '--path' => $path])->assertExitCode(0);
+
+            return ['path' => $path, 'text' => (string) file_get_contents(base_path($path . '/README.md'))];
+        } finally {
+            (new Filesystem())->deleteDirectory(base_path($base));
+        }
     }
 
     /**

@@ -12,7 +12,8 @@
 # its unexpanded name for a matrix, which would leave `PHP (pgsql)` waiting
 # forever, and `paths-ignore` would leave all of them waiting. Those jobs always
 # start and pass in seconds, and their steps are skipped instead. Jobs that are
-# not required checks and have no matrix (Solution, Images) are skipped whole.
+# not required checks and have no matrix (Solution, Solution (generated),
+# Images) are skipped whole.
 
 name: CI
 
@@ -115,7 +116,8 @@ jobs:
                 # image copies the whole tree.
                 php=true solution=true gateway=true images=true ;;
               resources/*|public/*|vite.config.ts|vitest.config.ts|tsconfig.json|tsconfig.*.json|tools/dev-link-npm.mjs)
-                # PHP tests read resources/js (the Solution import map), the
+                # PHP tests read resources/js (the Solution import map) and
+                # the Solution templates (resources/stubs/solution); the
                 # image builds the assets.
                 php=true solution=true frontend=true images=true ;;
               # Anything else (app, database, tests, config, routes, lang,
@@ -264,9 +266,9 @@ jobs:
   # nor that what Solution tests build on still works. Without this job such a
   # break surfaces later, in the Solution's CI, against a Core already merged.
   #
-  # The interim form of the first-solution roadmap item "Core's CI generates,
-  # installs and tests a fresh package on every run": once the generator
-  # exists, a generated package replaces or joins this one.
+  # The generated package joins it (job solution-generated). This one stays
+  # because it is a real external repository at a pinned commit: it proves
+  # Core against code Core's templates did not produce.
   solution:
     name: Solution (hello-world)
     needs: changes
@@ -351,6 +353,109 @@ jobs:
         # finds Core's autoloader by walking up from packages/.
         working-directory: ${{ env.SOLUTION_PATH }}
         run: php ../../vendor/bin/phpunit -c phpunit.xml
+
+  # A fresh package from Core's own generator, installed and tested the way the
+  # job above does it. A Core change that breaks the template (the stubs, the
+  # generator, or what the generated tests build on) fails Core's build, not the
+  # next author's package. It lives in Core and is not pinned: the template is
+  # Core's own, so it must always be tried at this change's commit.
+  solution-generated:
+    name: Solution (generated)
+    needs: changes
+    if: needs.changes.outputs.solution == 'true'
+    runs-on: ubuntu-latest
+
+    env:
+      # The example of the docs; packages/solution-tickets is the generator's
+      # default path for this package.
+      SOLUTION_ID: tickets
+      SOLUTION_PACKAGE: acme/solution-tickets
+      SOLUTION_PATH: packages/solution-tickets
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql, pdo_sqlite, intl, bcmath, zip, gd, pcntl, sockets, redis
+          coverage: none
+        env:
+          fail-fast: true
+
+      # The same key as the PHP job, see the Solution job.
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install Core
+        # The generator is an artisan command, so Core is installed first.
+        # COMPOSER_AUTH: see the PHP job's install step.
+        env:
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
+        run: composer install --no-interaction --no-progress --prefer-dist --no-scripts
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Generate the Solution
+        run: |
+          php artisan make:solution "$SOLUTION_ID" "$SOLUTION_PACKAGE" --no-interaction
+          test -f "$SOLUTION_PATH/composer.json"
+
+      - name: Describe the overlay
+        run: |
+          cat > composer.overlay.json <<JSON
+          {
+            "repositories": [{ "type": "path", "url": "${SOLUTION_PATH}" }],
+            "require": { "${SOLUTION_PACKAGE}": "@dev" }
+          }
+          JSON
+
+      - name: Install Core with the Solution
+        # COMPOSER_AUTH, --no-scripts and --require-overlay: see the Solution job.
+        env:
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
+        run: php tools/composer-overlay.php --require-overlay -- --no-scripts --no-interaction --no-progress --prefer-dist
+
+      - name: Discover packages
+        # Composer commands after the overlay read the overlaid manifest.
+        env:
+          COMPOSER: composer.local.json
+        run: composer run-script post-autoload-dump --no-interaction
+
+      # The checks the generated package's own CI runs
+      # (resources/stubs/solution/.github/workflows/ci.yml.stub).
+      - name: Validate composer.json
+        working-directory: ${{ env.SOLUTION_PATH }}
+        run: composer validate --strict
+
+      - name: Code style
+        working-directory: ${{ env.SOLUTION_PATH }}
+        run: ../../vendor/bin/pint --test --config pint.json src tests lang
+
+      - name: Solution tests
+        working-directory: ${{ env.SOLUTION_PATH }}
+        run: php ../../vendor/bin/phpunit -c phpunit.xml
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: UI bundle matches the sources
+        # The template ships a prebuilt dist/ because Core has no Node: a
+        # rebuild from the sources must give the same files.
+        working-directory: ${{ env.SOLUTION_PATH }}
+        run: |
+          cp -R dist "$RUNNER_TEMP/dist-generated"
+          npm ci
+          npm run build
+          diff -r "$RUNNER_TEMP/dist-generated" dist
 
   gateway:
     name: Gateway

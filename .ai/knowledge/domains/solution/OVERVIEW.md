@@ -254,8 +254,13 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
   for every Solution, and the generated package's own CI (`ui` job) rebuilds and diffs it — that is where template drift
   shows. The npm pins (`package.json`, `package-lock.json`) follow what Core ships; when Core's kit, Vue or Inertia moves
   past the ranges in the template's `fapost-ui.json`, `MakeSolutionCommandTest` fails on `SolutionUiCompatibility`, and the
-  template is rebuilt (npm in a scratch copy) rather than edited by hand. Running the generated package in Core's CI is
-  `solution-scaffold-ci`.
+  template is rebuilt (npm in a scratch copy) rather than edited by hand. Core's CI job `solution-generated` generates
+  `acme/solution-tickets` at the default path on every run that touches PHP or `resources/`, installs it through the
+  overlay and runs what the package's own CI runs (`composer validate`, Pint, PHPUnit, the `dist/` rebuild-and-diff), so a
+  Core change that breaks the template fails Core's build, not the next author's package. The generated README takes its
+  overlay url and `vendor/` paths from `--path` (`SolutionScaffolder::packagePath()`/`coreFromPackage()`, normalised
+  lexically: a path outside Core's root, `..` included, is written absolute and needs `FAPOST_CORE_PATH` for the tests);
+  the package's own CI template keeps the fixed `packages/<name>` layout.
 
 ## Boundaries
 
@@ -290,8 +295,8 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
   one console page from a committed `dist/`), installed by the composer overlay and tested inside Core by its own CI on
   Core's main and latest release, and by Core's CI (job `solution` in `.github/workflows/ci.yml`) on every Core
   pull request, at a pinned commit: a change in the Solution's repository never turns a Core PR red, and the pin is
-  moved on purpose in a Core PR. It is the interim form of the first-solution roadmap item that tests a generated
-  package in Core's CI. It is the check that the overlay → installed.json → manifest → provider → bundle path
+  moved on purpose in a Core PR. It stays beside the generated package (`solution-generated`) because it is code
+  Core's templates did not produce. It is the check that the overlay → installed.json → manifest → provider → bundle path
   works for a package Core never names; the fixtures above cannot prove that, because FakeVendor builds the vendor tree.
   Its tests use only Foundation and the Solution testing kit below.
 - The same Solution is also installed from the published channels by the `images` job

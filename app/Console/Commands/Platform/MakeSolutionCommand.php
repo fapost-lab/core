@@ -53,14 +53,14 @@ final class MakeSolutionCommand extends Command
             return self::FAILURE;
         }
 
-        $files = $scaffolder->render($scaffold);
+        $files = $scaffolder->render($scaffold, $target);
         $scaffolder->write($files, $target);
 
         $this->components->info(sprintf('Generated %s (%d files) in %s.', $scaffold->package, count($files), $target));
         $this->components->bulletList([
             sprintf(
                 'Add it to composer.overlay.json and run `composer overlay`: "repositories": [{"type": "path", "url": "%s"}], "require": {"%s": "@dev"}',
-                $this->overlayUrl($target),
+                $scaffolder->packagePath($target),
                 $scaffold->package,
             ),
             'php artisan platform:update',
@@ -69,17 +69,6 @@ final class MakeSolutionCommand extends Command
         ]);
 
         return self::SUCCESS;
-    }
-
-    /**
-     * The `path` repository url of the overlay entry: relative to Core's root when the package is inside it, as the
-     * overlay expects for a checkout under `packages/`, otherwise the absolute directory.
-     */
-    private function overlayUrl(string $target): string
-    {
-        $root = mb_rtrim(base_path(), '/\\') . '/';
-
-        return str_starts_with($target, $root) ? mb_substr($target, mb_strlen($root)) : $target;
     }
 
     private function stringOption(string $name): ?string

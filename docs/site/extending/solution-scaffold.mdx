@@ -58,7 +58,9 @@ is not a valid Composer name, when a namespace segment is not a PHP identifier (
     commit, run `npm run build` and commit `dist/`.
   </Step>
   <Step title="Run the tests">
-    From the package directory inside Core: `php ../../vendor/bin/phpunit -c phpunit.xml`.
+    For the default `packages/<name>`, from the package directory: `php ../../vendor/bin/phpunit -c phpunit.xml`. The
+    generated README carries the overlay entry and the commands for the path the package was generated in. A package
+    outside the Core checkout finds Core through the `FAPOST_CORE_PATH` environment variable: set it to Core's root.
   </Step>
 </Steps>
 

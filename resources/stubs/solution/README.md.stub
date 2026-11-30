@@ -23,12 +23,12 @@ Nothing here imports `App\…`: `src/` depends on `fapost/foundation` only, and 
 ## Install into a Core checkout
 
 The package is added on top of Core with a [composer overlay](https://docs.fapost.in/extending/development-setup),
-so Core's own `composer.json` stays untouched. It lives in the `packages/%%packageDir%%` directory of a Core checkout.
+so Core's own `composer.json` stays untouched. It was generated in `%%packagePath%%`; the snippet below uses that path.
 Add these entries to Core's `composer.overlay.json` (create the file if there is none; keep what is already in it):
 
 ```json
 {
-  "repositories": [{ "type": "path", "url": "packages/%%packageDir%%" }],
+  "repositories": [{ "type": "path", "url": "%%packagePathJson%%" }],
   "require": { "%%package%%": "@dev" }
 }
 ```
@@ -117,11 +117,14 @@ inside a Core checkout that has the package installed as above (a Core release t
 
 ```bash
 php artisan config:clear
-cd packages/%%packageDir%%
-php ../../vendor/bin/phpunit -c phpunit.xml
+cd %%packagePathShell%%
+php %%coreFromPackageShell%%/vendor/bin/phpunit -c phpunit.xml
 ```
 
-Code style: `../../vendor/bin/pint --config pint.json src tests lang`.
+A package outside a Core checkout finds Core only through the `FAPOST_CORE_PATH` environment variable
+(`tests/bootstrap.php` otherwise walks up the parent directories looking for Core): set it to the root of the Core checkout.
+
+Code style: `%%coreFromPackageShell%%/vendor/bin/pint --config pint.json src tests lang`.
 
 ## About this template
 

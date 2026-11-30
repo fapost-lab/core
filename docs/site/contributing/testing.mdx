@@ -76,7 +76,7 @@ GNU Make still executes the recipe lines that call `$(MAKE)`.
 ## Continuous integration
 
 The same checks run in GitHub Actions (`.github/workflows/ci.yml`) on every
-pull request and on every push to `main`. Six jobs run in parallel:
+pull request and on every push to `main`. Seven jobs run in parallel:
 
 - **PHP** — Pint in `--test` mode, the PHPUnit suites, the architecture rules.
   The suites run twice, as a matrix: once on SQLite in memory, exactly as
@@ -90,6 +90,12 @@ pull request and on every push to `main`. Six jobs run in parallel:
   of the Hello World release the Images job installs from Packagist, so the two
   jobs test the same code: when the Solution's tests change, move both pins
   together, to a new release, in a Core pull request.
+- **Solution (generated)** — a fresh package made by `make:solution` from the
+  templates in this checkout, installed with the composer overlay and put
+  through the checks its own CI runs: `composer validate`, Pint, its PHPUnit
+  suite and a rebuild of its console bundle, which must match the committed
+  `dist/`. A Core change that breaks the templates, the generator or what the
+  generated tests build on fails here, not in the next author's package.
 - **Gateway** — `go vet` and `go test` in `gateway/`.
 - **Frontend** — `vue-tsc` type check, Vitest, and the production Vite build.
 - **Images** — builds the `core` and `web` image targets and checks that

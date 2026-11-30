@@ -34,6 +34,7 @@ final readonly class SolutionScaffolder
         private ManifestParser $manifestParser,
         private UiBundleParser $bundleParser,
         private string $stubPath,
+        private string $corePath,
     ) {
     }
 
@@ -54,13 +55,37 @@ final readonly class SolutionScaffolder
     }
 
     /**
-     * The generated files, by path relative to the package root. Dotfiles are included.
+     * Where the package is, as Core's root sees it: relative to the root when the package is inside the checkout (what
+     * the overlay's `path` repository expects for a package under `packages/`), otherwise the absolute directory.
+     * `.` and `..` segments are resolved lexically, as the target does not exist yet.
+     */
+    public function packagePath(string $target): string
+    {
+        $inside = $this->relativeToCore($target);
+
+        return null !== $inside ? implode('/', $inside) : $this->normalise($target);
+    }
+
+    /**
+     * The path from the package directory back to Core's root: one `..` per directory level when the package is
+     * inside the checkout, otherwise the absolute root.
+     */
+    public function coreFromPackage(string $target): string
+    {
+        $inside = $this->relativeToCore($target);
+
+        return null !== $inside ? implode('/', array_fill(0, count($inside), '..')) : $this->normalise($this->corePath);
+    }
+
+    /**
+     * The generated files, by path relative to the package root. Dotfiles are included. Without a target the package
+     * is taken to sit in its default place, `packages/<name>` of the Core checkout.
      *
      * @return array<string, string>
      */
-    public function render(SolutionScaffold $scaffold): array
+    public function render(SolutionScaffold $scaffold, ?string $target = null): array
     {
-        $tokens   = $this->tokens($scaffold);
+        $tokens   = $this->tokens($scaffold, $target);
         $rendered = [];
 
         foreach ($this->files->allFiles($this->stubPath, true) as $file) {
@@ -170,17 +195,24 @@ final readonly class SolutionScaffolder
     /**
      * @return array<string, string>
      */
-    private function tokens(SolutionScaffold $scaffold): array
+    private function tokens(SolutionScaffold $scaffold, ?string $target): array
     {
+        $packagePath     = null === $target ? 'packages/' . $scaffold->packageDirectory() : $this->packagePath($target);
+        $coreFromPackage = null === $target ? '../..' : $this->coreFromPackage($target);
+
         return [
-            '%%package%%'       => $scaffold->package,
-            '%%packageDir%%'    => $scaffold->packageDirectory(),
-            '%%id%%'            => $scaffold->id,
-            '%%name%%'          => $scaffold->name,
-            '%%namespace%%'     => $scaffold->namespace,
-            '%%namespaceJson%%' => str_replace('\\', '\\\\', $scaffold->namespace),
-            '%%class%%'         => $scaffold->className(),
-            '%%npmPackage%%'    => $scaffold->npmPackage(),
+            '%%packagePath%%'          => $packagePath,
+            '%%packagePathJson%%'      => mb_substr((string) json_encode($packagePath, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1),
+            '%%packagePathShell%%'     => $this->shellWord($packagePath),
+            '%%coreFromPackageShell%%' => $this->shellWord($coreFromPackage),
+            '%%package%%'              => $scaffold->package,
+            '%%packageDir%%'           => $scaffold->packageDirectory(),
+            '%%id%%'                   => $scaffold->id,
+            '%%name%%'                 => $scaffold->name,
+            '%%namespace%%'            => $scaffold->namespace,
+            '%%namespaceJson%%'        => str_replace('\\', '\\\\', $scaffold->namespace),
+            '%%class%%'                => $scaffold->className(),
+            '%%npmPackage%%'           => $scaffold->npmPackage(),
         ];
     }
 
@@ -200,6 +232,64 @@ final readonly class SolutionScaffolder
         }
 
         return $tokens;
+    }
+
+    /**
+     * A path as one POSIX shell word: as it is when it holds only characters the shell leaves alone, otherwise in
+     * single quotes, so a path with spaces or shell syntax in it survives a pasted command.
+     */
+    private function shellWord(string $path): string
+    {
+        if (1 === preg_match('#^[A-Za-z0-9_./:@%+=,-]+$#D', $path)) {
+            return $path;
+        }
+
+        return "'" . str_replace("'", "'\\''", $path) . "'";
+    }
+
+    /**
+     * The segments of the target below Core's root, or null when it is the root itself or outside it.
+     *
+     * @return list<string>|null
+     */
+    private function relativeToCore(string $target): ?array
+    {
+        $root   = mb_rtrim($this->normalise($this->corePath), '/') . '/';
+        $target = $this->normalise($target);
+
+        if (!str_starts_with($target, $root) || $target === $root) {
+            return null;
+        }
+
+        return explode('/', mb_substr($target, mb_strlen($root)));
+    }
+
+    /**
+     * Separators unified to `/` and `.`, `..` and empty segments resolved without touching the filesystem. The root is
+     * kept as written — a drive letter (upper-cased, as Windows paths ignore case), `/`, or the `//` of a UNC path — and
+     * a relative path keeps the `..` segments that climb above it.
+     */
+    private function normalise(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+        preg_match('#^(?:[A-Za-z]:/?|/{1,2})?#', $path, $matches);
+
+        $prefix   = ucfirst($matches[0]);
+        $segments = [];
+
+        foreach (explode('/', mb_substr($path, mb_strlen($prefix))) as $segment) {
+            if ('..' === $segment) {
+                if ([] !== $segments && '..' !== end($segments)) {
+                    array_pop($segments);
+                } elseif ('' === $prefix) {
+                    $segments[] = '..';
+                }
+            } elseif ('' !== $segment && '.' !== $segment) {
+                $segments[] = $segment;
+            }
+        }
+
+        return $prefix . implode('/', $segments);
     }
 
     /**
