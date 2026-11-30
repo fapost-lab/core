@@ -503,8 +503,9 @@ fapost/
 
   <Step title="Point Compose at the new images in compose.override.yaml">
     Compose reads `compose.override.yaml` beside `compose.yaml` on its own. The images are named under
-    `localhost/`, so no public registry can answer for them: a `docker compose pull` leaves them alone
-    instead of replacing your build with someone else's image.
+    `localhost/`, so no public registry can answer for them, and `pull_policy: build` makes
+    `docker compose pull` skip them instead of failing on them: your build is never replaced by someone
+    else's image. Rebuild them with `docker compose build --pull` ([Upgrading](#upgrading)).
 
     ```yaml
     # Runs this installation on images with your Solutions, built from solutions/.
@@ -520,17 +521,22 @@ fapost/
       app:
         image: localhost/fapost-solutions/core:${APP_VERSION:-latest}
         build: *core-build
+        pull_policy: build
       horizon:
         image: localhost/fapost-solutions/core:${APP_VERSION:-latest}
         build: *core-build
+        pull_policy: build
       scheduler:
         image: localhost/fapost-solutions/core:${APP_VERSION:-latest}
         build: *core-build
+        pull_policy: build
       reverb:
         image: localhost/fapost-solutions/core:${APP_VERSION:-latest}
         build: *core-build
+        pull_policy: build
       web:
         image: localhost/fapost-solutions/web:${APP_VERSION:-latest}
+        pull_policy: build
         build:
           context: ./solutions
           target: web
