@@ -378,9 +378,45 @@ before it are kept, so a browser still holding the old page map can finish
 loading; older builds are removed.
 
 A Solution whose build changed since the last `platform:update` is not served
-until the command runs again. The console's asset version includes the published
-bundles of the tenant's active Solutions, so activating, deactivating or updating
-one reloads the page on the next visit.
+until the command runs again, or until `solutions:watch` publishes it on a
+development machine ([below](#developing-against-a-running-core)). The console's
+asset version includes the published bundles of the tenant's active Solutions, so
+activating, deactivating or updating one reloads the page on the next visit.
+
+## Developing against a running Core
+
+Install the Solution into a Core checkout from your own checkout with a `path`
+repository in the [composer overlay](/extending/development-setup#packages-core-does-not-require),
+so `vendor/` links to your working copy. Then run two watchers:
+
+```bash
+# in your Solution, where Node is
+npx vite build --watch
+
+# in Core, where PHP runs
+php artisan solutions:watch
+```
+
+Every save rebuilds `dist/` and rewrites `fapost-ui.json`. Releases of the preset
+after 0.1.1 write it after the modules it lists, so it never names a file that is
+not there yet.
+`solutions:watch` looks at the bundles every second (`--interval=<seconds>` to
+change it), and publishes a new build as `platform:update` would — the same checks,
+the same allow-list, the current build and the one before it kept — then rewrites
+the Solution cache. Core is not restarted or rebuilt: the next request serves the
+new build, and because the console's asset version changed, the open page reloads
+on your next click or navigation. There is no hot module replacement.
+
+A build that does not hold up — still being written, or broken — is reported once
+and nothing is published for it; the next look tries again. Until a build that
+holds up is published, the Solution's pages are unavailable, since the cache no
+longer matches the `fapost-ui.json` on disk.
+It polls rather than waiting for file events, so it works when your editor and Node
+run on the host and Core in a container. Your PHP is read once, when the command
+starts: after declaring a new component, stop it and run it again. When a Solution
+is installed or removed, or a `composer.json` changes, the command clears the
+Solution cache and stops; run it again. It never migrates anything and refuses to run in
+production, where `platform:update` publishes builds.
 
 ## Trust and failures
 

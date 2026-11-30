@@ -38,7 +38,8 @@ paths:
   - "testing/**"
   - "tests/Feature/Testing/**"
   - tests/Support/FakeSolutionStorefront.php
-reviewed_at: 2026-11-27
+  - app/Console/Commands/Platform/WatchSolutionsUiCommand.php
+reviewed_at: 2026-11-30
 ---
 # Solution
 
@@ -122,7 +123,16 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
     and copies the allowed files to `public/solutions/<id>/<hash>/` (hash = 12 hex of sha256 of
     `fapost-ui.json`) through a temporary sibling; it keeps the current and the previous build.
   - `PublishedSolutionUi` answers which bundles are published, from `SolutionCache` when fresh, otherwise from the
-    files; a changed build is not served before the next `platform:update`.
+    files; a changed build is not served before the next `platform:update`, or, on a development machine, before
+    `solutions:watch` publishes it.
+  - `solutions:watch` (`WatchSolutionsUiCommand`) is the development loop: it polls every Solution's bundle (polling,
+    because the author's Node runs on the host and Core in a container), publishes a changed hash through
+    `SolutionUiPublisher` and rewrites `SolutionCache`, so a running Core serves the build `vite build --watch` wrote.
+    It is the only writer of `public/solutions/` and of the cache besides `platform:update` and `solutions:cache`, and
+    refuses production; a request still never writes either. It reads the catalog and the PHP declarations once, so
+    when `installed.json` or a candidate's `composer.json` changes under it, it forgets the cache rather than
+    stamping its old catalog as fresh, and stops. Rejected: publishing from a request (a request would write to the web
+    root) and linking `public/solutions/<id>` to `dist/` (it would bypass the publication allow-list).
 - Activation per tenant lives in the tenant's schema (`adr-20261014-solution-activation-in-tenant-schema`):
   `solution_activations` (state, one row per Solution) and `solution_activation_events` (append-only
   journal), behind `Contracts/SolutionActivationStoreInterface` and `Infrastructure/EloquentSolutionActivationStore`.

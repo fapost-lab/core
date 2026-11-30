@@ -22,4 +22,20 @@ final readonly class UiRangeMismatch
         public bool $unreadable = false,
     ) {
     }
+
+    /**
+     * The mismatch as the commands report it, without what follows from it: `<id>: console UI is built for kit ^2.0,
+     * this platform ships 0.1.2`.
+     */
+    public function line(string $solutionId): string
+    {
+        return sprintf(
+            '%s: console UI is built for %s %s%s, this platform ships %s',
+            $solutionId,
+            $this->component,
+            $this->required,
+            $this->unreadable ? ' (a range that cannot be read)' : '',
+            $this->provided,
+        );
+    }
 }

@@ -76,6 +76,31 @@ trait InstallsShowcaseSolution
         return $copy;
     }
 
+    /**
+     * A copy of the fixture package a test may change, deleted with {@see removeShowcaseCopies()}.
+     */
+    protected function copyShowcasePackage(): string
+    {
+        $copy = sys_get_temp_dir() . '/fapost-showcase-' . bin2hex(random_bytes(6));
+        (new Filesystem())->copyDirectory(self::showcasePackage(), $copy);
+        $this->showcaseCopies[] = $copy;
+
+        return $copy;
+    }
+
+    /**
+     * Rewrites the `dist/fapost-ui.json` of a copy of the fixture package, as a new build would.
+     *
+     * @param  callable(array<string, mixed>): array<string, mixed>  $change
+     */
+    protected function rewriteShowcaseUi(string $package, callable $change): void
+    {
+        $file = $package . '/dist/fapost-ui.json';
+        $ui   = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+
+        file_put_contents($file, json_encode($change($ui), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
+
     protected function removeShowcaseCopies(): void
     {
         foreach ($this->showcaseCopies as $copy) {

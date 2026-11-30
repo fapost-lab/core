@@ -15,7 +15,8 @@ use Throwable;
 /**
  * A compiled copy of the valid Solutions, so a request does not parse installed.json.
  *
- * Only an accelerator: the file is written by `platform:update` and `solutions:cache`, and when it is
+ * Only an accelerator: the file is written by `platform:update`, `solutions:cache` and, on a development machine,
+ * `solutions:watch`, and when it is
  * missing, unreadable or stale it is ignored and the catalog is built in memory. It records the size
  * and modification time of installed.json and of the composer.json of every candidate package, valid or not; any difference makes
  * it stale. A request never writes it.

@@ -31,6 +31,7 @@ Commands FaPost Core registers, beyond Laravel's own.
 | `platform:update --validate-only` | Only validate the manifests, console UI and registered actions. Needs no database and changes nothing; exit code 1 and one `<package>: <field>: <message>` line per problem when a manifest is wrong or a declared action is not registered |
 | `solutions:cache` | Compile the Solution catalog into `bootstrap/cache/fapost-solutions.php` (part of `optimize`) |
 | `solutions:clear` | Remove that file (part of `optimize:clear`) |
+| `solutions:watch [--interval=1] [--once]` | Development only, refused in production: publish each new build of the installed Solutions' console UI as `vite build --watch` writes it, and recache the catalog, without `platform:update` (see [Developing against a running Core](/extending/console-ui#developing-against-a-running-core)) |
 
 `platform:update` refuses, with exit code 1 before anything is migrated, a landlord migration path that an installed Solution or connector registered with `loadMigrationsFrom()`; a Solution declares tenant migrations in its manifest instead.
 
