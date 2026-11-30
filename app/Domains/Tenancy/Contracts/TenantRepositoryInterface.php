@@ -12,6 +12,9 @@ use Closure;
 
 interface TenantRepositoryInterface
 {
+    /**
+     * Whether any tenant row exists, in any status. False on a landlord schema that has not been migrated yet.
+     */
     public function existsAny(): bool;
 
     public function findById(string $id): ?TenantInterface;
