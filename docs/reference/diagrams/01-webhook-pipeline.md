@@ -31,6 +31,7 @@ sequenceDiagram
 
     Q->>J: handle(InboundWebhookPayload)
     J->>J: TenantSwitcher::runForTenant(tenant)<br/>(sets TenantContext, switches search_path)
+    J->>J: adapter.deliveryReceipts(rawPayload), if reported<br/>(update outbound delivery status)
     J->>J: adapter.normalize(rawPayload)<br/>resolve assistant, contact, channel
     J->>J: log inbound message (Conversation capture)
 

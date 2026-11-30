@@ -58,7 +58,7 @@ final class OpenChannelTypesTest extends FeatureTestCase
                 $this->logged[] = $entry;
             }
 
-            public function updateDeliveryStatus(string $providerMessageId, DeliveryStatus $status): void
+            public function updateDeliveryStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void
             {
             }
         });

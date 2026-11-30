@@ -773,7 +773,7 @@ final class FlowMessageSenderTest extends FeatureTestCase
                 $this->entries[] = $entry;
             }
 
-            public function updateDeliveryStatus(string $providerMessageId, DeliveryStatus $status): void
+            public function updateDeliveryStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void
             {
             }
         };

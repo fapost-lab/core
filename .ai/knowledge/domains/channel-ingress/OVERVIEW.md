@@ -17,7 +17,7 @@ paths:
   - app/Console/Commands/Ops/MigrateIngressCommand.php
   - app/Console/Commands/Ops/PublishIngressSpecsCommand.php
   - app/Console/Commands/Ops/WebhookRegistryHealthCommand.php
-reviewed_at: 2026-10-26
+reviewed_at: 2026-11-30
 ---
 # Channel ingress
 
@@ -56,6 +56,10 @@ in `gateway/`. Code lives in `app/Domains/Webhook` — the folder name predates 
 - Order of steps (both runtimes): registry lookup, spec, verify (HMAC over the spec's `signed` template, within the
   `timestamp` window), handshake (a verified challenge is answered `200 text/plain` and stops), idempotency key, dedup,
   enqueue. A bad signature, a stale timestamp and an unknown hash all answer `{"ok":true}` without a job.
+- Before `normalize()`, an adapter that also implements `ReportsDeliveryReceiptsInterface` (Foundation 0.51) hands
+  `IncomingMessageJob` the provider's delivery receipts in the body; each goes to
+  `ConversationLoggerInterface::updateDeliveryStatus()` with the payload's channel id. A failure reading them is logged
+  and never stops the message in the same body or retries the job (`adr-20261130-delivery-receipts-from-inbound-adapter`).
 - The worker may refuse a delivery after it was accepted: `normalize()` throws `InboundEventIgnoredException` for what
   is no user message, and `IncomingMessageJob` ends quietly (debug log, no contact, transcript or retry).
 - Dedup: `WebhookController::markProcessed` sets `processed:{idempotency_key}` (86400 s, `NX`)

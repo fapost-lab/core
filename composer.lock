@@ -4,7 +4,7 @@
     "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
     "This file is @generated automatically"
   ],
-  "content-hash": "de49364316ed967f9a2f37acd3b89a8b",
+  "content-hash": "1ad600e1878aaaaeb6431aaa6d2069d6",
   "packages": [
     {
       "name": "aws/aws-crt-php",
@@ -966,16 +966,16 @@
     },
     {
       "name": "fapost/foundation",
-      "version": "v0.50.0",
+      "version": "v0.51.1",
       "source": {
         "type": "git",
         "url": "https://github.com/fapost-lab/foundation.git",
-        "reference": "7a3ff239ee10b0f85abc7f91f185a9358563f808"
+        "reference": "bee103a387c7087596df923e5ae25b898064c928"
       },
       "dist": {
         "type": "zip",
-        "url": "https://api.github.com/repos/fapost-lab/foundation/zipball/7a3ff239ee10b0f85abc7f91f185a9358563f808",
-        "reference": "7a3ff239ee10b0f85abc7f91f185a9358563f808",
+        "url": "https://api.github.com/repos/fapost-lab/foundation/zipball/bee103a387c7087596df923e5ae25b898064c928",
+        "reference": "bee103a387c7087596df923e5ae25b898064c928",
         "shasum": ""
       },
       "require": {
@@ -1015,10 +1015,10 @@
       ],
       "description": "FaPost public contract layer for Solutions, Plugins and external integrations",
       "support": {
-        "source": "https://github.com/fapost-lab/foundation/tree/v0.50.0",
+        "source": "https://github.com/fapost-lab/foundation/tree/v0.51.1",
         "issues": "https://github.com/fapost-lab/foundation/issues"
       },
-      "time": "2026-11-27T16:48:28+00:00"
+      "time": "2026-11-30T19:00:00+00:00"
     },
     {
       "name": "fapost/support",

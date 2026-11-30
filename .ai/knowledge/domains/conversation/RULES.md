@@ -13,7 +13,7 @@ paths:
   - config/conversation.php
   - "database/migrations/tenant/*conversation*"
   - "tests/*/Domains/Conversation/**"
-reviewed_at: 2026-11-11
+reviewed_at: 2026-11-30
 ---
 # Conversation rules
 
@@ -49,6 +49,11 @@ broken.
   returns an accepted one, cancel and timeout send a pending one back to the bot. Why: the flow session that
   asked may die while an operator holds the thread (`adr-20261111-operator-request-on-thread`). Enforced:
   `OperatorRequestsTest`.
+- **A delivery status only moves forward, within its channel, on outbound rows.** `queued < sent < delivered < read`;
+  `failed` applies only over `queued`/`sent` and is terminal; a receipt for an unknown provider message id (or one that
+  arrives before the outbound row is written) changes nothing. One conditional UPDATE on `channel_id`,
+  `provider_message_id`, `direction` and the allowed previous statuses (`DeliveryStatus::precededBy()`), so concurrent
+  receipts cannot move a status back. Enforced: `PostgresConversationStoreTest`.
 - **Conversation does not depend on Flow.** What Flow must do after a request changes state reaches it only
   through `OperatorRequestStateChanged`, dispatched after commit. Enforced: `ConversationBoundariesTest`
   (PHPat; also covers `App\Jobs\Flow` and `App\Infrastructure\Flow`).
