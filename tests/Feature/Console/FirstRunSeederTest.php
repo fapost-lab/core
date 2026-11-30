@@ -14,6 +14,7 @@ use App\Domains\Flow\Contracts\FlowOrchestratorInterface;
 use App\Domains\Flow\Contracts\MessageSenderInterface as FlowMessageSenderInterface;
 use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Models\FlowDraft;
+use App\Domains\Onboarding\Enums\CoreOnboardingStep;
 use App\Domains\Onboarding\Services\OnboardingState;
 use App\Domains\Tenancy\Models\Tenant;
 use App\Domains\Tenancy\Services\TenantSwitcher;
@@ -53,9 +54,10 @@ final class FirstRunSeederTest extends FeatureTestCase
     {
         $tenant = Tenant::query()->firstOrFail();
 
-        // As provisioning leaves a new tenant: held in the setup wizard.
+        // As provisioning leaves a new tenant: held in the setup wizard, where a person confirmed the languages.
         $this->app->make(TenantSwitcher::class)->runForTenant($tenant, function (): void {
             $this->app->make(OnboardingState::class)->start();
+            $this->app->make(OnboardingState::class)->confirm(CoreOnboardingStep::Languages->value);
             $this->assertTrue($this->app->make(OnboardingState::class)->isPending());
         });
 
@@ -101,8 +103,31 @@ final class FirstRunSeederTest extends FeatureTestCase
         });
     }
 
+    public function test_it_refuses_a_tenant_whose_languages_nobody_confirmed_and_creates_nothing(): void
+    {
+        $tenant = Tenant::query()->firstOrFail();
+
+        $this->app->make(TenantSwitcher::class)->runForTenant($tenant, function (): void {
+            $this->app->make(OnboardingState::class)->start();
+        });
+
+        try {
+            $this->seed(FirstRunSeeder::class);
+            $this->fail('Unconfirmed languages should refuse the seed.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('confirm the languages in the setup wizard', $exception->getMessage());
+        }
+
+        $this->app->make(TenantSwitcher::class)->runForTenant($tenant, function (): void {
+            $this->assertSame(0, Assistant::query()->count());
+            $this->assertSame(0, FlowDraft::query()->count());
+            $this->assertTrue($this->app->make(OnboardingState::class)->isPending());
+        });
+    }
+
     public function test_a_run_that_fails_half_way_leaves_no_assistant_behind(): void
     {
+        $this->confirmLanguages();
         $this->app->instance(TenantLimitsInterface::class, new FakeTenantLimits(['flows' => 0]));
 
         try {
@@ -145,6 +170,13 @@ final class FirstRunSeederTest extends FeatureTestCase
         $this->app->make(TenantSwitcher::class)->runForTenant($tenant, function (): void {
             $this->assertSame([FirstRunSeeder::ASSISTANT_NAME], Assistant::query()->pluck('name')->all());
             $this->assertSame(1, FlowDefinition::query()->count());
+        });
+    }
+
+    private function confirmLanguages(): void
+    {
+        $this->app->make(TenantSwitcher::class)->runForTenant(Tenant::query()->firstOrFail(), function (): void {
+            $this->app->make(OnboardingState::class)->confirm(CoreOnboardingStep::Languages->value);
         });
     }
 
