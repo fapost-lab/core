@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Conversation\Providers;
 
+use App\Domains\Conversation\Contracts\ConversationEraserInterface;
 use App\Domains\Conversation\Contracts\ConversationLoggerInterface;
 use App\Domains\Conversation\Contracts\ConversationOwnershipInterface;
 use App\Domains\Conversation\Contracts\ConversationReplyServiceInterface;
@@ -19,6 +20,7 @@ use App\Domains\Conversation\Services\ConversationOwnership;
 use App\Domains\Conversation\Services\ConversationReplyService;
 use App\Domains\Conversation\Services\OperatorRequests;
 use App\Domains\Conversation\Settings\ConversationSettings;
+use App\Domains\Conversation\Store\Postgres\PostgresConversationEraser;
 use App\Domains\Conversation\Store\Postgres\PostgresConversationStore;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use App\Domains\Tenancy\Services\PlatformSettingRegistry;
@@ -63,6 +65,16 @@ final class ConversationServiceProvider extends ServiceProvider
 
             return match ($driver) {
                 'postgres' => $app->make(PostgresConversationStore::class),
+                default    => throw new InvalidArgumentException("Unsupported conversation store driver: {$driver}"),
+            };
+        });
+
+        // The erasure of a deleted owner's transcript follows the store's driver: the one path of row deletes.
+        $this->app->scoped(ConversationEraserInterface::class, static function (Application $app): ConversationEraserInterface {
+            $driver = (string) config('conversation.driver', 'postgres');
+
+            return match ($driver) {
+                'postgres' => $app->make(PostgresConversationEraser::class),
                 default    => throw new InvalidArgumentException("Unsupported conversation store driver: {$driver}"),
             };
         });

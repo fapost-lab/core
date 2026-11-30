@@ -191,13 +191,15 @@ final class ChannelController extends Controller
             : $this->backToList(trans('console.channels.register_webhook.done'));
     }
 
-    public function destroy(string $assistantKey, string $record): RedirectResponse
+    public function destroy(Request $request, string $assistantKey, string $record): RedirectResponse
     {
         $channel = $this->channels->findFor($this->assistant->get(), $record);
 
         Gate::authorize('delete', $channel);
 
-        $this->channels->delete($channel);
+        $staffUserId = $request->user()?->getAuthIdentifier();
+
+        $this->channels->delete($channel, null === $staffUserId ? null : (string) $staffUserId);
 
         return $this->outcome->deregisterFailed((string) $channel->getKey())
             ? $this->backToList(trans('console.channels.provider_failed.deleted'), 'error')

@@ -13,6 +13,8 @@ use App\Domains\Audit\DTOs\AuditRecord;
 use App\Domains\Audit\Enums\AuditAction;
 use App\Domains\Staff\Models\User;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
+use App\Infrastructure\Erasure\Contracts\OwnerErasureInterface;
+use App\Infrastructure\Erasure\ErasureOwner;
 use Fapost\Foundation\Quota\Contracts\RecordQuotaInterface;
 use Fapost\Foundation\Quota\Exceptions\RecordLimitReachedException;
 use Illuminate\Database\ConnectionInterface;
@@ -36,6 +38,7 @@ final readonly class StaffAssistantService
         private RecordQuotaInterface $recordQuota,
         private ConnectionInterface $connection,
         private AuditTrailInterface $audit,
+        private OwnerErasureInterface $erasure,
     ) {
     }
 
@@ -146,11 +149,16 @@ final readonly class StaffAssistantService
     /**
      * Deletes the assistant itself, not through a query: the model deletes its channels one by one first, and the
      * channel observer takes each webhook out of the routing and off the provider.
+     *
+     * The assistant's conversations, files, sessions and logs are erased with it: the erasure is recorded and its
+     * snapshot taken in this transaction, before the delete, and the job runs once it commits. The channels the model
+     * deletes on the way start no erasures of their own; the assistant's covers every one of its threads. The
+     * transaction is repeated on a deadlock: the persist job's foreign-key checks lock the same rows in another order.
      */
-    public function delete(Assistant $assistant): void
+    public function delete(Assistant $assistant, ?string $staffUserId = null): void
     {
-        $this->connection->transaction(function () use ($assistant): void {
-            $assistant->delete();
+        $this->connection->transaction(function () use ($assistant, $staffUserId): void {
+            $this->erasure->begin(ErasureOwner::assistant((string) $assistant->getKey()), $staffUserId);
 
             $this->audit->record(new AuditRecord(
                 action: AuditAction::AssistantDeleted,
@@ -158,7 +166,9 @@ final readonly class StaffAssistantService
                 subjectLabel: (string) $assistant->name,
                 assistantId: (string) $assistant->getKey(),
             ));
-        });
+
+            $assistant->delete();
+        }, attempts: 3);
     }
 
     /**

@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace App\Domains\Contact\Services;
 
+use App\Domains\Audit\Contracts\AuditTrailInterface;
+use App\Domains\Audit\DTOs\AuditRecord;
+use App\Domains\Audit\Enums\AuditAction;
 use App\Domains\Contact\Contracts\ContactServiceInterface;
 use App\Domains\Contact\Events\ContactCreated;
 use App\Domains\Contact\Models\ChannelContact;
 use App\Domains\Contact\Models\Contact;
+use App\Infrastructure\Erasure\Contracts\OwnerErasureInterface;
+use App\Infrastructure\Erasure\ErasureOwner;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
@@ -19,8 +25,12 @@ use Illuminate\Database\UniqueConstraintViolationException;
  */
 final readonly class ContactService implements ContactServiceInterface
 {
-    public function __construct(private Dispatcher $events)
-    {
+    public function __construct(
+        private Dispatcher $events,
+        private ConnectionResolverInterface $connections,
+        private AuditTrailInterface $audit,
+        private OwnerErasureInterface $erasure,
+    ) {
     }
 
     /**
@@ -134,5 +144,28 @@ final readonly class ContactService implements ContactServiceInterface
         ]);
 
         return $this->findById($contactId);
+    }
+
+    /**
+     * The erasure is recorded and its snapshot taken in this transaction, before the delete (the contact's sessions,
+     * logs and history go with the row), and the job runs once it commits. The audit entry names the contact by the tail
+     * of its id, never by its name or phone. The transaction is repeated on a deadlock: the persist job's foreign-key
+     * checks lock the same rows in another order.
+     */
+    public function delete(Contact $contact, ?string $staffUserId = null, ?string $assistantId = null): void
+    {
+        $this->connections->connection()->transaction(function () use ($contact, $staffUserId, $assistantId): void {
+            $this->erasure->begin(ErasureOwner::contact((string) $contact->getKey()), $staffUserId);
+
+            $this->audit->record(new AuditRecord(
+                action: AuditAction::ContactDeleted,
+                subject: $contact,
+                // The tail of the ULID is its random part (the head is the time), so it tells contacts apart.
+                subjectLabel: 'Contact · ' . mb_substr((string) $contact->getKey(), -8),
+                assistantId: $assistantId,
+            ));
+
+            $contact->delete();
+        }, attempts: 3);
     }
 }

@@ -531,7 +531,7 @@ return [
         ],
         'delete_one' => [
             'title'       => 'Delete this channel?',
-            'description' => 'The channel ":name" will be deleted and its webhook removed. The assistant will no longer receive messages through it.',
+            'description' => 'The channel ":name" will be deleted and its webhook removed. The assistant will no longer receive messages through it. The conversations of this channel and the files in them will be deleted permanently. This cannot be undone.',
         ],
         'created'         => 'Channel created.',
         'updated'         => 'Channel saved.',
@@ -608,6 +608,12 @@ return [
             'search'      => 'Search groups',
             'empty'       => 'There are no contact groups yet.',
         ],
+        'delete_button' => 'Delete contact',
+        'delete_dialog' => [
+            'title'       => 'Delete this contact?',
+            'description' => 'The contact will be deleted. Its conversations, files, sessions and logs in all assistants and channels will be deleted permanently. This cannot be undone.',
+        ],
+        'deleted'        => 'Contact deleted.',
         'tags_updated'   => 'Tags saved.',
         'groups_updated' => 'Groups saved.',
     ],
@@ -1433,7 +1439,7 @@ return [
         'empty_hint'    => 'Create an assistant, then connect a channel to it in its console.',
         'delete_one'    => [
             'title'       => 'Delete this assistant?',
-            'description' => 'The assistant ":name" will be deleted with its channels, conversations, broadcasts and sessions. This cannot be undone.',
+            'description' => 'The assistant ":name" will be deleted with its channels, conversations, broadcasts and sessions. Its conversations, files, sessions and logs will be deleted permanently. This cannot be undone.',
         ],
         'created'         => 'Assistant created.',
         'updated'         => 'Assistant saved.',

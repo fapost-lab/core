@@ -121,7 +121,9 @@ final class AssistantChannelController extends Controller
 
         Gate::authorize('delete', $found);
 
-        $this->channels->delete($found);
+        $staffUserId = $request->user()?->getAuthIdentifier();
+
+        $this->channels->delete($found, null === $staffUserId ? null : (string) $staffUserId);
 
         return $this->outcome->deregisterFailed((string) $found->getKey())
             ? $this->backToList($assistant, trans('console.channels.provider_failed.deleted'), 'error')

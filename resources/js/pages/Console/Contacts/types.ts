@@ -34,6 +34,8 @@ export interface ContactsTranslations {
   }
   tags_dialog: { title: string; description: string; placeholder: string; add: string; remove_named: string }
   groups_dialog: { title: string; description: string; search: string; empty: string }
+  delete_button: string
+  delete_dialog: { title: string; description: string }
 }
 
 export type ContactsPageProps = ShellPageProps & {

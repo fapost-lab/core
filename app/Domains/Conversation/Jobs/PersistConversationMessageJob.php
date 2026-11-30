@@ -14,7 +14,9 @@ use App\Domains\Conversation\Settings\ConversationSettings;
 use App\Domains\Tenancy\Contracts\TenantRepositoryInterface;
 use App\Domains\Tenancy\Services\TenantSwitcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Persists one transcript message into the configured store driver. Runs on the
@@ -55,8 +57,27 @@ final class PersistConversationMessageJob implements ShouldQueue
             // stored raw. What was sent to the channel is untouched, and media is not redacted.
             $entry = $redaction->apply($this->entry);
 
-            $conversationId = $store->ensureConversation($entry->ref());
-            $messageId      = $store->appendMessage($conversationId, $entry);
+            try {
+                $conversationId = $store->ensureConversation($entry->ref());
+            } catch (QueryException $exception) {
+                if (! $this->isMissingOwner($exception)) {
+                    throw $exception;
+                }
+
+                // The assistant, channel or contact was deleted (and is being erased) after the entry was queued.
+                // Retrying cannot help, and the entry must not outlive its owner, so it is dropped here: no retry,
+                // and neither the text nor the exception (whose message quotes values) is logged or kept in
+                // `failed_jobs`.
+                Log::info('conversation.persist.owner_gone', [
+                    'tenant_id'  => $this->entry->tenantId,
+                    'channel_id' => $this->entry->channelId,
+                    'contact_id' => $this->entry->contactId,
+                ]);
+
+                return;
+            }
+
+            $messageId = $store->appendMessage($conversationId, $entry);
 
             if (null !== $messageId) {
                 $this->fetchMediaIfNeeded($messageId, $settings);
@@ -71,6 +92,17 @@ final class PersistConversationMessageJob implements ShouldQueue
                 }
             }
         });
+    }
+
+    /**
+     * Whether the insert of the thread failed because a row it refers to is gone (PostgreSQL 23503, or the SQLite
+     * message used by the test database).
+     */
+    private function isMissingOwner(QueryException $exception): bool
+    {
+        return '23503' === (string) $exception->getCode()
+            || '23503' === ($exception->errorInfo[0] ?? null)
+            || str_contains($exception->getMessage(), 'FOREIGN KEY constraint failed');
     }
 
     /**

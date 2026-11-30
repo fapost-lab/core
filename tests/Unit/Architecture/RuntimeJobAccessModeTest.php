@@ -19,6 +19,7 @@ use App\Domains\Tenancy\Queue\RespectsTenantAccessMode;
 use App\Domains\Tenancy\Queue\TenantAccessGatedJob;
 use App\Domains\Tenancy\Services\TenantAccessStates;
 use App\Domains\Webhook\Jobs\IncomingMessageJob;
+use App\Infrastructure\Erasure\Jobs\EraseOwnerDataJob;
 use App\Infrastructure\Solution\RunsSolutionJob;
 use App\Jobs\Flow\ContinueAfterFlowQuestionJob;
 use App\Jobs\Flow\ContinueAfterOperatorRequestJob;
@@ -81,6 +82,8 @@ final class RuntimeJobAccessModeTest extends TestCase
         NotifyOperatorRequestJob::class,
         RunBroadcastJob::class,
         SendBroadcastRecipientJob::class,
+        // An erasure is owed, not dropped: it waits for the tenant to run again.
+        EraseOwnerDataJob::class,
     ];
 
     /**

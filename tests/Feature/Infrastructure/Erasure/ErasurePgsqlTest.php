@@ -1,0 +1,320 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Infrastructure\Erasure;
+
+use App\Domains\Conversation\Store\Postgres\ConversationPartitionManager;
+use App\Domains\Conversation\Store\Postgres\PostgresConversationEraser;
+use App\Domains\Flow\Retention\FlowSessionEraser;
+use App\Domains\Media\Contracts\MediaServiceInterface;
+use App\Infrastructure\Erasure\DataErasure;
+use App\Infrastructure\Erasure\Enums\ErasureStatus;
+use App\Infrastructure\Erasure\ErasureRunner;
+use App\Infrastructure\Erasure\ErasureTuning;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Mockery;
+use PHPUnit\Framework\Attributes\Group;
+use Psr\Log\NullLogger;
+use Tests\TestCase;
+
+/**
+ * The erasure's PostgreSQL statements against a real PostgreSQL: the default test run uses sqlite, so this skips there.
+ * A throwaway schema holds the tables the erasure touches, with `conversation_messages` and `flow_logs` partitioned by
+ * month the way a tenant schema's are. Messages of a contact and of an assistant's threads are spread over three
+ * partitions beside a neighbour's; the erasure must delete exactly the owner's rows in batches (row-value keys,
+ * `SET LOCAL lock_timeout`, `FOR UPDATE`), delete the thread notifications by their `jsonb` field and the contactless
+ * runs by the JSON path of their trigger payload, take the `flow_logs` of the sessions by partition, leave every
+ * partition in place and leave the neighbour untouched.
+ */
+#[Group('pgsql')]
+final class ErasurePgsqlTest extends TestCase
+{
+    private const string SCHEMA = 'er_test';
+
+    private const string TENANT = '00000000-0000-0000-0000-000000000001';
+
+    private const array MONTHS = ['2026_01' => '2026-01-15 10:00:00+00', '2026_02' => '2026-02-15 10:00:00+00', '2026_03' => '2026-03-15 10:00:00+00'];
+
+    private string $originalSearchPath = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if ('pgsql' !== DB::connection()->getDriverName()) {
+            $this->markTestSkipped('Requires a PostgreSQL connection.');
+        }
+
+        $this->originalSearchPath = (string) DB::selectOne('SHOW search_path')->search_path;
+
+        DB::statement('DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE');
+        DB::statement('CREATE SCHEMA ' . self::SCHEMA);
+        DB::statement('SET search_path TO ' . self::SCHEMA);
+
+        $this->createTables();
+    }
+
+    protected function tearDown(): void
+    {
+        Mockery::close();
+
+        if ('pgsql' === DB::connection()->getDriverName()) {
+            DB::statement("SET search_path TO {$this->originalSearchPath}");
+            DB::statement('DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE');
+        }
+
+        parent::tearDown();
+    }
+
+    public function test_a_contact_s_messages_notifications_and_contactless_runs_are_erased_and_the_neighbour_s_stay(): void
+    {
+        $contact   = $this->uuid(1);
+        $neighbour = $this->uuid(2);
+        $threadA   = $this->uuid(11);
+        $threadB   = $this->uuid(12);
+        $kept      = $this->uuid(13);
+
+        foreach (array_values(self::MONTHS) as $at) {
+            $this->message($threadA, $contact, $at);
+            $this->message($threadB, $contact, $at);
+            $this->message($kept, $neighbour, $at);
+        }
+
+        $this->notification($threadA);
+        $this->notification($kept);
+
+        $run      = $this->flowSession(21, null, ['flow' => ['event' => ['contact_id' => $contact]]]);
+        $child    = $this->flowSession(22, null, null, $run);
+        $stranger = $this->flowSession(23, null, ['flow' => ['event' => ['contact_id' => $neighbour]]]);
+        $this->history($run);
+        $this->history($stranger);
+        $this->flowLog($run, '2026-01-20 10:00:00+00');
+        $this->flowLog($child, '2026-02-20 10:00:00+00');
+        $this->flowLog($stranger, '2026-03-20 10:00:00+00');
+
+        $erasure = $this->erasure('contact', $contact);
+        $this->target($erasure, 'conversation', $threadA);
+
+        $partitions = $this->messagePartitions();
+        $flowLogs   = $this->flowLogPartitions();
+
+        $this->runToDone($erasure);
+
+        $this->assertSame(0, DB::table('conversation_messages')->where('contact_id', $contact)->count());
+        $this->assertSame(3, DB::table('conversation_messages')->where('contact_id', $neighbour)->count());
+        $this->assertSame(1, DB::table('notifications')->count(), 'Only the erased thread\'s notification goes.');
+        $this->assertSame([$stranger], DB::table('flow_sessions')->whereNull('contact_id')->pluck('id')->all());
+        $this->assertSame(0, DB::table('flow_session_history')->where('session_id', $run)->count());
+        $this->assertSame(1, DB::table('flow_session_history')->where('session_id', $stranger)->count());
+        $this->assertSame([$stranger], DB::table('flow_logs')->pluck('session_id')->all());
+        $this->assertSame($partitions, $this->messagePartitions(), 'Deleting rows never drops a partition.');
+        $this->assertSame($flowLogs, $this->flowLogPartitions());
+        $this->assertSame(6, $erasure->fresh()->counts['messages']);
+    }
+
+    public function test_an_assistant_s_thread_messages_and_sessions_are_erased_and_the_neighbour_s_stay(): void
+    {
+        $contact = $this->uuid(1);
+        $mine    = $this->uuid(11);
+        $theirs  = $this->uuid(12);
+
+        foreach (array_values(self::MONTHS) as $at) {
+            $this->message($mine, $contact, $at);
+            $this->message($mine, $contact, $at);
+            $this->message($theirs, $contact, $at);
+        }
+
+        $session     = $this->flowSession(21, $contact, null);
+        $contactless = $this->flowSession(22, null, null);
+        $other       = $this->flowSession(23, $contact, null);
+
+        foreach ([$session, $contactless, $other] as $id) {
+            $this->history($id);
+        }
+
+        $this->flowLog($session, '2026-01-20 10:00:00+00');
+        $this->flowLog($session, '2026-02-20 10:00:00+00');
+        $this->flowLog($contactless, '2026-03-20 10:00:00+00');
+        $this->flowLog($other, '2026-01-21 10:00:00+00');
+
+        $erasure = $this->erasure('assistant', $this->uuid(5));
+        $this->target($erasure, 'conversation', $mine);
+        $this->target($erasure, 'session', $session);
+        $this->target($erasure, 'session', $contactless);
+
+        $partitions = $this->messagePartitions();
+        $flowLogs   = $this->flowLogPartitions();
+
+        $this->runToDone($erasure);
+
+        $this->assertSame(0, DB::table('conversation_messages')->where('conversation_id', $mine)->count());
+        $this->assertSame(3, DB::table('conversation_messages')->where('conversation_id', $theirs)->count());
+        $this->assertSame([$other], DB::table('flow_sessions')->pluck('id')->all());
+        $this->assertSame(1, DB::table('flow_session_history')->count());
+        $this->assertSame([$other], DB::table('flow_logs')->pluck('session_id')->all());
+        $this->assertSame($partitions, $this->messagePartitions());
+        $this->assertSame($flowLogs, $this->flowLogPartitions());
+        $this->assertSame(6, $erasure->fresh()->counts['messages']);
+        $this->assertSame(2, $erasure->fresh()->counts['sessions']);
+    }
+
+    private function runToDone(DataErasure $erasure): void
+    {
+        $runner = new ErasureRunner(
+            app('db'),
+            new PostgresConversationEraser(app('db')),
+            new FlowSessionEraser(app('db')),
+            Mockery::mock(MediaServiceInterface::class),
+            new NullLogger(),
+            new ErasureTuning(40.0, 90, 2, 1, 1, 1, 1, 0, 15, 10),
+        );
+
+        for ($segment = 0; $segment < 100; ++$segment) {
+            if (! $runner->runSegment((string) $erasure->getKey())->continues) {
+                break;
+            }
+        }
+
+        $this->assertSame(ErasureStatus::Done, $erasure->fresh()->status);
+    }
+
+    private function erasure(string $type, string $ownerId): DataErasure
+    {
+        return DataErasure::query()->create([
+            'tenant_id'    => self::TENANT,
+            'owner_type'   => $type,
+            'owner_id'     => $ownerId,
+            'requested_at' => now(),
+            'status'       => ErasureStatus::Pending,
+        ]);
+    }
+
+    private function target(DataErasure $erasure, string $kind, string $id): void
+    {
+        DB::table('data_erasure_targets')->insert(['erasure_id' => $erasure->getKey(), 'kind' => $kind, 'target_id' => $id]);
+    }
+
+    private function message(string $conversationId, string $contactId, string $at): void
+    {
+        DB::table('conversation_messages')->insert([
+            'id'              => (string) Str::uuid(),
+            'tenant_id'       => self::TENANT,
+            'conversation_id' => $conversationId,
+            'contact_id'      => $contactId,
+            'created_at'      => $at,
+        ]);
+    }
+
+    private function notification(string $conversationId): void
+    {
+        DB::table('notifications')->insert([
+            'id'   => (string) Str::uuid(),
+            'data' => json_encode(['conversation_id' => $conversationId]),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $payload
+     */
+    private function flowSession(int $n, ?string $contactId, ?array $payload, ?string $parent = null): string
+    {
+        $id = $this->uuid($n);
+
+        DB::table('flow_sessions')->insert([
+            'id'                => $id,
+            'tenant_id'         => self::TENANT,
+            'contact_id'        => $contactId,
+            'run_kind'          => null === $contactId ? 'automation' : 'conversation',
+            'parent_session_id' => $parent,
+            'trigger_payload'   => null === $payload ? null : json_encode($payload),
+        ]);
+
+        return $id;
+    }
+
+    private function history(string $sessionId): void
+    {
+        DB::table('flow_session_history')->insert([
+            'id'         => (string) Str::uuid(),
+            'tenant_id'  => self::TENANT,
+            'session_id' => $sessionId,
+        ]);
+    }
+
+    private function flowLog(string $sessionId, string $at): void
+    {
+        DB::table('flow_logs')->insert([
+            'id'         => (string) Str::uuid(),
+            'session_id' => $sessionId,
+            'created_at' => $at,
+        ]);
+    }
+
+    private function uuid(int $n): string
+    {
+        return sprintf('00000000-0000-0000-0000-%012d', $n);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function messagePartitions(): array
+    {
+        return (new ConversationPartitionManager(app('db')))->listMonthlyPartitions();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function flowLogPartitions(): array
+    {
+        /** @var list<string> $names */
+        $names = DB::table('pg_class as c')
+            ->join('pg_inherits as i', 'i.inhrelid', '=', 'c.oid')
+            ->join('pg_class as p', 'p.oid', '=', 'i.inhparent')
+            ->join('pg_namespace as n', 'n.oid', '=', 'p.relnamespace')
+            ->where('n.nspname', self::SCHEMA)
+            ->where('p.relname', 'flow_logs')
+            ->orderBy('c.relname')
+            ->pluck('c.relname')
+            ->all();
+
+        return $names;
+    }
+
+    private function createTables(): void
+    {
+        DB::statement('CREATE TABLE conversation_messages (
+            id uuid NOT NULL, tenant_id uuid NOT NULL, conversation_id uuid NOT NULL, contact_id uuid NOT NULL,
+            media jsonb NULL, created_at timestamptz NOT NULL, PRIMARY KEY (id, created_at)
+        ) PARTITION BY RANGE (created_at)');
+        DB::statement('CREATE INDEX conversation_messages_thread_idx ON conversation_messages (conversation_id, created_at)');
+        DB::statement('CREATE INDEX conversation_messages_contact_idx ON conversation_messages (tenant_id, contact_id, created_at)');
+
+        DB::statement('CREATE TABLE flow_logs (
+            id uuid NOT NULL, session_id uuid NOT NULL, created_at timestamptz NOT NULL, PRIMARY KEY (id, created_at)
+        ) PARTITION BY RANGE (created_at)');
+
+        $bounds = ['2026_01' => ['2026-01-01', '2026-02-01'], '2026_02' => ['2026-02-01', '2026-03-01'], '2026_03' => ['2026-03-01', '2026-04-01']];
+
+        foreach ($bounds as $suffix => [$from, $to]) {
+            DB::statement("CREATE TABLE conversation_messages_{$suffix} PARTITION OF conversation_messages FOR VALUES FROM ('{$from} 00:00:00+00') TO ('{$to} 00:00:00+00')");
+            DB::statement("CREATE TABLE flow_logs_{$suffix} PARTITION OF flow_logs FOR VALUES FROM ('{$from} 00:00:00+00') TO ('{$to} 00:00:00+00')");
+        }
+
+        DB::statement('CREATE TABLE notifications (id uuid PRIMARY KEY, data text NOT NULL)');
+
+        DB::statement('CREATE TABLE flow_sessions (
+            id uuid PRIMARY KEY, tenant_id uuid NOT NULL, contact_id uuid NULL, run_kind varchar(16) NOT NULL,
+            parent_session_id uuid NULL, trigger_payload jsonb NULL, state jsonb NULL
+        )');
+        DB::statement('CREATE TABLE flow_session_history (
+            id uuid PRIMARY KEY, tenant_id uuid NOT NULL, session_id uuid NOT NULL, new_value jsonb NULL
+        )');
+
+        // The erasure's own tables come from their migration, so the statements run against the real columns.
+        (require base_path('database/migrations/tenant/2026_11_30_300001_create_data_erasures_table.php'))->up();
+    }
+}

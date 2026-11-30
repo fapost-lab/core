@@ -248,7 +248,7 @@ return [
         ],
         'low' => [
             'connection'          => 'redis',
-            'queue'               => ['messaging.broadcast', 'messaging.system', 'messaging.logging'],
+            'queue'               => ['messaging.broadcast', 'messaging.system', 'messaging.logging', 'data.erasure'],
             'balance'             => 'auto',
             'autoScalingStrategy' => 'time',
             'minProcesses'        => 1,

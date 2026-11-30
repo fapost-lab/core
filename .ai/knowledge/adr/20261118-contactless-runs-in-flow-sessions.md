@@ -59,4 +59,6 @@ assumed one. Task `flow-contactless-sessions` laid the base; later tasks (`flow-
   deferred resumes of a contactless session (delay, timeout, subflow sweep) fail loudly.
 - Handlers that use `NodeExecutionContext::$contactId` directly get `null` on a contactless run; publish-time context
   checks (`flow-contact-context`) are what keep contact nodes out of contactless flows.
-- Conversation sessions of a deleted assistant stay with `assistant_id = null`.
+- Conversation sessions of a deleted assistant stay with `assistant_id = null`. *Amended by
+  `adr-20261130-erasure-from-a-snapshot`: deleting an assistant now erases all its sessions, contactless runs included,
+  with their history and logs; `nullOnDelete` remains only as the schema's fallback.*

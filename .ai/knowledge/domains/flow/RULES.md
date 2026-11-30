@@ -363,6 +363,15 @@ broken.
   Enforced: `AutomationRunPrunerTest` (status × kind × end status × age matrix, enum completeness, `TERMINAL` equal to
   `FlowSessionStatus::terminal()`, chains, tenant),
   `PruneAutomationRunsCommandTest`.
+- **Erasure is the one other path that deletes sessions, and it deletes them whatever their status.** When an owner is
+  deleted, `FlowSessionEraser` (called by `app/Infrastructure/Erasure`) deletes `flow_session_history`, `flow_logs` and
+  the sessions for ids taken from the erasure's snapshot (all sessions of a deleted assistant, contactless runs
+  included) or found by `trigger_payload.flow.event.contact_id` = the deleted contact (contactless runs a Core event
+  about that contact started, with their whole subflow chain); a contact's own sessions go by the FK cascade. Selection
+  is only by equality with those ids, the tenant passed explicitly. Why: the owner decided at the `conversation-erasure`
+  gate that deleting an owner erases all its data (`adr-20261130-erasure-from-a-snapshot`, amending
+  `adr-20261118-contactless-runs-in-flow-sessions`). Enforced: `FlowSessionEraserTest`, `AssistantErasureTest`,
+  `ContactErasureTest`, `ErasurePgsqlTest` (group `pgsql`).
 - **Session history retention deletes only the whole history of a finished conversation session, never the session.**
   `SessionHistoryPruner` (daily `flow:prune-session-history`) deletes a session's `flow_session_history` only when the
   session is the tenant's (passed explicitly), `run_kind = conversation`, in the terminal whitelist

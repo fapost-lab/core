@@ -23,8 +23,11 @@ interface ConversationStoreInterface
     /**
      * Append a message. Idempotent by (conversation_id, direction, idempotency_key).
      *
-     * @return string|null  The stored message id, or null when the append was a
-     *                      no-op because the message already existed (duplicate).
+     * The message and the thread's aggregates are written together. A thread that no longer exists (its owner was
+     * deleted and erased) stores nothing.
+     *
+     * @return string|null  The stored message id, or null when nothing was stored: the message already existed
+     *                      (duplicate) or the thread is gone.
      */
     public function appendMessage(string $conversationId, MessageLogEntry $entry): ?string;
 
@@ -32,8 +35,15 @@ interface ConversationStoreInterface
      * Replace the media descriptors of a stored message (async media fetch, §6.1).
      *
      * @param  list<array<string, mixed>>  $media
+     *
+     * @return bool false when the message no longer exists (nothing was updated)
      */
-    public function updateMessageMedia(string $messageId, array $media): void;
+    public function updateMessageMedia(string $messageId, array $media): bool;
+
+    /**
+     * Whether the message is still stored.
+     */
+    public function messageExists(string $messageId): bool;
 
     /**
      * Move an outbound message of the channel, found by provider message id, forward

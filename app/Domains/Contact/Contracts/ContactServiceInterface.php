@@ -38,4 +38,12 @@ interface ContactServiceInterface
     public function rememberPhone(Contact $contact, string $phone): Contact;
 
     public function findById(string $contactId): Contact;
+
+    /**
+     * Deletes the contact and erases its conversations, files, sessions and logs in every assistant and channel; the
+     * erasure runs on the queue once the deletion commits. Audited by the contact's id only.
+     *
+     * @param  string|null  $assistantId  the assistant whose console the deletion was made from, for the audit entry
+     */
+    public function delete(Contact $contact, ?string $staffUserId = null, ?string $assistantId = null): void;
 }

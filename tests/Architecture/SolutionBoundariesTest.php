@@ -71,6 +71,10 @@ final class SolutionBoundariesTest
                 Selector::inNamespace('App\\Domains\\Solution'),
                 Selector::inNamespace('App\\Infrastructure'),
             )
-            ->because('Channels and Media are filled by connectors through registrars that live in App\\Infrastructure\\Solution; the dependency points from Infrastructure to the domains, never back.');
+            ->excluding(
+                Selector::classname('App\\Infrastructure\\Erasure\\Contracts\\OwnerErasureInterface'),
+                Selector::classname('App\\Infrastructure\\Erasure\\ErasureOwner'),
+            )
+            ->because('Channels and Media are filled by connectors through registrars that live in App\\Infrastructure\\Solution; the dependency points from Infrastructure to the domains, never back. The one port a domain may call is the erasure of a deleted owner\'s data (a channel starts it when it is deleted).');
     }
 }

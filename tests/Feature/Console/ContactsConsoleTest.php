@@ -20,11 +20,15 @@ use App\Domains\Staff\Models\User;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use App\Domains\Tenancy\Contracts\TenantInterface;
 use App\Domains\Tenancy\Models\Tenant;
+use App\Infrastructure\Erasure\DataErasure;
+use App\Infrastructure\Erasure\Enums\ErasureOwnerType;
+use App\Infrastructure\Erasure\Jobs\EraseOwnerDataJob;
 use App\Jobs\Messaging\SyncChannelWebhookJob;
 use Database\Seeders\TenantAclSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
 use Tests\Feature\FeatureTestCase;
 use Tests\Support\ComparesJsonColumns;
@@ -282,10 +286,11 @@ final class ContactsConsoleTest extends FeatureTestCase
                 ->where('card.groups.1.fields', [['key' => 'q1', 'value' => 'a'], ['key' => 'q2', 'value' => 'b']])
                 ->where('card.meta.0', ['key' => 'alpha', 'value' => 'a'])
                 ->where('card.collapsed', false)
-                ->where('can', ['update' => true])
+                ->where('can', ['update' => true, 'delete' => true])
                 ->where('urls.index', "/assistant/{$this->assistant->getKey()}/contacts")
                 ->where('urls.tags', $this->cardPath($contact) . '/tags')
                 ->where('urls.groups', $this->cardPath($contact) . '/groups')
+                ->where('urls.destroy', $this->cardPath($contact))
                 ->etc());
     }
 
@@ -389,7 +394,8 @@ final class ContactsConsoleTest extends FeatureTestCase
         $this->get($this->cardUrl($contact))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('can', ['update' => false])
+                ->where('can', ['update' => false, 'delete' => false])
+                ->missing('urls.destroy')
                 ->missing('tagSuggestions')
                 ->missing('groupOptions')
                 ->missing('urls.tags')
@@ -562,6 +568,67 @@ final class ContactsConsoleTest extends FeatureTestCase
         }
     }
 
+    public function test_a_contact_is_deleted_with_an_erasure_by_one_who_manages_contacts(): void
+    {
+        Queue::fake();
+
+        $contact  = $this->contact(['external_id' => 'secret-handle-9912', 'meta' => ['first_name' => 'Zinaida']]);
+        $neighbor = $this->contact(['external_id' => 'stays']);
+        $manager  = $this->userWith(Permission::ManageContacts);
+
+        $this->actingAs($manager)
+            ->get($this->cardUrl($contact))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('can', ['update' => true, 'delete' => true])
+                ->where('urls.destroy', $this->cardPath($contact))
+                ->etc());
+
+        $this->delete($this->cardUrl($contact))
+            ->assertRedirect($this->listUrl())
+            ->assertInertiaFlash('success', 'Contact deleted.');
+
+        $this->assertNull(Contact::query()->find($contact->getKey()));
+        $this->assertNotNull(Contact::query()->find($neighbor->getKey()));
+
+        $erasure = DataErasure::query()->sole();
+        $this->assertSame(ErasureOwnerType::Contact, $erasure->owner_type);
+        $this->assertSame((string) $contact->getKey(), $erasure->owner_id);
+        $this->assertSame((string) $manager->getKey(), $erasure->requested_by);
+        Queue::assertPushed(EraseOwnerDataJob::class, 1);
+
+        $entry = ActivityEntry::query()->where('description', 'contact.deleted')->sole();
+        $this->assertSame((string) $contact->getKey(), $entry->subject_id);
+        $this->assertSame((string) $this->assistant->getKey(), $entry->assistant_id);
+        $this->assertSame((string) $manager->getKey(), $entry->causer_id);
+
+        $raw = (string) json_encode([ActivityEntry::query()->get()->map->getAttributes(), DataErasure::query()->get()->map->getAttributes()]);
+        foreach (['secret-handle-9912', 'Zinaida'] as $personal) {
+            $this->assertStringNotContainsString($personal, $raw);
+        }
+    }
+
+    public function test_deleting_a_contact_is_refused_without_manage_contacts_and_for_a_contact_the_assistant_does_not_see(): void
+    {
+        Queue::fake();
+
+        $contact = $this->contact();
+        $hidden  = $this->contact(channel: $this->siblingChannel);
+
+        $this->actingAs($this->userWith(Permission::ViewContacts))
+            ->delete($this->cardUrl($contact))
+            ->assertForbidden();
+        $this->actingAs($this->userWith(Permission::ManageAssistants))
+            ->delete($this->cardUrl($contact))
+            ->assertForbidden();
+        $this->actingAs($this->userWith(Permission::ManageContacts))
+            ->delete($this->cardUrl($hidden))
+            ->assertNotFound();
+
+        $this->assertNotNull(Contact::query()->find($contact->getKey()));
+        $this->assertNotNull(Contact::query()->find($hidden->getKey()));
+        $this->assertSame(0, DataErasure::query()->count());
+        Queue::assertNothingPushed();
+    }
 
     private function listUrl(string $suffix = ''): string
     {

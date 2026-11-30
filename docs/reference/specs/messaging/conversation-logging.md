@@ -43,8 +43,10 @@ independent of any flow session's lifecycle and usable for audit and for an Inbo
    processing (the logger swallows and logs errors).
 7. **Contracts stay in Core.** `MessageLogEntry` and the ports live in `app/Domains/Conversation/`, not in
    Foundation: extensions do not write to the transcript.
-8. **Messages survive deletions.** `conversation_messages` is partitioned with PK `(id, created_at)` and
-   has no foreign keys; the thread link is logical. Postgres also forces the partition key into the
+8. **Messages have no foreign keys; erasure removes them.** `conversation_messages` is partitioned with PK
+   `(id, created_at)` and has no foreign keys; the thread link is logical, so deleting a contact, assistant or
+   channel does not cascade to it. Instead the deletion records an erasure (`data_erasures`) and `EraseOwnerDataJob`
+   deletes the owner's messages, notifications and files in batches (see `docs/platform/`). Postgres also forces the partition key into the
    idempotency index: `unique(conversation_id, direction, idempotency_key, created_at)`; retries replay the
    same serialised entry, so duplicates still collide and NULL keys insert freely.
 9. **Media is not duplicated.** The Media domain is reused: the message stores a descriptor
@@ -126,14 +128,14 @@ A column-store driver may buffer and batch inside the driver; the port does not 
 
 - The console inbox (`ConversationInbox`) reads the Eloquent models `Conversation` / `ConversationMessage` directly, so the
   port invariant in decision 4 is not yet enforced on the read side.
-- Deleting a contact cascades only to `conversations` (FK `cascadeOnDelete`); messages have no FK and
-  remain as orphans, so a GDPR erasure does not remove them today.
+- Deleting a contact cascades only to `conversations` (FK `cascadeOnDelete`); messages have no FK, so a
+  background erasure (`app/Infrastructure/Erasure/`, queue `data.erasure`) removes the owner's messages, files,
+  sessions, history and logs afterwards, for a contact, an assistant or a channel.
 
 **Not built (moved to the spec `.ai/specs/data-lifecycle/`):**
 
 - Read port `ConversationReaderInterface` and a ClickHouse driver (see the spec item "Transcript read port"
   in `.ai/specs/data-lifecycle/`).
-- Message and media erasure on contact deletion.
 
 ## Open questions
 
