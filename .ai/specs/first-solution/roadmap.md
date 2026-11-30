@@ -56,7 +56,7 @@ proves it on every run.
 - [x] `solution-scaffold-command` — The generator command — a Solution package with what Hello World proves (manifest, an
       action, a prebuilt console page, the Vite preset, tests and CI), installed through the
       overlay (after: the development loop — the generated package comes with it set up)
-- [ ] `solution-scaffold-ci` — The scaffold in Core's CI — Core's CI generates, installs and tests a fresh package on every
+- [x] `solution-scaffold-ci` — The scaffold in Core's CI — Core's CI generates, installs and tests a fresh package on every
       run (after: the generator command)
 - [ ] fog: the scaffold grows with the contracts — one example of each extension point a Solution
       in flight proved (an application with pages, a shell slot, a contextual action, an event into
