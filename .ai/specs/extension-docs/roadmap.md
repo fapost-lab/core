@@ -14,6 +14,7 @@ overlay, its CI passes against Core's main, and its README alone explains how to
 - [ ] Skeleton gains Solution examples — the skeleton shows the contracts a Solution implements (handlers, manifest, activation) as the Solutions in flight used them (after: first-solution's gap record — the contracts take their shape from real builds, a skeleton written earlier would guess)
 
 - [x] `fix-overlay-image-docs` — The derived-image example in the overlay docs re-owns only what the step creates, mounts the secret as required and keeps Composer's cache out of the layer
+- [ ] The scaffold grows with the contracts — `make:solution`'s templates (`resources/stubs/solution`) gain one example of each extension point a Solution proved (an application with pages, a shell slot, a contextual action, an event into a flow, a node with its handler, a tenant migration, a permission), added as each is proved; moved from first-solution, closed 2026-11-30 (after: the Solution that proves the point — an example nobody proved is a guess)
 
 ## Phase 1 — Write it from the evidence
 
