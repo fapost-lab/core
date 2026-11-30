@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Console;
 
 use App\Domains\Channels\Contracts\ChannelWebhookRegistryInterface;
+use App\Domains\Onboarding\Services\OnboardingState;
 use App\Domains\Solution\Contracts\SolutionActivationStoreInterface;
 use App\Domains\Solution\DTO\ActivationActor;
 use App\Domains\Solution\Services\ActiveSolutions;
@@ -238,8 +239,12 @@ final class SolutionUiPerTenantTest extends FeatureTestCase
         $id = $this->app->make(TenantProvisioningService::class)
             ->provision('ui-beta', 'admin@ui-beta.test', 'S3cret-p@ss-value', 'Admin')
             ->getId();
+        $tenant = Tenant::on('landlord')->findOrFail($id);
 
-        return Tenant::on('landlord')->findOrFail($id);
+        // A provisioned tenant starts in the first-run wizard, which would hold its console; this one has finished it.
+        $this->inTenant($tenant, fn () => $this->app->make(OnboardingState::class)->complete([]));
+
+        return $tenant;
     }
 
     /**
