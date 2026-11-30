@@ -209,3 +209,10 @@ a copy in `resources/js/console/shared/ui-surface.json`, which PHP reads at run 
 equal to the installed package. "Strict semver from `0.1.0`" above reads as that ADR's `0.x` rule: a breaking change
 raises the minor, so a kit range `^0.1.0` takes additions and never a break. The extracted `@fapost/ui` listed under
 Consequences for `first-solution` is done; the npm preset and the kit-range check remain.
+
+**2026-11-30, the preset is a package (vite-plugin-solution).** The kit-range check is `SolutionUiCompatibility`. The
+author's Vite preset is the npm package `@fapost/vite-plugin-solution` in its own repository
+(`fapost-lab/vite-plugin-solution`, owner's decision): it keeps exactly the import-mapped specifiers external, reading
+the kit's subpaths from the installed `surface.json`, and writes `fapost-ui.json` from the build. Its `src/contract.js`
+mirrors the Foundation and Core rules it checks and changes with them. Tailwind's preflight is not handled by the
+preset; its README tells authors to import Tailwind without it.

@@ -115,8 +115,9 @@ Credentials' OAuth2 types fetch their tokens through Flow's `GuardedHttpClient`,
   `SolutionUi`) and `resources/js/console/solutions/`, and `platform:update` publishes the
   prebuilt bundles; its rules are `conventions/solution-console-ui.md`. The activation screen
   (`admin/solutions`) and the operator's entitlement (grants, allowed, the storefront) are in the Solution domain's
-  overview. Absent: the other registrar methods (data accessors, RAG adapters, routes, schedule), and the author's half of Solution UI (the Vite preset and the derived-image
-  recipe — `first-solution` phase 0). The kit-range check is built: on activation, and for an active Solution
+  overview. Absent: the other registrar methods (data accessors, RAG adapters, routes, schedule), and the derived-image recipe for
+  Solution UI (`first-solution` phase 0). The author's Vite preset is the npm package `@fapost/vite-plugin-solution`, in
+  its own repository (`fapost-lab/vite-plugin-solution`), not in Core. The kit-range check is built: on activation, and for an active Solution
   after a Core upgrade (its UI is not served and the switcher marks it).
 - **Landlord data is reached only through Tenancy.** Other domains depend on
   `Tenancy/Contracts`; the `landlord` connection is opened only inside Tenancy infrastructure. Only the SaaS operator
