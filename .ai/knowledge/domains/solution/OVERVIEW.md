@@ -280,6 +280,14 @@ carries an `extra.fapost` block (schema 1: `schema`, `id`, `name`, `description`
   package in Core's CI. It is the check that the overlay → installed.json → manifest → provider → bundle path
   works for a package Core never names; the fixtures above cannot prove that, because FakeVendor builds the vendor tree.
   Its tests use only Foundation and the Solution testing kit below.
+- The same Solution is also installed from the published channels by the `images` job
+  (`docker/check-solution-install.sh`): from Packagist at an exact version (an overlay with no `repositories`), on
+  images derived from the pull request's own `core` and `web` images by the derived-image recipe, whose Dockerfile the
+  script reads from `docs/site/self-hosting/docker-compose.mdx` so the documented recipe is the one tested; `@fapost/ui`
+  comes from npm through the image's `npm ci`. No dev links, no `packages/`. A failure there and not in `solution` is a
+  difference between the published packages and the local checkouts. The derived build uses the engine's `default`
+  builder, because the job's docker-container builder cannot see images loaded with `load: true`. The `solution` job's
+  commit pin is the commit of that release, so both jobs test the same code: the two pins move together, on purpose.
 - The Solution testing kit is `testing/` (`Fapost\Testing\`, Core's autoload-dev, `@experimental`), documented in
   `docs/site/extending/testing.mdx`. It lives in Core, not Foundation or its own package, because a Solution's tests
   always run inside a Core checkout: the kit is always the version of the Core under test, and a Core change that breaks

@@ -99,6 +99,8 @@ jobs:
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             case "$file" in
+              # The Images job builds the recipe's Dockerfile from this page.
+              docs/site/self-hosting/docker-compose.mdx) images=true ;;
               # Documents only: nothing in the code, the tests or the images
               # reads them (a root-level *.md is a document, a fixture under
               # tests/ is not, hence no wider *.md pattern).
@@ -277,8 +279,10 @@ jobs:
       # is moved on purpose, in a Core pull request, when the Solution's tests
       # change (for example to use the Solution testing kit); the commit only
       # has to be reachable on some branch of that repository, merged or not.
+      # Kept on the commit of the release the Images job installs from Packagist
+      # (v0.1.0), so the two jobs test the same code by different channels.
       SOLUTION_REPOSITORY: fapost-lab/solution-hello-world
-      SOLUTION_REF: c806df9d0564cc901a0462ec71198d50921daa9a
+      SOLUTION_REF: a2f2aeeef738ee958c6e978c542e165a097019f0
       SOLUTION_PACKAGE: fapost/solution-hello-world
       SOLUTION_PATH: packages/solution-hello-world
 
@@ -446,3 +450,20 @@ jobs:
       # The console view needs the Vite manifest in the PHP container; a core
       # image built without it passes every PHP test and fails in production.
       - run: docker/check-image-assets.sh fapost-check/core fapost-check/web
+
+      # The Solution job installs Hello World from a checkout, as a path
+      # repository. This step installs it from the published channels instead:
+      # the package from Packagist, and @fapost/ui from npm through the image's
+      # own `npm ci`, on images derived from this change's images by the
+      # documented recipe, with no dev links. A failure here is a difference
+      # between the published packages and the local symlinks. The version is
+      # pinned exactly so a new Hello World release never turns a Core pull
+      # request red; move it on purpose.
+      - name: Solution from the published channels
+        env:
+          SOLUTION_PACKAGE: fapost/solution-hello-world
+          SOLUTION_VERSION: "0.1.0"
+          SOLUTION_ID: hello
+          # COMPOSER_AUTH: see the PHP job's install step.
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
+        run: docker/check-solution-install.sh fapost-check latest "$SOLUTION_PACKAGE" "$SOLUTION_VERSION" "$SOLUTION_ID"

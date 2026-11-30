@@ -29,14 +29,14 @@ A Solution is a Composer package added on top of Core with a **composer overlay*
 
 <Steps>
   <Step title="Describe the package in composer.overlay.json">
-    At Core's root (the file is git-ignored), name the package's repository and a version:
+    At Core's root (the file is git-ignored), name the package and a version. Hello World is on Packagist:
 
     ```json
-    {
-      "repositories": [{ "type": "vcs", "url": "https://github.com/fapost-lab/solution-hello-world" }],
-      "require": { "fapost/solution-hello-world": "dev-main" }
-    }
+    { "require": { "fapost/solution-hello-world": "^0.1" } }
     ```
+
+    A package that is not on Packagist also names its repository, for example
+    `"repositories": [{ "type": "vcs", "url": "https://github.com/<owner>/<repo>" }]`.
   </Step>
 
   <Step title="Install it">
