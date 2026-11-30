@@ -16,7 +16,7 @@ server-side rules, with a signed token that round-trips through verification.
   "401 outside local" stub
 - [x] `forms-domain-model` — `Forms` domain: `forms` migration (ULID, `schema` JSON, `version`,
   `assistant_id`), model and repository
-- [ ] `forms-link-token` — Signed link token bound to `(tenant, session, node, form_version)` with a TTL;
+- [x] `forms-link-token` — Signed link token bound to `(tenant, session, node, form_version)` with a TTL;
   single-use for the hosted page
 - [x] `forms-answer-validation` — Server-side validation of submitted answers against the form's schema (schema →
   Laravel rules), returning per-field errors
