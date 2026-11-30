@@ -22,16 +22,15 @@ use Illuminate\Contracts\Container\Container;
  * activation, data, flows and PHP, but is not served: {@see self::needsUpdate()} says so, and the app switcher and its
  * pages show that it needs an update (`adr-20261014-solution-console-ui`, Stability).
  *
- * Bound `scoped`, memoized per request. Without a tenant nothing is served; when no installed Solution has a published
- * bundle, the bundle map and the Inertia version suffix are answered without asking the database.
+ * Bound `scoped` and memoized per tenant, as {@see ActiveSolutions} is: inside one scope the tenant can change
+ * (`runForTenant()`), and one tenant's answer is never given to another. Without a tenant nothing is served and nothing
+ * is remembered, so a question asked before the tenant is resolved does not stick. When no installed Solution has a
+ * published bundle, the bundle map and the Inertia version suffix are answered without asking the database.
  */
 final class SolutionUi implements SolutionUiMapInterface
 {
-    /** @var list<string>|null */
-    private ?array $served = null;
-
-    /** @var list<string>|null */
-    private ?array $outdated = null;
+    /** @var array<string, array{served: list<string>, outdated: list<string>}> by tenant id */
+    private array $classified = [];
 
     public function __construct(
         private readonly PublishedSolutionUi $published,
@@ -47,11 +46,7 @@ final class SolutionUi implements SolutionUiMapInterface
      */
     public function servedIds(): array
     {
-        if (null === $this->served) {
-            $this->classify();
-        }
-
-        return $this->served ?? [];
+        return $this->classified()['served'];
     }
 
     public function isServed(string $solutionId): bool
@@ -65,11 +60,7 @@ final class SolutionUi implements SolutionUiMapInterface
      */
     public function needsUpdate(string $solutionId): bool
     {
-        if (null === $this->outdated) {
-            $this->classify();
-        }
-
-        return in_array($solutionId, $this->outdated ?? [], true);
+        return in_array($solutionId, $this->classified()['outdated'], true);
     }
 
     /**
@@ -139,22 +130,39 @@ final class SolutionUi implements SolutionUiMapInterface
     }
 
     /**
-     * Splits the Solutions active for the tenant into those served and those whose published UI no longer fits.
+     * The current tenant's Solutions split into those served and those whose published UI no longer fits; empty without
+     * a tenant, and then not remembered.
+     *
+     * @return array{served: list<string>, outdated: list<string>}
      */
-    private function classify(): void
+    private function classified(): array
     {
-        $this->served   = [];
-        $this->outdated = [];
+        if (! $this->tenantContext->isResolved()) {
+            return ['served' => [], 'outdated' => []];
+        }
 
-        if (! $this->tenantContext->isResolved() || [] === $this->installed->all()) {
-            return;
+        return $this->classified[$this->tenantContext->get()->getId()] ??= $this->classify();
+    }
+
+    /**
+     * Splits the Solutions active for the current tenant into those served and those whose published UI no longer fits.
+     *
+     * @return array{served: list<string>, outdated: list<string>}
+     */
+    private function classify(): array
+    {
+        $served   = [];
+        $outdated = [];
+
+        if ([] === $this->installed->all()) {
+            return ['served' => $served, 'outdated' => $outdated];
         }
 
         foreach ($this->container->make(ActiveSolutions::class)->ids() as $id) {
             $solution = $this->installed->find($id);
 
             if (null !== $solution && null === $solution->ui) {
-                $this->served[] = $id;
+                $served[] = $id;
 
                 continue;
             }
@@ -166,10 +174,12 @@ final class SolutionUi implements SolutionUiMapInterface
             }
 
             if ([] !== $this->compatibility->mismatches($bundle)) {
-                $this->outdated[] = $id;
+                $outdated[] = $id;
             } elseif (null !== $solution) {
-                $this->served[] = $id;
+                $served[] = $id;
             }
         }
+
+        return ['served' => $served, 'outdated' => $outdated];
     }
 }

@@ -18,7 +18,7 @@ paths:
   - docs/site/extending/console-ui.mdx
   - resources/js/pages/Errors/SolutionUnavailable.vue
 summary: "How a Solution adds console UI: the ADR's MAY/MUST/MUST NOT boundary, boot()-only registration and the freeze flag, route groups and route-name ids, the publication allow-list, values() without a timeout"
-reviewed_at: 2026-11-10
+reviewed_at: 2026-11-30
 ---
 # Solution console UI
 
@@ -68,7 +68,12 @@ How Core holds it, and what a change to these files must keep:
   declares a UI, its bundle published ∧ fitting the kit, Vue and Inertia Core ships per `SolutionUiCompatibility`)
   and the Gate ability decide what reaches the props, the rail, the import map's page map and the routes; the
   client never filters for access. A link action's route takes `record`; `contact.row` gets an `hrefTemplate`
-  with `__record__`.
+  with `__record__`. `SolutionUi` is `scoped` and memoizes per tenant id, as `ActiveSolutions` does: one scope
+  can switch tenants (`runForTenant()`), and a question asked without a tenant answers nothing and is not
+  remembered. Ask it inside the tenant, never outside a request expecting the last request's answer. The files
+  under `public/solutions/` are the image's and static (the ADR rejects serving `dist/` through PHP); what is
+  per tenant is the page map in `#fapost-solutions` and the Inertia version suffix.
+  `tests/Feature/Console/SolutionUiPerTenantTest.php` pins it on two tenants in `host` mode.
 - **Active but no longer fitting is marked, not hidden.** `SolutionUi::needsUpdate()` (active ∧ published ∧ a
   mismatch) is the one rule: the application stays in the switcher with `needsUpdate` and no menu (pins survive),
   and `EnsureSolutionActive` answers 503 with Core's `Errors/SolutionUnavailable` (`reason: update_required`) to a
