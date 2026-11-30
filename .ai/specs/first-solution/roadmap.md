@@ -43,7 +43,7 @@ published packages into a clean environment as it did against the development sy
       extension contract, consumed by the Solutions from the published packages rather than the
       development symlinks (after: the gap record — an addition nobody recorded a need for is a
       guess)
-- [ ] `solution-published-install` — An install from the published channel — a Solution installed from Packagist and the
+- [x] `solution-published-install` — An install from the published channel — a Solution installed from Packagist and the
       published `@fapost/ui` into a clean environment, with no `dev:link`, in CI (after: the
       derived-image recipe — the clean environment it installs into)
 
