@@ -1,0 +1,623 @@
+{
+  "_comment": "Shared by the server (tests/Unit/Domains/Forms/FormSchemaCasesTest.php) and the client (resources/js/shared/forms/schema.test.ts). `fieldTypes` is the field type registry as FormFieldType describes it; every type needs a renderer on the client. Every invalid case is refused by both sides with the same first error at the same place; a case marked serverOnly is one the client cannot check faithfully (a PCRE pattern) and leaves to the server.",
+  "idPattern": "^(?!-?[0-9]+$)[A-Za-z0-9_-]+$",
+  "fieldTypes": [
+    {
+      "type": "text",
+      "inputType": "text",
+      "hasOptions": false,
+      "hasPlaceholder": true,
+      "constraints": [
+        {
+          "name": "min_length",
+          "kind": "count"
+        },
+        {
+          "name": "max_length",
+          "kind": "count"
+        },
+        {
+          "name": "pattern",
+          "kind": "pattern"
+        }
+      ]
+    },
+    {
+      "type": "number",
+      "inputType": "number",
+      "hasOptions": false,
+      "hasPlaceholder": true,
+      "constraints": [
+        {
+          "name": "min",
+          "kind": "number"
+        },
+        {
+          "name": "max",
+          "kind": "number"
+        },
+        {
+          "name": "integer_only",
+          "kind": "flag"
+        }
+      ]
+    },
+    {
+      "type": "email",
+      "inputType": "email",
+      "hasOptions": false,
+      "hasPlaceholder": true,
+      "constraints": []
+    },
+    {
+      "type": "phone",
+      "inputType": "tel",
+      "hasOptions": false,
+      "hasPlaceholder": true,
+      "constraints": [
+        {
+          "name": "country",
+          "kind": "country"
+        }
+      ]
+    },
+    {
+      "type": "date",
+      "inputType": "date",
+      "hasOptions": false,
+      "hasPlaceholder": false,
+      "constraints": []
+    },
+    {
+      "type": "select",
+      "inputType": null,
+      "hasOptions": true,
+      "hasPlaceholder": true,
+      "constraints": []
+    },
+    {
+      "type": "checkbox",
+      "inputType": null,
+      "hasOptions": false,
+      "hasPlaceholder": false,
+      "constraints": []
+    }
+  ],
+  "valid": [
+    {
+      "name": "every type with its limits",
+      "schema": {
+        "fields": [
+          {
+            "id": "f_name",
+            "type": "text",
+            "label": {
+              "en": "Label f_name"
+            },
+            "required": true,
+            "placeholder": {
+              "en": "Your name"
+            },
+            "validation": {
+              "min_length": 2,
+              "max_length": 80,
+              "pattern": "/^[^0-9]*$/u"
+            }
+          },
+          {
+            "id": "f_age",
+            "type": "number",
+            "label": {
+              "en": "Label f_age"
+            },
+            "validation": {
+              "min": 0,
+              "max": 120.5,
+              "integer_only": true
+            }
+          },
+          {
+            "id": "f_email",
+            "type": "email",
+            "label": {
+              "en": "Label f_email"
+            }
+          },
+          {
+            "id": "f_phone",
+            "type": "phone",
+            "label": {
+              "en": "Label f_phone"
+            },
+            "validation": {
+              "country": "UA"
+            }
+          },
+          {
+            "id": "f_date",
+            "type": "date",
+            "label": {
+              "en": "Label f_date"
+            }
+          },
+          {
+            "id": "f_dept",
+            "type": "select",
+            "label": {
+              "en": "Label f_dept"
+            },
+            "options": [
+              {
+                "value": "o_hr",
+                "label": {
+                  "en": "HR",
+                  "ru": "Кадры"
+                }
+              },
+              "Sales"
+            ]
+          },
+          {
+            "id": "f_terms",
+            "type": "checkbox",
+            "label": {
+              "en": "Label f_terms"
+            },
+            "required": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "plain string texts, as the mini app stub writes them",
+      "schema": {
+        "fields": [
+          {
+            "id": "f1",
+            "type": "text",
+            "label": "Full name"
+          }
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "no field list",
+      "schema": {},
+      "error": {
+        "code": "fields_missing",
+        "field": null,
+        "attribute": null
+      }
+    },
+    {
+      "name": "an empty field list",
+      "schema": {
+        "fields": []
+      },
+      "error": {
+        "code": "fields_missing",
+        "field": null,
+        "attribute": null
+      }
+    },
+    {
+      "name": "a field that is not an object",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "text",
+            "label": {
+              "en": "Label a"
+            }
+          },
+          "b"
+        ]
+      },
+      "error": {
+        "code": "field_not_object",
+        "field": 1,
+        "attribute": null
+      }
+    },
+    {
+      "name": "a field id with a dot",
+      "schema": {
+        "fields": [
+          {
+            "id": "a.b",
+            "type": "text",
+            "label": {
+              "en": "Label a.b"
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "id_invalid",
+        "field": 0,
+        "attribute": "id"
+      }
+    },
+    {
+      "name": "a field id of digits only",
+      "schema": {
+        "fields": [
+          {
+            "id": "123",
+            "type": "text",
+            "label": {
+              "en": "Label 123"
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "id_invalid",
+        "field": 0,
+        "attribute": "id"
+      }
+    },
+    {
+      "name": "a repeated field id",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "text",
+            "label": {
+              "en": "Label a"
+            }
+          },
+          {
+            "id": "b",
+            "type": "text",
+            "label": {
+              "en": "Label b"
+            }
+          },
+          {
+            "id": "a",
+            "type": "text",
+            "label": {
+              "en": "Label a"
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "id_duplicate",
+        "field": 2,
+        "attribute": "id"
+      }
+    },
+    {
+      "name": "an unknown type",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "file",
+            "label": {
+              "en": "Label a"
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "type_unknown",
+        "field": 0,
+        "attribute": "type"
+      }
+    },
+    {
+      "name": "required that is not a boolean",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "text",
+            "label": {
+              "en": "Label a"
+            },
+            "required": "yes"
+          }
+        ]
+      },
+      "error": {
+        "code": "required_not_bool",
+        "field": 0,
+        "attribute": "required"
+      }
+    },
+    {
+      "name": "validation that is not an object",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "text",
+            "label": {
+              "en": "Label a"
+            },
+            "validation": "strict"
+          }
+        ]
+      },
+      "error": {
+        "code": "validation_not_object",
+        "field": 0,
+        "attribute": "validation"
+      }
+    },
+    {
+      "name": "a negative length",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "text",
+            "label": {
+              "en": "Label a"
+            },
+            "validation": {
+              "min_length": -1
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.min_length"
+      }
+    },
+    {
+      "name": "a length that is not whole",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "text",
+            "label": {
+              "en": "Label a"
+            },
+            "validation": {
+              "max_length": 2.5
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.max_length"
+      }
+    },
+    {
+      "name": "a minimum that is not a number",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "number",
+            "label": {
+              "en": "Label a"
+            },
+            "validation": {
+              "min": "5"
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.min"
+      }
+    },
+    {
+      "name": "integer_only that is not a boolean",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "number",
+            "label": {
+              "en": "Label a"
+            },
+            "validation": {
+              "integer_only": 1
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.integer_only"
+      }
+    },
+    {
+      "name": "a country in lower case",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "phone",
+            "label": {
+              "en": "Label a"
+            },
+            "validation": {
+              "country": "ua"
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.country"
+      }
+    },
+    {
+      "name": "an empty pattern",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "text",
+            "label": {
+              "en": "Label a"
+            },
+            "validation": {
+              "pattern": ""
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.pattern"
+      }
+    },
+    {
+      "name": "a pattern that is not a valid PCRE",
+      "serverOnly": true,
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "text",
+            "label": {
+              "en": "Label a"
+            },
+            "validation": {
+              "pattern": "/[a-z/"
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.pattern"
+      }
+    },
+    {
+      "name": "a select without options",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "select",
+            "label": {
+              "en": "Label a"
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "options_missing",
+        "field": 0,
+        "attribute": "options"
+      }
+    },
+    {
+      "name": "a select with an empty option list",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "select",
+            "label": {
+              "en": "Label a"
+            },
+            "options": []
+          }
+        ]
+      },
+      "error": {
+        "code": "options_missing",
+        "field": 0,
+        "attribute": "options"
+      }
+    },
+    {
+      "name": "an option without a value",
+      "schema": {
+        "fields": [
+          {
+            "id": "a",
+            "type": "select",
+            "label": {
+              "en": "Label a"
+            },
+            "options": [
+              {
+                "value": "x",
+                "label": {
+                  "en": "X"
+                }
+              },
+              {
+                "value": "",
+                "label": {
+                  "en": "Y"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "error": {
+        "code": "option_value_missing",
+        "field": 0,
+        "attribute": "options.1.value"
+      }
+    },
+    {
+      "name": "a repeated option value",
+      "schema": {
+        "fields": [
+          {
+            "id": "z",
+            "type": "text",
+            "label": {
+              "en": "Label z"
+            }
+          },
+          {
+            "id": "a",
+            "type": "select",
+            "label": {
+              "en": "Label a"
+            },
+            "options": [
+              {
+                "value": "x",
+                "label": {
+                  "en": "X"
+                }
+              },
+              {
+                "value": "x",
+                "label": {
+                  "en": "Y"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "error": {
+        "code": "option_value_duplicate",
+        "field": 1,
+        "attribute": "options.1.value"
+      }
+    }
+  ]
+}

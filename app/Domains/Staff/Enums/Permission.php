@@ -36,6 +36,11 @@ enum Permission: string
     case ViewMedia             = 'view_media';
     case ManageMedia           = 'manage_media';
 
+    /**
+     * Opens an assistant's forms: create, edit and delete the forms its flows send to collect several answers at once.
+     */
+    case ManageForms = 'manage_forms';
+
     // ── Users / Roles group ───────────────────────────────────────────────────
     case ManageUsers = 'manage_users';
     case ManageRoles = 'manage_roles';
@@ -223,7 +228,8 @@ enum Permission: string
             self::ManageBroadcast,
             self::ManageRag,
             self::ViewMedia,
-            self::ManageMedia => 'content',
+            self::ManageMedia,
+            self::ManageForms => 'content',
 
             self::ViewContacts,
             self::ManageContacts => 'contacts',

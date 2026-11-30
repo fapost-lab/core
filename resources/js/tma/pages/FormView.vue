@@ -3,7 +3,7 @@ import {computed, onMounted, onUnmounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
 import {useTelegram} from '@tma/composables/useTelegram'
 import {useForm} from '@tma/composables/useForm'
-import TmaFormRenderer from '@tma/components/TmaFormRenderer.vue'
+import FormRenderer from '@shared/forms/FormRenderer.vue'
 
 const route = useRoute()
 const telegram = useTelegram()
@@ -76,9 +76,13 @@ onUnmounted(() => {
 
         <template v-else-if="definition">
             <h1 class="mb-6 text-lg font-semibold text-gray-800">{{ definition.title }}</h1>
-            <TmaFormRenderer
+            <!-- The contact's language reaches the mini app with the real schema (phase 2); until then a text shows its first language. -->
+            <FormRenderer
                 v-model:answers="answers"
                 :fields="definition.fields"
+                language=""
+                base-language=""
+                select-placeholder="Select..."
             />
             <p
                 v-if="hasAttemptedSubmit && !isValid && canSubmit"

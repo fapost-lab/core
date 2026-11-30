@@ -128,9 +128,9 @@ broken.
 
 - **Check authorization through policies against the `Permission` enum.** This is the pattern in
   every domain; tenant API token surfaces are the exception (see the token rule below). Review only.
-  The enum has 32 cases in eight groups (assistants, content, users, contacts, conversations,
+  The enum has 33 cases in eight groups (assistants, content, users, contacts, conversations,
   analytics, system, automations), the deprecated `ManageFlow` included; the policies are `AssistantPolicy`, `ChannelPolicy`, `ContactPolicy`,
-  `ContactGroupPolicy`, `ConversationPolicy`, `CredentialPolicy`, the Flow policies (`FlowDraftPolicy`,
+  `ContactGroupPolicy`, `ConversationPolicy`, `CredentialPolicy`, `FormPolicy`, the Flow policies (`FlowDraftPolicy`,
   `FlowGroupPolicy`, `FlowLogPolicy`, `FlowSessionPolicy`), `MediaFilePolicy`, `MediaFolderPolicy`,
   `RolePolicy` and `UserPolicy`.
 - **The sensitive permission set lives in `Permission::isSensitive()`** (`RotateChannelToken`,

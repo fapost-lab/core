@@ -48,6 +48,7 @@ use App\Http\Controllers\Console\FlowGroupController;
 use App\Http\Controllers\Console\FlowLogController;
 use App\Http\Controllers\Console\FlowSessionController;
 use App\Http\Controllers\Console\FlowTemplateController;
+use App\Http\Controllers\Console\FormController;
 use App\Http\Controllers\Console\LocaleController;
 use App\Http\Controllers\Console\NotificationController;
 use App\Http\Controllers\Console\TranslationController;
@@ -293,6 +294,11 @@ Route::domain(TenantHost::panelDomain())->group(function (): void {
         Route::post('assistant/{assistant}/flow-templates', [FlowTemplateController::class, 'store'])->name('console.flow-templates.store');
         Route::delete('assistant/{assistant}/flow-templates', [FlowTemplateController::class, 'destroyMany'])->name('console.flow-templates.destroy-many');
         Route::delete('assistant/{assistant}/flow-templates/{record}', [FlowTemplateController::class, 'destroy'])->name('console.flow-templates.destroy');
+
+        // Forms an assistant's flows send. Their fields are edited in the builder (`builder.forms.show`): creating one ends there.
+        Route::get('assistant/{assistant}/forms', [FormController::class, 'index'])->name('console.forms.index');
+        Route::post('assistant/{assistant}/forms', [FormController::class, 'store'])->name('console.forms.store');
+        Route::delete('assistant/{assistant}/forms/{record}', [FormController::class, 'destroy'])->name('console.forms.destroy');
 
         // Broadcasts reach real people. `send` carries the revision the person confirmed and starts a draft at most once;
         // `cancel` and `delete` are conditional on the status; `reach` is a read, throttled because each call counts in the database.

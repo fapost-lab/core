@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Forms\Services;
+
+use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
+use App\Domains\Audit\Contracts\AuditTrailInterface;
+use App\Domains\Audit\DTOs\AuditChanges;
+use App\Domains\Audit\DTOs\AuditRecord;
+use App\Domains\Audit\Enums\AuditAction;
+use App\Domains\Forms\Exceptions\StaleFormVersionException;
+use App\Domains\Forms\Models\Form;
+use App\Domains\Forms\Repositories\FormRepository;
+use App\Domains\Forms\Validation\FormFieldType;
+use App\Domains\Forms\Validation\FormSchemaRules;
+use App\Domains\Forms\Validation\InvalidFormSchemaException;
+use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
+
+/**
+ * The forms of an assistant as the console and the builder's schema editor write them: create, save, delete, each recorded in
+ * the audit log (the name as a value, the schema as a marker).
+ *
+ * Every schema is checked by {@see FormSchemaRules} before it is written, whoever calls: a schema the server could not
+ * check answers against never becomes a version. Versions and snapshots are {@see FormRepository}'s.
+ */
+final readonly class FormAuthoringService
+{
+    /**
+     * @param  ConnectionResolverInterface  $db  asked for the default connection at the moment of writing, never
+     *                                           captured: a tenant switch after construction moves it
+     */
+    public function __construct(
+        private FormRepository $forms,
+        private CurrentAssistantInterface $assistant,
+        private AuditTrailInterface $audit,
+        private ConnectionResolverInterface $db,
+    ) {
+    }
+
+    /**
+     * The schema a new form starts with: one optional text field, its label in the base language. A form needs a field
+     * to be a valid schema, and the editor opens on it.
+     *
+     * @return array{fields: list<array<string, mixed>>}
+     */
+    public static function starterSchema(string $baseLanguage, string $label): array
+    {
+        return ['fields' => [[
+            'id'       => self::newFieldId(),
+            'type'     => FormFieldType::Text->value,
+            'label'    => [$baseLanguage => $label],
+            'required' => false,
+        ]]];
+    }
+
+    /**
+     * A field id as the editor makes them: `f_` and eight lowercase letters or digits. Never shown and never edited:
+     * answers are keyed by it across versions.
+     */
+    public static function newFieldId(): string
+    {
+        return 'f_' . mb_strtolower(Str::random(8));
+    }
+
+    /**
+     * @return Builder<Form>
+     */
+    public function query(): Builder
+    {
+        return $this->forms->queryForAssistant($this->assistantId());
+    }
+
+    /**
+     * @throws ModelNotFoundException when the id is not a form of the current assistant
+     */
+    public function findForAssistant(string $id): Form
+    {
+        $form = Str::isUuid($id) ? $this->forms->findForAssistant($id, $this->assistantId()) : null;
+
+        if (null === $form) {
+            throw (new ModelNotFoundException())->setModel(Form::class, [$id]);
+        }
+
+        return $form->setRelation('assistant', $this->assistant->get());
+    }
+
+    /**
+     * A form of the current tenant, whichever assistant owns it, with that assistant loaded for the policy: the builder
+     * opens a form by its id alone, with no assistant in the URL.
+     *
+     * @throws ModelNotFoundException when the id is not a form of the current tenant
+     */
+    public function findInTenant(string $id): Form
+    {
+        return $this->forms->findInTenant($id) ?? throw (new ModelNotFoundException())->setModel(Form::class, [$id]);
+    }
+
+    /**
+     * An unsaved form of the current assistant, to ask the policy about abilities that need a record when only the
+     * screen's own answer is wanted. The policy looks at the record's assistant, so it is set.
+     */
+    public function abilityProbe(): Form
+    {
+        return new Form()->setRelation('assistant', $this->assistant->get());
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $schema
+     *
+     * @throws InvalidFormSchemaException
+     */
+    public function create(string $name, array $schema): Form
+    {
+        FormSchemaRules::fromSchema($schema);
+
+        return $this->db->connection()->transaction(function () use ($name, $schema): Form {
+            $form = $this->forms->create($this->assistantId(), $name, $schema);
+
+            $this->record(
+                AuditAction::FormCreated,
+                $form,
+                AuditChanges::created(['name' => $form->name, 'version' => $form->version])->merge(AuditChanges::markers(['schema'])),
+            );
+
+            return $form;
+        });
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $schema
+     *
+     * @throws InvalidFormSchemaException
+     * @throws StaleFormVersionException when someone saved the form after `$expectedVersion` was loaded
+     */
+    public function save(Form $form, string $name, array $schema, int $expectedVersion): Form
+    {
+        FormSchemaRules::fromSchema($schema);
+
+        return $this->db->connection()->transaction(function () use ($form, $name, $schema, $expectedVersion): Form {
+            $before = ['name' => $form->name, 'version' => $form->version];
+
+            $this->forms->save($form, $name, $schema, $expectedVersion);
+
+            $after   = ['name' => $form->name, 'version' => $form->version];
+            $changes = AuditChanges::between($before, $after, ['name', 'version']);
+
+            if ($after['version'] !== $before['version']) {
+                $changes = $changes->merge(AuditChanges::markers(['schema']));
+            }
+
+            if (!$changes->isEmpty()) {
+                $this->record(AuditAction::FormUpdated, $form, $changes);
+            }
+
+            return $form;
+        });
+    }
+
+    public function delete(Form $form): void
+    {
+        $this->db->connection()->transaction(function () use ($form): void {
+            $this->forms->delete($form);
+
+            $this->record(AuditAction::FormDeleted, $form);
+        });
+    }
+
+    private function record(AuditAction $action, Form $form, ?AuditChanges $changes = null): void
+    {
+        $this->audit->record(new AuditRecord(
+            action: $action,
+            subject: $form,
+            subjectLabel: $form->name,
+            assistantId: $form->assistant_id,
+            changes: $changes,
+        ));
+    }
+
+    private function assistantId(): string
+    {
+        return (string) $this->assistant->get()->getKey();
+    }
+}

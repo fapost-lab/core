@@ -46,8 +46,14 @@ broken.
   reachable. Why: the builder follows the console's light/dark choice (the shared pre-paint script
   in `resources/views/partials/theme-script.blade.php`), and a literal stays light in the dark
   theme. Enforced: `resources/js/builder/colors.test.ts`.
+  The form editor page (`pages/FormBuilder/*`) takes the kit's stylesheet instead (`ui.css`, chosen per page in
+  `builder.blade.php`, never together with `builder.css`) and draws with kit tokens; its one exception is the frame of
+  the contact preview, which keeps the shared renderer's own light palette (`resources/js/shared/forms`), as the contact
+  sees it (`adr-20261130-forms-own-schema-editor`).
 
-- **Every builder route authorizes through `FlowDraftPolicy`:** a flow's own endpoints check
+- **Every builder route authorizes through `FlowDraftPolicy`, the form editor's through `FormPolicy`:** `builder.forms.*`
+  finds the form within the tenant and asks `update` on it (`ManageForms` and access to the form's assistant;
+  `BuilderFormEditorTest`). A flow's own endpoints check
   `view`, `update` or `publish` on its draft (which includes access to the draft's assistant);
   option lists, the `call` test and the person's builder mode (`PUT /builder/preferences`) check the flow-draft permission. The credential list, and a `call` test that names a
   credential, also ask `CredentialPolicy::use` (`UseCredentials`); publishing also asks `publishChanges`, and a

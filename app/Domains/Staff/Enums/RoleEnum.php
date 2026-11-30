@@ -64,6 +64,7 @@ enum RoleEnum: string
                 Permission::ManageRag,
                 Permission::ManageMedia,
                 Permission::ViewMedia,
+                Permission::ManageForms,
                 // Contacts
                 Permission::ViewContacts,
                 // Inbox — this role already reaches every contact through
