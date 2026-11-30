@@ -36,14 +36,14 @@ Goal: what the Solutions in flight hit is fixed where it belongs. Done when: eac
 UI-contract change or a written-down decision not to close it, and a Solution installs from the
 published packages into a clean environment as it did against the development symlinks.
 
-- [ ] `solution-gap-record` — The gap record — one place where every missing contract, workaround and consulted Core
+- [x] `solution-gap-record` — The gap record — one place where every missing contract, workaround and consulted Core
       source file is written down by the task that hit it, which step 7 can be written from
       (after: nothing — it starts with the next gap a Solution hits)
 - [ ] fog: the contract additions — what the gaps call for, made in the Foundation repository and the UI
       extension contract, consumed by the Solutions from the published packages rather than the
       development symlinks (after: the gap record — an addition nobody recorded a need for is a
       guess)
-- [ ] `solution-published-install` — An install from the published channel — a Solution installed from Packagist and the
+- [x] `solution-published-install` — An install from the published channel — a Solution installed from Packagist and the
       published `@fapost/ui` into a clean environment, with no `dev:link`, in CI (after: the
       derived-image recipe — the clean environment it installs into)
 
@@ -53,7 +53,7 @@ Goal: a developer starts a Solution in one command, on a template as current as 
 the command generates a package that installs into Core and passes its own tests, and Core's CI
 proves it on every run.
 
-- [ ] `solution-scaffold-command` — The generator command — a Solution package with what Hello World proves (manifest, an
+- [x] `solution-scaffold-command` — The generator command — a Solution package with what Hello World proves (manifest, an
       action, a prebuilt console page, the Vite preset, tests and CI), installed through the
       overlay (after: the development loop — the generated package comes with it set up)
 - [ ] `solution-scaffold-ci` — The scaffold in Core's CI — Core's CI generates, installs and tests a fresh package on every
