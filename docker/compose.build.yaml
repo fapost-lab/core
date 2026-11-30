@@ -12,8 +12,9 @@
 # pull_policy set to always. Splitting the two is what makes pulling the default
 # and building an explicit choice.
 #
-# Build locally when you ship Solutions or Plugins of your own — those are
-# Composer packages, so they have to be inside the application image.
+# Build locally when you change Core itself. Solutions and Plugins of your own go
+# into images built from the published ones instead, which needs no clone:
+# https://docs.fapost.in/self-hosting/docker-compose#adding-solutions-to-the-published-images
 
 services:
   app:

@@ -398,41 +398,16 @@ code 1 when the manifest is wrong. See [The Solution manifest](/extending/soluti
 
 ### In an image built from Core
 
-An image that adds an extension on top of the Core image runs the script directly:
-passing `--no-scripts` to `composer overlay` would disable the `overlay` script
-itself, because Composer scans all raw arguments. The Core image removes Composer
-and runs as `www-data`, so switch to `root` for the build step, copy Composer back,
-and hand the results back to `www-data`:
-
-```dockerfile
-FROM ghcr.io/fapost-lab/core:<version>
-
-USER root
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-COPY --chown=www-data:www-data composer.overlay.json ./
-
-RUN --mount=type=secret,id=composer_auth,required=true \
-    export COMPOSER_AUTH="$(cat /run/secrets/composer_auth)" COMPOSER_CACHE_DIR=/tmp/composer-cache \
-    && php tools/composer-overlay.php --require-overlay -- --no-dev --no-scripts --optimize-autoloader \
-    && COMPOSER=composer.local.json composer run-script post-autoload-dump --no-interaction \
-    && chown -R www-data:www-data bootstrap/cache composer.local.json composer.local.lock \
-    && rm -rf /tmp/composer-cache /usr/bin/composer
-USER www-data
-
-# Fail the build when a Solution's manifest is wrong; needs no database.
-RUN php artisan platform:update --validate-only
-```
-
-`post-autoload-dump` runs package discovery, so a Plugin's service provider is found. A
-Solution's provider is not: Core boots it from the manifest, and only when the manifest is valid.
-`vendor/` already belongs to `www-data` in the Core image, so the example re-owns only the files the
-build step created; re-owning `vendor/` would copy all of it into a new layer. A private package
-repository needs Composer credentials at build time; pass them as a build secret, never as a file
-copied into the image. The mount is `required=true` so the build fails instead of resolving without
-credentials, and Composer's cache lives in a temporary directory removed in the same `RUN`, so
-neither the credentials nor the cache reach a layer. Build with
-`docker build --secret id=composer_auth,src=auth.json .`, where `auth.json` holds the
-`COMPOSER_AUTH` JSON.
+An installation on the Docker images adds extensions in images built from the published ones; the
+recipe, a Dockerfile and a Compose override, is
+[Adding Solutions to the published images](/self-hosting/docker-compose#adding-solutions-to-the-published-images).
+It runs the script directly rather than `composer overlay`: passing `--no-scripts` to `composer overlay`
+would disable the `overlay` script itself, because Composer scans all raw arguments. Package discovery
+(`post-autoload-dump`) then finds a Plugin's service provider; a Solution's provider is not found there:
+Core boots it from the manifest, and only when the manifest is valid. The build ends with
+`php artisan solutions:publish`, which checks the manifests as `platform:update --validate-only` does,
+fails the build on a problem, and publishes the console UI from `dist/` without a database, so a
+Solution needs no Node step in the image.
 
 ## Publish a new version
 

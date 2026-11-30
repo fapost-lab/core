@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domains\Solution\Services;
 
+use App\Domains\Solution\DTO\ExtensionDiscovery;
 use App\Domains\Solution\DTO\InstalledSolution;
 use App\Domains\Solution\DTO\SolutionUiBundle;
+use App\Domains\Solution\DTO\SolutionUiSource;
+use RuntimeException;
 
 /**
  * The console UI bundles of the installed Solutions that are published under `public/solutions/`, whatever the
@@ -50,6 +53,27 @@ final class PublishedSolutionUi
     public function find(string $solutionId): ?SolutionUiBundle
     {
         return $this->all()[$solutionId] ?? null;
+    }
+
+    /**
+     * Publishes the checked bundles, then caches the catalog with what is published: the last step of `platform:update`
+     * and of `solutions:publish`.
+     *
+     * @param  array<string, SolutionUiSource>  $sources  as {@see SolutionUiPublisher::check()} returned them
+     *
+     * @return list<SolutionUiBundle> the bundles this run published
+     *
+     * @throws RuntimeException when a bundle cannot be copied
+     */
+    public function publishAndCache(array $sources, ExtensionDiscovery $all): array
+    {
+        $bundles  = $this->publisher->publish($sources);
+        $computed = $this->compute($all->solutions->valid);
+
+        $this->cache->write($all->solutions, array_values($computed['bundles']), $computed['watched'], $all->connectors);
+        $this->bundles = null;
+
+        return $bundles;
     }
 
     /**
