@@ -9,8 +9,8 @@ paths:
   - app/Domains/Flow/Services/FlowSessionPersister.php
 source: docs/platform/architecture/adr/10-state-writer-semantics.md
 summary: Flow state write semantics and optimistic retry; its D-4 is superseded by ADR-0002
-source_hash: 695898dafd59d56aa6bb5ba52ffb35c8dea7932a
-reviewed_at: 2026-11-25
+source_hash: 1aebc37ab766a1182ddae6d6da34edba3f7b48ce
+reviewed_at: 2026-11-30
 ---
 # ADR-10 — State Writer Semantics
 
