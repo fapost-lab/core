@@ -13,7 +13,7 @@ use App\Domains\Solution\DTO\SolutionUiBundle;
  *
  * Read from {@see SolutionCache} when it is fresh; otherwise worked out from the files: the Solution's `fapost-ui.json`
  * holds up and the directory of its hash exists. A Solution whose build changed since the last `platform:update` is
- * therefore not published until the next one. Depends on the image alone, so a process may keep it.
+ * therefore not published until the next one, or until `solutions:watch` publishes it on a development machine. Depends on the image alone, so a process may keep it.
  */
 final class PublishedSolutionUi
 {

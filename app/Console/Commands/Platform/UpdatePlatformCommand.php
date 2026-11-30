@@ -110,14 +110,7 @@ final class UpdatePlatformCommand extends Command
         // activation screen (adr-20261014-solution-console-ui, Stability).
         foreach ($ui['sources'] as $source) {
             foreach (null === $source->bundle ? [] : $compatibility->mismatches($source->bundle) as $mismatch) {
-                $this->components->warn(sprintf(
-                    '%s: console UI is built for %s %s%s, this platform ships %s; the Solution cannot be activated until it is rebuilt.',
-                    $source->solutionId,
-                    $mismatch->component,
-                    $mismatch->required,
-                    $mismatch->unreadable ? ' (a range that cannot be read)' : '',
-                    $mismatch->provided,
-                ));
+                $this->components->warn($mismatch->line($source->solutionId) . '; the Solution cannot be activated until it is rebuilt.');
             }
         }
 
