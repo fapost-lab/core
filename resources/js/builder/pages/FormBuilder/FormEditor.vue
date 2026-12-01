@@ -38,7 +38,7 @@ const base = computed(() => props.languages.find((language) => language.isBase)?
 const multilingual = computed(() => props.languages.length > 1)
 
 /** The schema's free-form validation values are not form data to Inertia's types, though they travel as JSON. */
-const form = useForm(stateFrom(props.form) as never) as unknown as InertiaForm<EditorState>
+const form = useForm(stateFrom(props.form, base.value) as never) as unknown as InertiaForm<EditorState>
 
 const tab = ref<'fields' | 'translations'>('fields')
 const selectedId = ref<string | null>(form.schema.fields[0]?.id ?? null)
@@ -79,7 +79,7 @@ function save(): void {
     form.put(props.urls.save, {
         preserveScroll: true,
         onSuccess: () => {
-            applySaved(form, page.props.form as unknown as FormRecord)
+            applySaved(form, page.props.form as unknown as FormRecord, base.value)
             form.defaults()
             form.clearErrors()
 
