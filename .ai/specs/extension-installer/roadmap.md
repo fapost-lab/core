@@ -16,6 +16,8 @@ and a fixture Solution's migration runs in exactly the tenants that activated it
 - [x] `solution-tenant-migrations` — Solution migrations on activation — expand-only, applied in a tenant's schema when it activates
       the Solution and on upgrade only where activated; declared in the manifest (`extra.fapost.migrations`),
       so the `registerMigrations` ban stays (#369)
+- [ ] fog: Cross-Solution migration conflicts — caught by a linter in CI or by a check at platform:update (from solution-activation-lifecycle)
+- [ ] fog: Role and permission names from two Solutions colliding — namespaced by Solution, or rejected at registration (from solution-activation-lifecycle)
 
 ## Phase 2 — Upgrade FaPost from the admin
 
@@ -42,6 +44,7 @@ Solution in the catalogue, installs it, and activates it for a tenant.
       "deactivate and upgrade" (after: Upgrade screen — the ticket flow exists)
 - [ ] Flow templates from the catalogue — imported as data, no agent and no rebuild (after: Catalogue
       screen — where they are found)
+- [ ] fog: A Solution's tables when it is deactivated or removed — kept, or soft-deleted (from solution-activation-lifecycle)
 
 ## Phase 4 — Licences
 
