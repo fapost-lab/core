@@ -44,6 +44,7 @@ Solution in the catalogue, installs it, and activates it for a tenant.
       "deactivate and upgrade" (after: Upgrade screen — the ticket flow exists)
 - [ ] Flow templates from the catalogue — imported as data, no agent and no rebuild (after: Catalogue
       screen — where they are found)
+- [ ] fog: A Solution's tables when it is deactivated or removed — kept, or soft-deleted (from solution-activation-lifecycle)
 
 ## Phase 4 — Licences
 
