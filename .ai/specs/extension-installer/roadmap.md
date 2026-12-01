@@ -17,6 +17,7 @@ and a fixture Solution's migration runs in exactly the tenants that activated it
       the Solution and on upgrade only where activated; declared in the manifest (`extra.fapost.migrations`),
       so the `registerMigrations` ban stays (#369)
 - [ ] fog: Cross-Solution migration conflicts — caught by a linter in CI or by a check at platform:update (from solution-activation-lifecycle)
+- [ ] fog: Role and permission names from two Solutions colliding — namespaced by Solution, or rejected at registration (from solution-activation-lifecycle)
 
 ## Phase 2 — Upgrade FaPost from the admin
 
