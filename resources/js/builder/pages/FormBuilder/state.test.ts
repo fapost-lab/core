@@ -22,19 +22,37 @@ function save(sent: EditorState, stored: FormRecord): FormRecord {
 
 describe('stateFrom', () => {
     it('copies the form so editing does not touch the props', () => {
-        const state = stateFrom(record)
+        const state = stateFrom(record, 'en')
 
         state.schema.fields[0].label = { en: 'Changed' }
 
         expect(record.schema.fields[0].label).toEqual({ en: 'Name' })
     })
+
+    it('turns plain-string texts and options into the base language\'s, and keeps maps as they are', () => {
+        const state = stateFrom({
+            ...record,
+            schema: { fields: [
+                { id: 'f_a', type: 'text', label: 'Name', placeholder: 'Your name' },
+                { id: 'f_b', type: 'select', label: { en: 'Plan', ru: 'Тариф' }, options: ['basic', { value: 'pro', label: 'Pro' }, { value: 'max', label: { en: 'Max' } }] },
+            ] },
+        }, 'en')
+
+        expect(state.schema.fields[0]).toEqual({ id: 'f_a', type: 'text', label: { en: 'Name' }, placeholder: { en: 'Your name' } })
+        expect(state.schema.fields[1].label).toEqual({ en: 'Plan', ru: 'Тариф' })
+        expect(state.schema.fields[1].options).toEqual([
+            { value: 'basic', label: { en: 'basic' } },
+            { value: 'pro', label: { en: 'Pro' } },
+            { value: 'max', label: { en: 'Max' } },
+        ])
+    })
 })
 
 describe('applySaved', () => {
     it('takes the fresh version, name and schema into the editor', () => {
-        const editor = stateFrom(record)
+        const editor = stateFrom(record, 'en')
 
-        applySaved(editor, { ...record, name: 'Intake 2', version: 4, schema: { fields: [{ id: 'f_a', type: 'text', label: { en: 'Name' }, required: false }] } })
+        applySaved(editor, { ...record, name: 'Intake 2', version: 4, schema: { fields: [{ id: 'f_a', type: 'text', label: { en: 'Name' }, required: false }] } }, 'en')
 
         expect(editor.version).toBe(4)
         expect(editor.name).toBe('Intake 2')
@@ -43,22 +61,22 @@ describe('applySaved', () => {
 
     it('lets two saves in a row carry the version the first one produced', () => {
         let stored = record
-        const editor = stateFrom(record)
+        const editor = stateFrom(record, 'en')
 
         editor.schema.fields[0].label = { en: 'First' }
         stored = save(editor, stored)
-        applySaved(editor, stored)
+        applySaved(editor, stored, 'en')
         expect(editor.version).toBe(4)
 
         editor.schema.fields[0].label = { en: 'Second' }
         expect(() => { stored = save(editor, stored) }).not.toThrow()
-        applySaved(editor, stored)
+        applySaved(editor, stored, 'en')
         expect(editor.version).toBe(5)
     })
 
     it('would be refused as stale without it', () => {
         let stored = record
-        const editor = stateFrom(record)
+        const editor = stateFrom(record, 'en')
 
         editor.schema.fields[0].label = { en: 'First' }
         stored = save(editor, stored)

@@ -7,7 +7,7 @@ namespace App\Domains\Forms\Validation;
 /**
  * The kinds of field a form schema may hold, and so the kinds of answer the server checks. Each case describes itself
  * once — the constraints it reads, whether it has options or a placeholder, how it is typed in — and the server's
- * schema check, the console's schema editor and the renderer all read that description.
+ * schema check, the builder's form editor and the renderer all read that description.
  *
  * `text`, `select` and `checkbox` are the mini app renderer's own; `number`, `email`, `phone` and `date` are the textual
  * kinds an `input` node already accepts, carried over by name (Forms does not depend on Flow, so the enum is not
