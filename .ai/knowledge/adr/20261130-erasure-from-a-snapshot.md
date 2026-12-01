@@ -47,7 +47,10 @@ asynchronous work could read them, and message volume rules out a synchronous de
 - **Deleting an assistant deletes all its sessions, contactless automation runs included, with their history, logs and
   input-node media.** This supersedes the part of `adr-20261118-contactless-runs-in-flow-sessions` that let a run's
   history outlive its assistant (`assistant_id` `nullOnDelete` stays as the schema's fallback, but the erasure removes
-  those rows). Owner decision at the gate: an orphaned session keeps contact variables nobody can reach or delete.
+  those rows). Amended there: the Decision line "a run's history outlives its assistant" and the Consequences line
+  "Conversation sessions of a deleted assistant stay with `assistant_id = null`". Owner decision at the gate
+  (2026-11-30): an orphaned session keeps contact variables nobody can reach or delete; the owner confirmed this
+  amendment of the accepted ADR explicitly on 2026-12-01.
 - A channel's erasure removes only its threads' messages and media; sessions belong to contact × assistant.
 - Late writers: `appendMessage` inserts and bumps the thread in one transaction and keeps nothing when the thread is
   gone; the persist job drops an entry whose owner is gone without retry or text in logs; the fetch job discards a file

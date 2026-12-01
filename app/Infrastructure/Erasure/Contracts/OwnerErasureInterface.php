@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Erasure\Contracts;
 
-use App\Infrastructure\Erasure\DataErasure;
 use App\Infrastructure\Erasure\ErasureOwner;
 
 /**
@@ -16,5 +15,8 @@ use App\Infrastructure\Erasure\ErasureOwner;
  */
 interface OwnerErasureInterface
 {
-    public function begin(ErasureOwner $owner, ?string $staffUserId): DataErasure;
+    /**
+     * @return string the id of the erasure it recorded
+     */
+    public function begin(ErasureOwner $owner, ?string $staffUserId): string;
 }

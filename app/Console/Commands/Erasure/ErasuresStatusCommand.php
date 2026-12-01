@@ -11,8 +11,9 @@ use Illuminate\Console\Command;
 use Throwable;
 
 /**
- * Lists the erasures of deleted owners, newest first: the owner's type and bare id, the state, the step the job is at,
- * what it erased and the class of the last failure. Shows nothing that identifies a person.
+ * Lists the erasures of deleted owners, newest first: the erasure's id (what `erasures:resume --id` takes), the owner's
+ * type and bare id, the state, the step the job is at, what it erased and the class of the last failure. Shows nothing
+ * that identifies a person.
  */
 final class ErasuresStatusCommand extends Command
 {
@@ -62,7 +63,7 @@ final class ErasuresStatusCommand extends Command
             $this->line($tenant->getSlug() . ': ' . count($rows) . ' erasure(s)');
 
             if ([] !== $rows) {
-                $this->table(['Owner', 'Owner id', 'Status', 'Step', 'Counts', 'Attempts', 'Last error'], $rows);
+                $this->table(['Erasure id', 'Owner', 'Owner id', 'Status', 'Step', 'Counts', 'Attempts', 'Last error'], $rows);
             }
         }
 
@@ -79,6 +80,7 @@ final class ErasuresStatusCommand extends Command
             ->limit($limit)
             ->get()
             ->map(static fn (DataErasure $erasure): array => [
+                (string) $erasure->getKey(),
                 $erasure->owner_type->value,
                 $erasure->owner_id,
                 $erasure->status->value,

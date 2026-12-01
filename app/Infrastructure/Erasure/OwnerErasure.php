@@ -44,7 +44,7 @@ final readonly class OwnerErasure implements OwnerErasureInterface
     ) {
     }
 
-    public function begin(ErasureOwner $owner, ?string $staffUserId): DataErasure
+    public function begin(ErasureOwner $owner, ?string $staffUserId): string
     {
         $connection = $this->database->connection();
 
@@ -87,7 +87,7 @@ final readonly class OwnerErasure implements OwnerErasureInterface
 
         EraseOwnerDataJob::dispatch($tenantId, (string) $erasure->getKey())->afterCommit();
 
-        return $erasure;
+        return (string) $erasure->getKey();
     }
 
     /**

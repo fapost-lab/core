@@ -145,7 +145,7 @@ Deleting a contact, assistant or channel erases its conversations, files and ses
 | Command | Does |
 |---|---|
 | `erasures:resume` | Queue again every unfinished erasure that made no progress for 15 minutes (failed ones included, until they give up after 10 attempts). Scheduled every 15 minutes. `--tenant=<slug>` limits it to one tenant; `--id=<erasure id>` queues that one erasure whatever its state |
-| `erasures:status` | List the erasures of every active tenant (or of `--tenant=<slug>`): owner type, state, step, counts and attempts, ids and numbers only. `--limit` caps the rows per tenant (default 50) |
+| `erasures:status` | List the erasures of every active tenant (or of `--tenant=<slug>`): erasure id (what `erasures:resume --id` takes), owner type and id, state, step, counts, attempts and the last error class, ids and numbers only. `--limit` caps the rows per tenant (default 50) |
 
 ## Automation run retention
 

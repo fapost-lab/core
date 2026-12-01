@@ -135,6 +135,7 @@ final class ConsoleRouteInterceptionTest extends FeatureTestCase
             'channel destroy'            => ['console.channels.destroy', ChannelController::class, 'destroy', 'DELETE', 'assistant/{assistant}/channels/{record}'],
             'contact tags'               => ['console.contacts.tags', ContactController::class, 'updateTags', 'PUT', 'assistant/{assistant}/contacts/{record}/tags'],
             'contact groups'             => ['console.contacts.groups', ContactController::class, 'updateGroups', 'PUT', 'assistant/{assistant}/contacts/{record}/groups'],
+            'contact destroy'            => ['console.contacts.destroy', ContactController::class, 'destroy', 'DELETE', 'assistant/{assistant}/contacts/{record}'],
             'flow group store'           => ['console.flow-groups.store', FlowGroupController::class, 'store', 'POST', 'assistant/{assistant}/flow-groups'],
             'flow group store inline'    => ['console.flow-groups.store-inline', FlowGroupController::class, 'storeInline', 'POST', 'assistant/{assistant}/flow-groups/inline'],
             'flow group update'          => ['console.flow-groups.update', FlowGroupController::class, 'update', 'PUT', 'assistant/{assistant}/flow-groups/{record}'],

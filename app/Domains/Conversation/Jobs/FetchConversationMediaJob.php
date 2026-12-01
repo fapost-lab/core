@@ -100,7 +100,7 @@ final class FetchConversationMediaJob implements ShouldQueue
             return;
         }
 
-        foreach (MediaFile::query()->withTrashed()->whereIn('id', $ids)->get() as $file) {
+        foreach (MediaFile::query()->withTrashed()->where('tenant_id', $this->tenantId)->whereIn('id', $ids)->get() as $file) {
             try {
                 $media->forceDelete($file);
             } catch (Throwable $exception) {

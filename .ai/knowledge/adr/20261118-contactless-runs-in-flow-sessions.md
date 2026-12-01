@@ -27,7 +27,8 @@ assumed one. Task `flow-contactless-sessions` laid the base; later tasks (`flow-
 
 - Contactless runs are `flow_sessions` rows. `contact_id` is nullable and keeps `cascadeOnDelete`; `assistant_id` is
   nullable with `nullOnDelete`, so a run's history outlives its assistant — conversations included, which the cascade
-  used to erase.
+  used to erase. *Amended by `adr-20261130-erasure-from-a-snapshot` (owner confirmed 2026-12-01): the history no
+  longer outlives the assistant; deleting an assistant erases all its sessions, contactless runs included.*
 - `run_kind` (`conversation` | `automation`, default `conversation`) says what started the session; it is stated by
   the caller (`FlowRunOrigin`), not derived from the contact, because a later "start a flow for a contact" run is an
   automation with a contact and retention decides by kind. On PostgreSQL a CHECK keeps the values and another keeps a
@@ -60,5 +61,6 @@ assumed one. Task `flow-contactless-sessions` laid the base; later tasks (`flow-
 - Handlers that use `NodeExecutionContext::$contactId` directly get `null` on a contactless run; publish-time context
   checks (`flow-contact-context`) are what keep contact nodes out of contactless flows.
 - Conversation sessions of a deleted assistant stay with `assistant_id = null`. *Amended by
-  `adr-20261130-erasure-from-a-snapshot`: deleting an assistant now erases all its sessions, contactless runs included,
-  with their history and logs; `nullOnDelete` remains only as the schema's fallback.*
+  `adr-20261130-erasure-from-a-snapshot` (owner confirmed 2026-12-01): deleting an assistant now erases all its
+  sessions, contactless runs included, with their history and logs; `nullOnDelete` remains only as the schema's
+  fallback.*

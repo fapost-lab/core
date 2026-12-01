@@ -406,10 +406,11 @@ final class EraseOwnerDataJobTest extends ErasureTestCase
 
     public function test_status_lists_the_erasures_without_anything_but_ids_and_numbers(): void
     {
-        $this->plainErasure(ErasureStatus::Failed, now(), attempts: 2);
+        $erasure = $this->plainErasure(ErasureStatus::Failed, now(), attempts: 2);
 
         $this->artisan('erasures:status --tenant=main')
             ->expectsOutputToContain('1 erasure(s)')
+            ->expectsOutputToContain((string) $erasure->getKey())
             ->assertSuccessful();
     }
 
@@ -508,10 +509,10 @@ final class EraseOwnerDataJobTest extends ErasureTestCase
 
         /** @var DataErasure $erasure */
         $erasure = $this->inTenant(fn (): DataErasure => DB::transaction(function () use ($owner, $delete): DataErasure {
-            $erasure = $this->app->make(OwnerErasureInterface::class)->begin($owner, null);
+            $erasureId = $this->app->make(OwnerErasureInterface::class)->begin($owner, null);
             $delete();
 
-            return $erasure;
+            return DataErasure::query()->findOrFail($erasureId);
         }));
 
         Queue::assertPushed(EraseOwnerDataJob::class, 1);

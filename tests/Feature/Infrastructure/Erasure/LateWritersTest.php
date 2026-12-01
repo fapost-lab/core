@@ -24,6 +24,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * A writer that was queued before its owner was deleted must leave nothing behind when it runs after the erasure:
@@ -105,7 +106,7 @@ final class LateWritersTest extends ErasureTestCase
             $this->fail('Nothing may be downloaded for a message that no longer exists.');
         }));
 
-        $this->runFetch((string) $channel->getKey(), 'missing-message');
+        $this->runFetch((string) $channel->getKey(), (string) Str::uuid());
 
         $this->assertSame($before, MediaFile::query()->count());
     }

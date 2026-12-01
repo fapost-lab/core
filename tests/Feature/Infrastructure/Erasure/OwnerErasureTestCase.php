@@ -29,7 +29,8 @@ use Illuminate\Support\Str;
  */
 abstract class OwnerErasureTestCase extends ErasureTestCase
 {
-    private const string MEDIA_DIRECTORY = 'tenants/erasure-test';
+    /** @var string a folder of this test's own: `--parallel` runs other erasure tests that remove theirs meanwhile */
+    private string $mediaDirectory = '';
 
     /** @var array<string, string> media file id => the path of its bytes, kept because the blob row goes with the file */
     private array $paths = [];
@@ -37,6 +38,8 @@ abstract class OwnerErasureTestCase extends ErasureTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->mediaDirectory = 'tenants/erasure-test/' . Str::uuid();
 
         config(['erasure.settle_delay_minutes' => 0]);
 
@@ -59,7 +62,7 @@ abstract class OwnerErasureTestCase extends ErasureTestCase
 
     protected function tearDown(): void
     {
-        File::deleteDirectory(storage_path('app/' . self::MEDIA_DIRECTORY));
+        File::deleteDirectory(storage_path('app/' . $this->mediaDirectory));
 
         parent::tearDown();
     }
@@ -69,7 +72,7 @@ abstract class OwnerErasureTestCase extends ErasureTestCase
      */
     protected function blobOnDisk(): MediaBlob
     {
-        $path = self::MEDIA_DIRECTORY . '/' . Str::uuid() . '.jpg';
+        $path = $this->mediaDirectory . '/' . Str::uuid() . '.jpg';
 
         File::ensureDirectoryExists(dirname(storage_path('app/' . $path)));
         File::put(storage_path('app/' . $path), 'bytes');
