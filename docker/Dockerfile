@@ -19,7 +19,7 @@
 # latest 8.5.x. The check below refuses a base older than 8.5.12, the release
 # that fixed CVE-2026-109618 and CVE-2026-109619, so a stale cached layer cannot
 # ship a vulnerable runtime.
-FROM php:8.5-fpm-alpine AS base
+FROM php:8.6-fpm-alpine AS base
 
 RUN php -r 'exit(version_compare(PHP_VERSION, "8.5.12", "<") ? 1 : 0);' \
     || { echo "PHP $(php -r 'echo PHP_VERSION;') is older than 8.5.12" >&2; exit 1; }
