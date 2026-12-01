@@ -182,11 +182,13 @@ return [
     |
     | This value describes the maximum amount of memory the Horizon master
     | supervisor may consume before it is terminated and restarted. For
-    | configuring these limits on your workers, see the next section.
+    | configuring these limits on your workers, see the next section. The
+    | master loads every installed package (an overlay such as the SaaS shell
+    | brings Filament, Pulse and Telescope), and 64 MB no longer holds it.
     |
     */
 
-    'memory_limit' => 64,
+    'memory_limit' => 128,
 
     /*
     |--------------------------------------------------------------------------
