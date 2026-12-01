@@ -51,6 +51,11 @@ return [
             'updated' => 'Flow group updated',
             'deleted' => 'Flow group deleted',
         ],
+        'form' => [
+            'created' => 'Form created',
+            'updated' => 'Form updated',
+            'deleted' => 'Form deleted',
+        ],
         'broadcast' => [
             'created'   => 'Broadcast created',
             'updated'   => 'Broadcast updated',

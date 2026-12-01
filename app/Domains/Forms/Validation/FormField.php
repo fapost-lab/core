@@ -11,6 +11,8 @@ use Closure;
  *
  * A field is `{id, type, label, required?, placeholder?, options?, validation?}`. `options` belongs to a select: a list
  * of values, each a string or `{value, label}`; the value is what the answer holds, whatever language the label is in.
+ * A text — `label`, `placeholder`, an option's `label` — is a string or a map of language code to text, as flow
+ * content is; both shapes are read, because a snapshot is never rewritten.
  * `validation` carries the constraints under the names an `input` node uses for the same kind of answer:
  * `min_length`, `max_length` and `pattern` for text, `min`, `max` and `integer_only` for a number, `country` (an ISO
  * region) for a phone given without its `+` prefix. Anything else the field carries — the placeholder, the editor's own
@@ -22,7 +24,7 @@ final readonly class FormField
      * A field id is a plain string key: a `.` or `*` in it would be read by the validator as a nested or wildcard
      * path, and an id that reads as an integer (`123`, `-1`) would become an integer array key.
      */
-    private const string ID_PATTERN = '/^(?!-?[0-9]+$)[A-Za-z0-9_-]+$/';
+    public const string ID_PATTERN = '/^(?!-?[0-9]+$)[A-Za-z0-9_-]+$/';
 
     /**
      * @param  array<string, mixed>  $validation
@@ -39,47 +41,84 @@ final readonly class FormField
     }
 
     /**
+     * @param  int  $index  the field's position in the schema's field list, named by the exception
+     *
      * @throws InvalidFormSchemaException when the field cannot be checked as stored
      */
-    public static function fromSchema(mixed $field): self
+    public static function fromSchema(mixed $field, int $index = 0): self
     {
         if (!is_array($field)) {
-            throw InvalidFormSchemaException::because('a field is not an object.');
+            throw InvalidFormSchemaException::because(FormSchemaError::FieldNotObject, 'a field is not an object.', $index);
         }
 
         $id = $field['id'] ?? null;
 
         if (!is_string($id) || 1 !== preg_match(self::ID_PATTERN, $id)) {
-            throw InvalidFormSchemaException::because('a field id must be letters, digits, "_" or "-".');
+            throw InvalidFormSchemaException::because(FormSchemaError::IdInvalid, 'a field id must be letters, digits, "_" or "-".', $index, 'id');
         }
 
         $type = is_string($field['type'] ?? null) ? FormFieldType::tryFrom($field['type']) : null;
 
         if (null === $type) {
-            throw InvalidFormSchemaException::because(sprintf('field "%s" has an unknown type.', $id));
+            throw InvalidFormSchemaException::because(FormSchemaError::TypeUnknown, sprintf('field "%s" has an unknown type.', $id), $index, 'type');
         }
 
         $validation = $field['validation'] ?? [];
 
         if (!is_array($validation)) {
-            throw InvalidFormSchemaException::because(sprintf('the validation of field "%s" is not an object.', $id));
+            throw InvalidFormSchemaException::because(
+                FormSchemaError::ValidationNotObject,
+                sprintf('the validation of field "%s" is not an object.', $id),
+                $index,
+                'validation',
+            );
         }
 
-        $label    = $field['label'] ?? null;
         $required = $field['required'] ?? null;
 
         if (null !== $required && !is_bool($required)) {
-            throw InvalidFormSchemaException::because(sprintf('"required" of field "%s" is not a boolean.', $id));
+            throw InvalidFormSchemaException::because(
+                FormSchemaError::RequiredNotBool,
+                sprintf('"required" of field "%s" is not a boolean.', $id),
+                $index,
+                'required',
+            );
         }
 
         return new self(
             id: $id,
             type: $type,
-            label: is_string($label) && '' !== mb_trim($label) ? $label : $id,
+            label: self::labelText($field['label'] ?? null) ?? $id,
             required: true === $required,
-            validation: self::checkedValidation($id, $type, $validation),
-            options: FormFieldType::Select === $type ? self::optionValues($id, $field['options'] ?? null) : [],
+            validation: self::checkedValidation($id, $index, $type, $validation),
+            options: $type->hasOptions() ? self::optionValues($id, $index, $field['options'] ?? null) : [],
         );
+    }
+
+    /**
+     * The text a label names the field by in the server's own messages: a string as given, or from a map of language
+     * code to text the first non-empty one by language code — sorted, because a `jsonb` column does not keep the order
+     * of keys. Which language a contact reads is the runtime's to choose, through the content translator chain.
+     */
+    public static function labelText(mixed $label): ?string
+    {
+        if (is_string($label)) {
+            return '' === mb_trim($label) ? null : $label;
+        }
+
+        if (!is_array($label)) {
+            return null;
+        }
+
+        ksort($label, SORT_STRING);
+
+        foreach ($label as $text) {
+            if (is_string($text) && '' !== mb_trim($text)) {
+                return $text;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -146,42 +185,32 @@ final readonly class FormField
     }
 
     /**
-     * Keeps the constraints this type reads, after checking each is of a kind the rules can use; a constraint of the
-     * wrong kind makes the schema invalid rather than being dropped, so a limit the author set is never silently lost.
+     * Keeps the constraints this type reads ({@see FormFieldType::constraints()}), after checking each is of its kind;
+     * a constraint of the wrong kind makes the schema invalid rather than being dropped, so a limit the author set is
+     * never silently lost.
      *
      * @param  array<array-key, mixed>  $validation
      *
      * @return array<string, mixed>
      */
-    private static function checkedValidation(string $id, FormFieldType $type, array $validation): array
+    private static function checkedValidation(string $id, int $index, FormFieldType $type, array $validation): array
     {
-        $checks = match ($type) {
-            FormFieldType::Text => [
-                'min_length' => static fn (mixed $value): bool => is_int($value) && $value >= 0,
-                'max_length' => static fn (mixed $value): bool => is_int($value) && $value >= 0,
-                'pattern'    => static fn (mixed $value): bool => is_string($value) && '' !== $value
-                    && false !== @preg_match($value, ''),
-            ],
-            FormFieldType::Number => [
-                'min'          => static fn (mixed $value): bool => is_int($value) || is_float($value),
-                'max'          => static fn (mixed $value): bool => is_int($value) || is_float($value),
-                'integer_only' => static fn (mixed $value): bool => is_bool($value),
-            ],
-            FormFieldType::Phone => [
-                'country' => static fn (mixed $value): bool => is_string($value) && 1 === preg_match('/^[A-Z]{2}$/', $value),
-            ],
-            default => [],
-        };
-
         $checked = [];
 
-        foreach ($checks as $name => $isValid) {
+        foreach ($type->constraints() as $constraint) {
+            $name = $constraint->value;
+
             if (!array_key_exists($name, $validation) || null === $validation[$name]) {
                 continue;
             }
 
-            if (!$isValid($validation[$name])) {
-                throw InvalidFormSchemaException::because(sprintf('field "%s" has an invalid "%s".', $id, $name));
+            if (!$constraint->kind()->accepts($validation[$name])) {
+                throw InvalidFormSchemaException::because(
+                    FormSchemaError::ConstraintInvalid,
+                    sprintf('field "%s" has an invalid "%s".', $id, $name),
+                    $index,
+                    'validation.' . $name,
+                );
             }
 
             $checked[$name] = $validation[$name];
@@ -193,19 +222,39 @@ final readonly class FormField
     /**
      * @return list<string>
      */
-    private static function optionValues(string $id, mixed $options): array
+    private static function optionValues(string $id, int $index, mixed $options): array
     {
         if (!is_array($options) || [] === $options) {
-            throw InvalidFormSchemaException::because(sprintf('select field "%s" has no options.', $id));
+            throw InvalidFormSchemaException::because(
+                FormSchemaError::OptionsMissing,
+                sprintf('select field "%s" has no options.', $id),
+                $index,
+                'options',
+            );
         }
 
         $values = [];
 
-        foreach ($options as $option) {
+        foreach (array_values($options) as $position => $option) {
             $value = is_array($option) ? ($option['value'] ?? null) : $option;
 
             if (!is_string($value) || '' === $value) {
-                throw InvalidFormSchemaException::because(sprintf('select field "%s" has an option without a value.', $id));
+                throw InvalidFormSchemaException::because(
+                    FormSchemaError::OptionValueMissing,
+                    sprintf('select field "%s" has an option without a value.', $id),
+                    $index,
+                    'options.' . $position . '.value',
+                );
+            }
+
+            // Two options with one value would make an answer name either of them.
+            if (in_array($value, $values, true)) {
+                throw InvalidFormSchemaException::because(
+                    FormSchemaError::OptionValueDuplicate,
+                    sprintf('select field "%s" has the option value "%s" twice.', $id, $value),
+                    $index,
+                    'options.' . $position . '.value',
+                );
             }
 
             $values[] = $value;

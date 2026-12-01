@@ -2459,4 +2459,31 @@ return [
             'notification_body'  => 'A new required setup step appeared: :step. Finish it to keep everything working.',
         ],
     ],
+
+    'forms' => [
+        'navigation'  => 'Forms',
+        'title'       => 'Forms',
+        'description' => 'Forms your flows send to contacts to collect data. A form keeps its fields in versions, so a link already sent keeps working.',
+        'new'         => 'New form',
+        'columns'     => [
+            'name'    => 'Name',
+            'fields'  => 'Fields',
+            'version' => 'Version',
+            'updated' => 'Updated',
+        ],
+        'search_label' => 'Search forms',
+        'empty'        => 'No forms yet',
+        'empty_hint'   => 'Create a form to collect data from contacts.',
+        'new_dialog'   => [
+            'title'  => 'New form',
+            'hint'   => 'Name the form. You add its fields next.',
+            'name'   => 'Name',
+            'submit' => 'Create form',
+        ],
+        'delete_one' => [
+            'title'       => 'Delete this form?',
+            'description' => '“:name” and its versions will be deleted. This cannot be undone.',
+        ],
+        'deleted' => 'Form deleted.',
+    ],
 ];

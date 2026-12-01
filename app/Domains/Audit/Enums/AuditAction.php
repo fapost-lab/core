@@ -40,6 +40,10 @@ enum AuditAction: string
     case FlowGroupUpdated         = 'flow_group.updated';
     case FlowGroupDeleted         = 'flow_group.deleted';
 
+    case FormCreated = 'form.created';
+    case FormUpdated = 'form.updated';
+    case FormDeleted = 'form.deleted';
+
     case BroadcastCreated   = 'broadcast.created';
     case BroadcastUpdated   = 'broadcast.updated';
     case BroadcastDeleted   = 'broadcast.deleted';
@@ -108,7 +112,10 @@ enum AuditAction: string
             self::FlowTriggerRemoved,
             self::FlowGroupCreated,
             self::FlowGroupUpdated,
-            self::FlowGroupDeleted => AuditArea::Flows,
+            self::FlowGroupDeleted,
+            self::FormCreated,
+            self::FormUpdated,
+            self::FormDeleted => AuditArea::Flows,
 
             self::BroadcastCreated,
             self::BroadcastUpdated,

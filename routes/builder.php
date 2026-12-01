@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Builder\AssistantOptionsController;
 use App\Http\Controllers\Builder\BuilderFlowController;
+use App\Http\Controllers\Builder\BuilderFormController;
 use App\Http\Controllers\Builder\BuilderPreferenceController;
 use App\Http\Controllers\Builder\CallTestController;
 use App\Http\Controllers\Builder\ContactTagsController;
@@ -32,6 +33,9 @@ Route::middleware(['auth', 'tenant', 'verified', EnsureTenantOnboarded::class, R
         ->whereUuid('trigger');
     Route::post('/flows/{flow}/triggers/{trigger}/resume', [TriggerStateController::class, 'resume'])
         ->whereUuid('trigger');
+    // The schema editor of a form: the builder's second page, built from the kit. A save carries the version it loaded.
+    Route::get('/forms/{form}', [BuilderFormController::class, 'show'])->name('builder.forms.show');
+    Route::put('/forms/{form}', [BuilderFormController::class, 'update'])->name('builder.forms.update');
     Route::get('/node-types', [NodeTypesController::class, 'index']);
     Route::get('/trigger-types', [TriggerTypesController::class, 'index']);
     Route::get('/tags', [ContactTagsController::class, 'index']);

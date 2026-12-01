@@ -24,6 +24,7 @@ contact, no message, media file or history row of theirs remains, as the erasure
 - [x] `conversation-erasure` — Erasure of a contact's, assistant's and channel's messages, media, session history and flow logs (scope: everything together, owner 2026-11-30)
 - [x] `conversation-pii-redaction-hook` — PII redaction hook before a message is persisted
 - [x] `conversation-delivery-status-ingestion` — Delivery status ingestion for outbound messages
+- [ ] `conversation-erasure-orphans-cleanup` — One-off cleanup of data orphaned by deletions made before erasure shipped (after: conversation-erasure — reuses its machinery)
 
 ## Phase 3 — A second transcript store
 
