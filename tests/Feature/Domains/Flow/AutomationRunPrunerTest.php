@@ -41,7 +41,9 @@ final class AutomationRunPrunerTest extends FeatureTestCase
     {
         parent::setUp();
 
-        $this->now = CarbonImmutable::parse('2026-11-18 12:00:00');
+        // Today, not a fixed date: flow_logs is partitioned by month from the real current month, so a
+        // log row dated in a month the migration did not create has no partition on PostgreSQL.
+        $this->now = CarbonImmutable::now()->setTime(12, 0);
         CarbonImmutable::setTestNow($this->now);
         $this->tenantId   = (string) Str::uuid();
         $this->definition = FlowDefinition::query()->create([
