@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domains\Forms\Validation;
 
+use App\Domains\Forms\Contracts\FormTextsInterface;
+
 /**
- * A form schema turned into Laravel validation rules: one rule list per field, keyed by the field id, and the field
- * labels as the attribute names the error messages use.
+ * A form schema turned into Laravel validation rules: one rule list per field, keyed by the field id, the contact's
+ * message for each rule, and the field labels in the contact's language as the attribute names those messages use.
  *
  * The schema is `{fields: [field, ...]}`, each field as {@see FormField} reads it — the shape the mini app renderer
  * already draws. A schema that cannot be checked throws {@see InvalidFormSchemaException} instead of yielding rules
@@ -55,26 +57,44 @@ final readonly class FormSchemaRules
     /**
      * @return array<string, list<mixed>>
      */
-    public function rules(): array
+    public function rules(FormTextsInterface $texts): array
     {
         $rules = [];
 
         foreach ($this->fields as $field) {
-            $rules[$field->id] = $field->rules();
+            $rules[$field->id] = $field->rules($texts);
         }
 
         return $rules;
     }
 
     /**
+     * The custom messages of every field, keyed `<field id>.<rule>`: a field's type decides what a limit means.
+     *
      * @return array<string, string>
      */
-    public function attributes(): array
+    public function messages(FormTextsInterface $texts): array
+    {
+        $messages = [];
+
+        foreach ($this->fields as $field) {
+            foreach ($field->messages($texts) as $rule => $message) {
+                $messages[$field->id . '.' . $rule] = $message;
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(FormTextsInterface $texts): array
     {
         $attributes = [];
 
         foreach ($this->fields as $field) {
-            $attributes[$field->id] = $field->label;
+            $attributes[$field->id] = $field->attribute($texts);
         }
 
         return $attributes;

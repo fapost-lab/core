@@ -21,6 +21,8 @@ final class CoreSystemTranslations
         foreach (self::entries() as $entry) {
             $catalog->register($entry);
         }
+
+        FormsSystemTranslations::seed($catalog);
     }
 
     /**
