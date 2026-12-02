@@ -54,6 +54,10 @@ final readonly class OwnerErasure implements OwnerErasureInterface
             throw new LogicException('An erasure begins inside the transaction that deletes the owner.');
         }
 
+        if (ErasureOwnerType::Orphans === $owner->type) {
+            throw new LogicException('An orphan sweep has no owner row; it is begun by OrphanSweep.');
+        }
+
         $tenantId = $this->tenantContext->get()->getId();
 
         $locked = $connection->table(self::OWNER_TABLES[$owner->type->value])
@@ -111,6 +115,7 @@ final readonly class OwnerErasure implements OwnerErasureInterface
             ErasureOwnerType::Contact   => 'contact_id',
             ErasureOwnerType::Assistant => 'assistant_id',
             ErasureOwnerType::Channel   => 'channel_id',
+            ErasureOwnerType::Orphans   => throw new LogicException('An orphan sweep has no owner row; it is begun by OrphanSweep.'),
         };
 
         /** @var list<string> $threads */

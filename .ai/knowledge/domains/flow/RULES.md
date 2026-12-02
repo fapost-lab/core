@@ -374,6 +374,16 @@ broken.
   gate that deleting an owner erases all its data (`adr-20261130-erasure-from-a-snapshot`, amending
   `adr-20261118-contactless-runs-in-flow-sessions`). Enforced: `FlowSessionEraserTest`, `AssistantErasureTest`,
   `ContactErasureTest`, `ErasurePgsqlTest` (group `pgsql`).
+- **A session counts as a deleted assistant's orphan only on a root, and only when it is provable.** The
+  `erasures:sweep-orphans` cleanup (data left by deletions made before erasure existed) erases a root with
+  `assistant_id IS NULL` when it has a contact (S1: a contact run always gets an assistant), or is contactless and its
+  draft's assistant no longer exists (S2), or is a contactless run about a contact that no longer exists (S4); children
+  go only through their root. A contactless root without an assistant whose draft is gone or whose assistant lives (S3)
+  is kept and counted, and so is a root not finished or touched within 24 hours, re-checked at delete time. A deleted
+  assistant's flow waits while a contactless root still runs it, since erasing its draft would turn that root into S3
+  forever. Why: the erasure is irreversible, and `flow_drafts.assistant_id` / `flow_groups.assistant_id` have no
+  foreign key, so the anti-join on `assistants` is the only proof. Enforced: `OrphanSweepTest`, `OrphanSweepPgsqlTest`
+  (group `pgsql`).
 - **A deleted assistant's flows stop in the deleting transaction and are erased after its sessions; no trigger is
   global.** `AssistantFlowEraser::stop()` (called by `OwnerErasure::begin()` before the assistant's row goes) switches
   the assistant's `flow_triggers` off (`is_active = false`, `next_run_at = null`, the landlord schedule registry told
