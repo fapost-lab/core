@@ -899,6 +899,7 @@ final class FlowServiceProvider extends ServiceProvider
         $this->app->scoped(FlowExecutionGuardInterface::class, FlowExecutionGuard::class);
         $this->app->scoped(DelayedSessionResumer::class);
         $this->app->scoped(\App\Domains\Flow\Orchestration\FlowQuestionResumer::class);
+        $this->app->scoped(\App\Domains\Flow\Orchestration\FormTimeoutSweeper::class);
     }
 
     /**

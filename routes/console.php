@@ -13,6 +13,8 @@ Schedule::job(new CleanupSoftDeletedMediaJob())->dailyAt('03:30');
 Schedule::command('flow:sweep-subflow-timeouts')->everyMinute()->withoutOverlapping();
 // A pass killed mid-way must not silence the sweeper for the default 24 h mutex.
 Schedule::command('flow:sweep-overdue-automation-runs')->everyMinute()->withoutOverlapping(5);
+// Same: a pass runs real flow steps and can be killed mid-way.
+Schedule::command('flow:sweep-form-timeouts')->everyMinute()->withoutOverlapping(5);
 Schedule::command('flow:fire-scheduled-triggers')->everyMinute()->withoutOverlapping();
 Schedule::command('flow:rebuild-schedule-registry')->hourly()->withoutOverlapping();
 Schedule::command('support-access:prune')->dailyAt('03:45');
