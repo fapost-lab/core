@@ -33,7 +33,7 @@ answers saved.
   channels; saves answers to a `json`-typed `save_to` variable; handles `submitted` /
   `timeout`; deleting a form that a flow or an open session uses is refused (deletion is
   allowed today because nothing references forms yet)
-- [ ] `forms-submission-resume` — Submission endpoint and a separate resume path in `FlowEngine` (not through
+- [x] `forms-submission-resume` — Submission endpoint and a separate resume path in `FlowEngine` (not through
   `MessageRouter`), using the same `(tenant, contact, assistant)` lock as inbound
   messages (after: `FormNodeHandler` v1 — there is nothing to resume from before a node
   sends the form)
