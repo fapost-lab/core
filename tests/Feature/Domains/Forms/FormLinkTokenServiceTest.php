@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 use Tests\Feature\FeatureTestCase;
 
 /**
@@ -114,6 +115,27 @@ final class FormLinkTokenServiceTest extends FeatureTestCase
                 $tampered,
             );
         }
+    }
+
+    public function test_without_an_application_key_nothing_is_signed_accepted_or_marked(): void
+    {
+        $token   = $this->hostedToken();
+        $keyless = $this->service(null);
+
+        foreach ([
+            fn (): mixed => $keyless->issue($this->binding(), FormLinkAudience::Hosted),
+            fn (): mixed => $keyless->verify($token, FormLinkAudience::Hosted, $this->binding()),
+            fn (): mixed => $keyless->consume($token, $this->binding()),
+        ] as $call) {
+            try {
+                $call();
+                $this->fail('A keyless service signed or accepted a token.');
+            } catch (RuntimeException $exception) {
+                $this->assertStringContainsString('application key is empty', $exception->getMessage());
+            }
+        }
+
+        $this->assertSame(0, FormLinkTokenUse::query()->count());
     }
 
     public function test_a_token_signed_with_another_key_is_invalid(): void
@@ -315,7 +337,7 @@ final class FormLinkTokenServiceTest extends FeatureTestCase
     /**
      * @param  list<string>  $previousKeys
      */
-    private function service(string $key, array $previousKeys = []): FormLinkTokenService
+    private function service(?string $key, array $previousKeys = []): FormLinkTokenService
     {
         return new FormLinkTokenService($this->app->make(TenantContextInterface::class), $key, $previousKeys);
     }
