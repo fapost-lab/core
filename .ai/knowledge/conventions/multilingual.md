@@ -11,8 +11,9 @@ paths:
   - app/Http/Middleware/SetLocale.php
   - app/Http/Controllers/Console/LocaleController.php
   - app/Http/Middleware/HandleInertiaRequests.php
+  - app/Domains/Forms/Validation/FormText.php
 summary: "Admin UI language (per person: SetLocale, the locale cookie, users.locale, shared Inertia translations) and content language stay separate; content resolves via LanguageResolverInterface, and a button/select value is never translated"
-reviewed_at: 2026-11-23
+reviewed_at: 2026-12-02
 ---
 # Multilingual layers
 
@@ -31,6 +32,18 @@ translation keys or flow content.
 
 A button/select `value` is language-agnostic and never translated; only the
 label/content is.
+
+A form's texts (spec `forms-data-collection`) are the one place content is not picked by
+`ContentTranslatorInterface::resolveField()`: Forms may not depend on Flow, so it owns the port
+`FormTextsInterface` and its picker `FormText::in()`, and Flow implements the port
+(`FormTextTranslator::forLanguage()`). The picker is the renderer's (`textIn()` in
+`resources/js/shared/forms/localized.ts`): language, then the tenant's base language, then the first
+non-empty text by sorted language code. It differs from `resolveField()` on purpose — a blank
+translation falls through instead of showing nothing, and the last fallback does not depend on the
+key order `jsonb` happens to return — so the mini app, the editor's preview and the server's
+messages always name a field alike. The server's validation messages to a contact are system
+translation keys (`forms.validation.*`, `FormValidationMessage`) read through the content
+translator chain, never the application's own validation messages, which are staff's.
 
 A tenant's content base language is always one of its available languages: flows are
 written in it, so a list of languages that leaves it out offers a choice nobody can use.

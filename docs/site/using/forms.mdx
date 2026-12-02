@@ -5,7 +5,8 @@ description: "Building a form an assistant's flows send, translating it, and wha
 
 A form collects several answers on one screen instead of one message per answer. An
 assistant owns its forms; its flows send them. This page covers building a form. Sending
-one from a flow is not available yet.
+one from a flow is not available yet: the flow's **Form** node exists, but the answers do
+not come back to the flow until the submission page ships.
 
 ## The list
 
@@ -14,7 +15,9 @@ how many **fields** it has, its **version**, and when it was last **updated**.
 
 **New form** asks for a name, creates the form with one text field, and opens it in the
 form editor. **Edit** opens the editor; **Delete** removes the form together with every
-version of it.
+version of it. A form that a flow sends — in its draft or its published version — or that a
+running conversation still waits for cannot be deleted: the console says how many flows and
+conversations use it. Remove it from those flows first.
 
 ## The editor
 
@@ -49,6 +52,10 @@ Texts — labels, placeholders and the options of a choice — are written in th
 base language on the **Fields** tab. When the workspace uses more than one language, the
 **Translations** tab lists every text of the form with how many of its languages are filled
 in, and gives a field per language. A text left untranslated shows the base-language text.
+
+A contact sees the form in their own language. When an answer does not pass the server's
+check, the message they read is a system text in their language too: the `forms.validation.*`
+keys on the [Translations](/using/translations) screen, which you can override there.
 
 What a contact's answer to a choice holds does not depend on the language: renaming or
 translating an option does not change the answers to it.

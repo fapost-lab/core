@@ -10,6 +10,7 @@ paths:
   - app/Domains/Forms/Validation/FormConstraintKind.php
   - "resources/js/shared/forms/**"
   - "tests/Fixtures/forms/**"
+reviewed_at: 2026-12-02
 ---
 # Form field types
 
@@ -22,7 +23,9 @@ Form field type (app/Domains/Forms/Validation/FormFieldType.php, FormFieldConstr
 MAY:      add a constraint of an existing kind; add a constraint kind with its accepts() arm and one
           control in the builder's form editor (FieldSettings.vue)
 MUST:     declare its constraints, options and placeholder flags and input type on the enum; have an
-          arm in FormField::rules() and normalize(); have a renderer in FIELD_RENDERERS; be listed in
+          arm in FormField::rules(), messages() and normalize(), every rule it can fail with a contact
+          message (a FormValidationMessage case with its en/ru/uk defaults in
+          FormsSystemTranslations when no existing one fits); have a renderer in FIELD_RENDERERS; be listed in
           tests/Fixtures/forms/schema-cases.json; have a staff label in lang/{en,ru,uk}/forms.php
           (types.*, and constraints.* for a new constraint)
 MUST NOT: rename or remove a type or a constraint name; change what a stored constraint value means;

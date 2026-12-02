@@ -13,7 +13,7 @@ use RuntimeException;
  * through.
  *
  * The message is English, for the log; {@see $error}, {@see $fieldIndex} and {@see $attribute} say what failed and
- * where, so the console can show a translated message next to the field.
+ * where, so the builder's form editor can show a translated message next to the field.
  */
 final class InvalidFormSchemaException extends RuntimeException
 {

@@ -12,7 +12,7 @@ paths:
   - config/conversation.php
   - "database/migrations/tenant/*conversation*"
   - "tests/*/Domains/Conversation/**"
-reviewed_at: 2026-11-30
+reviewed_at: 2026-12-02
 ---
 # Conversation
 
@@ -38,7 +38,11 @@ through `Services/MessageRedaction`: every redactor tagged `MessageRedactorInter
 the stored transcript only (row and `last_message_preview`), never what is sent. A redactor that throws fails the
 job, so nothing is stored raw; the raw entry still sits in the queue payload and `failed_jobs`, and media descriptors
 (`file_name`) are not redacted. The contract is Core-internal, for an install's own service provider: a package
-cannot implement it until it moves to Foundation (ARCHITECTURE: extensions depend only on contracts). The capture sites are Webhook's `IncomingMessageJob`,
+cannot implement it until it moves to Foundation (ARCHITECTURE: extensions depend only on contracts). One masking
+happens earlier, at capture: `forOutbound()` stores `metadata['transcript_text']` instead of the sent text when the
+sender supplies it. Only `FlowMessageSender` sets it, computed by Core (never from a node's config), to mask a hosted
+form link's token (`FormLinkUrls::redact()`), so the token reaches neither the queue payload nor the row; the redactor
+chain still runs over that copy. The capture sites are Webhook's `IncomingMessageJob`,
 `MessageSender` (`app/Domains/Messaging/MessageSender.php`, Messaging — not Channels), Flow's
 `FlowMessageSender` and `ConversationReplyService`. Inbound is logged before routing, outbound after
 the delivery result.

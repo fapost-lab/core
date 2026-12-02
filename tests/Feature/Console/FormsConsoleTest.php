@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Console;
 
 use App\Domains\Assistant\Models\Assistant;
+use App\Domains\Flow\Handlers\FormNodeHandler;
+use App\Domains\Flow\Models\FlowDraft;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Models\FormVersion;
 use App\Domains\Staff\Enums\Permission;
@@ -133,6 +135,23 @@ final class FormsConsoleTest extends FeatureTestCase
 
         $this->assertSame(0, Form::query()->count());
         $this->assertSame(0, FormVersion::query()->count());
+    }
+
+    public function test_a_form_a_flow_sends_is_kept_and_the_console_says_why(): void
+    {
+        $form = $this->form('Signup', $this->assistant);
+        FlowDraft::factory()->create([
+            'assistant_id' => $this->assistant->getKey(),
+            'nodes'        => [['id' => 'form-1', 'type' => FormNodeHandler::TYPE, 'config' => [FormNodeHandler::CONFIG_FORM_ID => (string) $form->getKey()]]],
+        ]);
+
+        $this->actingAs($this->admin())
+            ->from($this->listUrl())
+            ->delete($this->listUrl('/' . $form->getKey()))
+            ->assertRedirect($this->listUrl())
+            ->assertInertiaFlash('error', trans('console.forms.delete_blocked', ['flows' => 1, 'sessions' => 0]));
+
+        $this->assertSame(1, Form::query()->count());
     }
 
     public function test_a_form_of_another_assistant_or_a_malformed_id_is_not_found(): void

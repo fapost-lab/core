@@ -83,6 +83,14 @@ export function nodeHandles(node: FlowNodeLike): NodeHandle[] {
     ]
   }
 
+  if (node.type === 'form') {
+    return [
+      {handle: 'submitted', label: 'Submitted'},
+      {handle: 'timeout',   label: 'Timed out'},
+      {handle: 'error',     label: 'Error'},
+    ]
+  }
+
   if (node.type === 'request_operator') {
     return [
       {handle: 'returned',  label: 'Operator finished'},

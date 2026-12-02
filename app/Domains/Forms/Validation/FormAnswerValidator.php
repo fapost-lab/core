@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Forms\Validation;
 
+use App\Domains\Forms\Contracts\FormTextsInterface;
 use App\Domains\Forms\Models\FormVersion;
 use Illuminate\Contracts\Validation\Factory as ValidationFactory;
 
@@ -13,8 +14,9 @@ use Illuminate\Contracts\Validation\Factory as ValidationFactory;
  *
  * Answers are keyed by field id. A key the schema does not have is dropped; a string answer is trimmed (a select's
  * value is compared as given) and an empty one counts as not given. The result carries either every field normalized
- * ({@see FormField::normalize()}) or the messages of each failed field by id. Error texts are the application's
- * validation messages, with the field's label as the attribute name.
+ * ({@see FormField::normalize()}) or the messages of each failed field by id. Every message is in the contact's
+ * language from `$texts` ({@see FormValidationMessage}), naming the field by its label in that language — never the
+ * application's own validation messages, which are the staff's.
  */
 final readonly class FormAnswerValidator
 {
@@ -27,15 +29,15 @@ final readonly class FormAnswerValidator
      *
      * @throws InvalidFormSchemaException when the version's schema cannot be checked
      */
-    public function validate(FormVersion $version, array $answers): FormAnswerValidationResult
+    public function validate(FormVersion $version, array $answers, FormTextsInterface $texts): FormAnswerValidationResult
     {
-        return $this->validateAgainst(FormSchemaRules::fromSchema($version->schema), $answers);
+        return $this->validateAgainst(FormSchemaRules::fromSchema($version->schema), $answers, new OnceReadFormTexts($texts));
     }
 
     /**
      * @param  array<array-key, mixed>  $answers
      */
-    private function validateAgainst(FormSchemaRules $schema, array $answers): FormAnswerValidationResult
+    private function validateAgainst(FormSchemaRules $schema, array $answers, FormTextsInterface $texts): FormAnswerValidationResult
     {
         $input = [];
 
@@ -45,7 +47,7 @@ final readonly class FormAnswerValidator
             }
         }
 
-        $validator = $this->validation->make($input, $schema->rules(), [], $schema->attributes());
+        $validator = $this->validation->make($input, $schema->rules($texts), $schema->messages($texts), $schema->attributes($texts));
 
         if ($validator->fails()) {
             /** @var array<string, list<string>> $errors */

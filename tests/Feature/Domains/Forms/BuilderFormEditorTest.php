@@ -130,6 +130,34 @@ final class BuilderFormEditorTest extends FeatureTestCase
         $this->assertSame(2, FormVersion::query()->where('form_id', $form->getKey())->count());
     }
 
+    public function test_a_form_stored_with_plain_strings_is_saved_as_the_editor_normalizes_it_and_again_after_a_rename(): void
+    {
+        $form = $this->form();
+        $form->forceFill(['schema' => ['fields' => [
+            ['id' => 'f_a', 'type' => 'select', 'label' => 'Plan', 'options' => ['basic', ['value' => 'pro', 'label' => 'Pro']]],
+        ]]])->save();
+
+        // What the editor sends for it: the base language's text for every plain string, the option as {value, label}.
+        $normalized = ['fields' => [
+            ['id'         => 'f_a', 'type' => 'select', 'label' => ['en' => 'Plan'], 'required' => false,
+                'options' => [['value' => 'basic', 'label' => ['en' => 'basic']], ['value' => 'pro', 'label' => ['en' => 'Pro']]]],
+        ]];
+
+        $this->actingAs($this->admin())
+            ->put("/builder/forms/{$form->getKey()}", ['name' => 'Signup', 'version' => 1, 'schema' => $normalized])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, $form->fresh()?->version);
+        $this->assertEquals($normalized, $form->fresh()?->schema);
+
+        $this->actingAs($this->admin())
+            ->put("/builder/forms/{$form->getKey()}", ['name' => 'Renamed', 'version' => 2, 'schema' => $normalized])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Renamed', $form->fresh()?->name);
+        $this->assertSame(2, $form->fresh()?->version);
+    }
+
     public function test_two_saves_in_a_row_each_against_the_version_just_written(): void
     {
         $form = $this->form();

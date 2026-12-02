@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Forms\Validation;
 
+use App\Domains\Forms\Contracts\FormTextsInterface;
 use Closure;
 
 /**
@@ -27,8 +28,10 @@ final readonly class FormField
     public const string ID_PATTERN = '/^(?!-?[0-9]+$)[A-Za-z0-9_-]+$/';
 
     /**
-     * @param  array<string, mixed>  $validation
-     * @param  list<string>          $options     the accepted values of a select; empty for every other type
+     * @param  array<string, mixed>                     $validation
+     * @param  list<string>                             $options       the accepted values of a select; empty for every
+     *                                                                 other type
+     * @param  string|array<array-key, mixed>|null      $labelContent  the label as stored, in every language it has
      */
     public function __construct(
         public string $id,
@@ -37,6 +40,7 @@ final readonly class FormField
         public bool $required,
         public array $validation,
         public array $options,
+        public string|array|null $labelContent = null,
     ) {
     }
 
@@ -92,13 +96,14 @@ final readonly class FormField
             required: true === $required,
             validation: self::checkedValidation($id, $index, $type, $validation),
             options: $type->hasOptions() ? self::optionValues($id, $index, $field['options'] ?? null) : [],
+            labelContent: is_string($field['label'] ?? null) || is_array($field['label'] ?? null) ? $field['label'] : null,
         );
     }
 
     /**
-     * The text a label names the field by in the server's own messages: a string as given, or from a map of language
-     * code to text the first non-empty one by language code — sorted, because a `jsonb` column does not keep the order
-     * of keys. Which language a contact reads is the runtime's to choose, through the content translator chain.
+     * The text a label names the field by when no language is asked for: a string as given, or from a map of language
+     * code to text the first non-empty one by language code ({@see FormText::in()}). A contact reads the field by
+     * {@see attribute()} instead, in their own language.
      */
     public static function labelText(mixed $label): ?string
     {
@@ -110,24 +115,29 @@ final readonly class FormField
             return null;
         }
 
-        ksort($label, SORT_STRING);
+        $text = FormText::in($label, null, null);
 
-        foreach ($label as $text) {
-            if (is_string($text) && '' !== mb_trim($text)) {
-                return $text;
-            }
-        }
+        return '' === $text ? null : $text;
+    }
 
-        return null;
+    /**
+     * The name the contact's messages give the field: its label in their language, else {@see $label}.
+     */
+    public function attribute(FormTextsInterface $texts): string
+    {
+        $text = $texts->text($this->labelContent);
+
+        return '' === mb_trim($text) ? $this->label : $text;
     }
 
     /**
      * The rules the answer to this field must pass, as a list: a pattern or an option value may hold a `|` or a `,`,
-     * which a pipe-delimited rule string would split.
+     * which a pipe-delimited rule string would split. The rules this class checks itself fail with the contact's
+     * message from `$texts`; the framework's rules get theirs from {@see messages()}.
      *
      * @return list<mixed>
      */
-    public function rules(): array
+    public function rules(FormTextsInterface $texts): array
     {
         $rules = ['bail'];
 
@@ -139,11 +149,47 @@ final readonly class FormField
 
         return [...$rules, ...match ($this->type) {
             FormFieldType::Text   => $this->textRules(),
-            FormFieldType::Number => $this->numberRules(),
+            FormFieldType::Number => $this->numberRules($texts->message(FormValidationMessage::Number)),
             FormFieldType::Email  => ['string', 'email:filter'],
-            FormFieldType::Phone  => ['string', $this->phoneRule()],
+            FormFieldType::Phone  => ['string', $this->phoneRule($texts->message(FormValidationMessage::Phone))],
             FormFieldType::Date   => ['string', 'date_format:Y-m-d'],
-            FormFieldType::Select => ['string', $this->optionRule()],
+            FormFieldType::Select => ['string', $this->optionRule($texts->message(FormValidationMessage::Option))],
+        }];
+    }
+
+    /**
+     * The contact's message for each framework rule {@see rules()} gives this field, by rule name: every rule that can
+     * fail has one, so no message reaches a contact in the staff's language. A limit reads per type — characters for a
+     * text, a value for a number.
+     *
+     * @return array<string, string>
+     */
+    public function messages(FormTextsInterface $texts): array
+    {
+        $message = static fn (FormValidationMessage $message): string => $texts->message($message);
+
+        $messages = [
+            'required' => $message(FormValidationMessage::Required),
+            'accepted' => $message(FormValidationMessage::Accepted),
+            'boolean'  => $message(FormValidationMessage::Invalid),
+            'string'   => $message(FormValidationMessage::Invalid),
+        ];
+
+        return [...$messages, ...match ($this->type) {
+            FormFieldType::Text => [
+                'min'   => $message(FormValidationMessage::TextMinLength),
+                'max'   => $message(FormValidationMessage::TextMaxLength),
+                'regex' => $message(FormValidationMessage::Pattern),
+            ],
+            FormFieldType::Number => [
+                'numeric' => $message(FormValidationMessage::Number),
+                'integer' => $message(FormValidationMessage::Integer),
+                'min'     => $message(FormValidationMessage::NumberMin),
+                'max'     => $message(FormValidationMessage::NumberMax),
+            ],
+            FormFieldType::Email                                                 => ['email' => $message(FormValidationMessage::Email)],
+            FormFieldType::Date                                                  => ['date_format' => $message(FormValidationMessage::Date)],
+            FormFieldType::Phone, FormFieldType::Select, FormFieldType::Checkbox => [],
         }];
     }
 
@@ -288,7 +334,7 @@ final readonly class FormField
     /**
      * @return list<mixed>
      */
-    private function numberRules(): array
+    private function numberRules(string $notFinite): array
     {
         // `numeric` comes first even for `integer_only`: the `integer` rule alone takes `true` as 1.
         $rules = ['numeric'];
@@ -298,9 +344,9 @@ final readonly class FormField
         }
 
         // `numeric` takes "1e999", which reads as INF: an answer that cannot be stored as JSON.
-        $rules[] = static function (string $attribute, mixed $value, Closure $fail): void {
+        $rules[] = static function (string $attribute, mixed $value, Closure $fail) use ($notFinite): void {
             if (!is_finite((float)$value)) {
-                $fail('The :attribute field must be a finite number.');
+                $fail($notFinite);
             }
         };
 
@@ -319,24 +365,24 @@ final readonly class FormField
      * The select's own membership check, compared strictly: `Rule::in` turns the options into a CSV string and back,
      * which an option ending in a backslash breaks for every option.
      */
-    private function optionRule(): Closure
+    private function optionRule(string $notOffered): Closure
     {
         $options = $this->options;
 
-        return static function (string $attribute, mixed $value, Closure $fail) use ($options): void {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($options, $notOffered): void {
             if (!in_array($value, $options, true)) {
-                $fail('The selected :attribute is invalid.');
+                $fail($notOffered);
             }
         };
     }
 
-    private function phoneRule(): Closure
+    private function phoneRule(string $notAPhone): Closure
     {
         $country = $this->country();
 
-        return static function (string $attribute, mixed $value, Closure $fail) use ($country): void {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($country, $notAPhone): void {
             if (!is_string($value) || null === PhoneAnswer::toE164($value, $country)) {
-                $fail('The :attribute field must be a valid phone number.');
+                $fail($notAPhone);
             }
         };
     }

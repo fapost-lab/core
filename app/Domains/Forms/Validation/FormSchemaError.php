@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Domains\Forms\Validation;
 
 /**
- * Why a form schema cannot be checked, as a code: the exception keeps an English message for the log, and the console
- * translates the code for the person editing the form. The schema editor checks the same codes on the client
+ * Why a form schema cannot be checked, as a code: the exception keeps an English message for the log, and the builder's
+ * form editor translates the code for the person editing the form. It checks the same codes on the client
  * (`tests/Fixtures/forms/schema-cases.json` holds the cases both sides run).
  */
 enum FormSchemaError: string

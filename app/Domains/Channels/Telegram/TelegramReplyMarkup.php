@@ -11,7 +11,8 @@ use Fapost\Foundation\Messaging\ButtonSet;
 /**
  * Translates channel-neutral buttons into the Bot API `reply_markup`.
  *
- * Callback buttons become an inline keyboard under the message; every other kind becomes a one-time reply keyboard.
+ * Inline buttons (callback, URL, web app) become an inline keyboard under the message; every other kind becomes a
+ * one-time reply keyboard.
  */
 final class TelegramReplyMarkup
 {
@@ -20,7 +21,7 @@ final class TelegramReplyMarkup
      */
     public static function fromButtons(ButtonSet $buttons): array
     {
-        if ($buttons->expectsCallback()) {
+        if ($buttons->isInline()) {
             return ['inline_keyboard' => self::rows($buttons, self::inlineButton(...))];
         }
 
@@ -49,10 +50,11 @@ final class TelegramReplyMarkup
      */
     private static function inlineButton(Button $button): array
     {
-        return [
-            'text'          => $button->label,
-            'callback_data' => (string) $button->payload,
-        ];
+        return match ($button->action) {
+            ButtonAction::OpenUrl    => ['text' => $button->label, 'url' => (string) $button->url],
+            ButtonAction::OpenWebApp => ['text' => $button->label, 'web_app' => ['url' => (string) $button->url]],
+            default                  => ['text' => $button->label, 'callback_data' => (string) $button->payload],
+        };
     }
 
     /**

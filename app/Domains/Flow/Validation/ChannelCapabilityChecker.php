@@ -198,6 +198,7 @@ final readonly class ChannelCapabilityChecker
             ChannelCapability::ShareLocation     => 'ask the user to share a location',
             ChannelCapability::RemoveButtons     => 'remove buttons from a sent message: they stay until the next message',
             ChannelCapability::PersistentButtons => 'keep the buttons of older messages pressable',
+            ChannelCapability::WebAppButtons     => 'open a web app from a button',
         };
     }
 }

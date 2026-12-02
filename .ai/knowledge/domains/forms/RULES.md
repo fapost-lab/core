@@ -12,7 +12,7 @@ paths:
   - "app/Domains/Forms/**"
   - "database/migrations/tenant/*forms*"
   - "database/migrations/tenant/*form_link_token*"
-reviewed_at: 2026-11-30
+reviewed_at: 2026-12-02
 ---
 # Forms rules
 
@@ -49,6 +49,10 @@ reviewed_at: 2026-11-30
   tenant context, the session, node and form version from what the session recorded — never read from the token.
   Why: verify runs on every form open and on a submission that may still fail validation, which must not burn the
   link. Enforced: `FormLinkTokenServiceTest`.
+
+- **A form that a flow sends or a live session may wait for is never deleted.** `FormAuthoringService::delete()` asks
+  `FormUsageInterface` inside its transaction and throws `FormInUseException`. Why: the flow would fail when it sends
+  the form, and the session could never receive its answers. Enforced: `FlowFormUsageTest`, `FormsConsoleTest`.
 
 ## Rules
 

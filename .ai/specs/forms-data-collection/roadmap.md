@@ -29,24 +29,24 @@ when: a contact opens the form via the Telegram `web_app` button or a hosted-pag
 submits it, and the flow session resumes exactly once past the `form` node with the
 answers saved.
 
-- [ ] `FormNodeHandler` v1: `web_app` button for Telegram, plain link for other
+- [x] `forms-node-handler` — `FormNodeHandler` v1: `web_app` button for Telegram, plain link for other
   channels; saves answers to a `json`-typed `save_to` variable; handles `submitted` /
   `timeout`; deleting a form that a flow or an open session uses is refused (deletion is
   allowed today because nothing references forms yet)
-- [ ] Submission endpoint and a separate resume path in `FlowEngine` (not through
+- [ ] `forms-submission-resume` — Submission endpoint and a separate resume path in `FlowEngine` (not through
   `MessageRouter`), using the same `(tenant, contact, assistant)` lock as inbound
   messages (after: `FormNodeHandler` v1 — there is nothing to resume from before a node
   sends the form)
 - [ ] Idempotency by submission id, so a repeat submission does not advance the session
   twice (after: submission endpoint and resume path — idempotency guards that exact
   code path)
-- [ ] Timeout sweeper modeled on `SubflowTimeoutSweeper`, moving the session down the
+- [ ] `forms-timeout-sweeper` — Timeout sweeper modeled on `SubflowTimeoutSweeper`, moving the session down the
   `timeout` handle once the token's TTL expires
 - [ ] The shared renderer for all 7 field types is done (`resources/js/shared/forms`,
   PR #593); the Mini App loads the real schema from the API instead of the hardcoded stub,
   and checks that the initData Telegram id matches the session's contact
 - [ ] Hosted form page for non-Telegram channels (WhatsApp)
-- [ ] Label / placeholder / error text through the content translator chain; `value`
+- [x] `forms-text-translation` — Label / placeholder / error text through the content translator chain; `value`
   stays language-agnostic
 
 ## Phase 3 — Authoring
@@ -74,6 +74,7 @@ contact field, appears in the transcript, and can be exported.
 - [ ] File answers ingested through `MediaIngestor`
 - [ ] Submission recorded in the transcript as a system message
 - [ ] Export of form answers
+- [ ] Form builder improvement epic filed: the owner's review notes on the first editor (#593) collected into a spec with its own roadmap, and that spec started as an epic (owner, 2026-12-02: the current editor is the base for phases 2–4; improving it is a separate epic) (after: the rest of this spec — the notes cover the editor as phases 2–4 leave it)
 
 ## Waves
 

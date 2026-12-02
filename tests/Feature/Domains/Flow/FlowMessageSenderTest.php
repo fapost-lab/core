@@ -146,6 +146,56 @@ final class FlowMessageSenderTest extends FeatureTestCase
         $this->assertSame('provider-1', $providerMessageId);
     }
 
+    public function test_a_hosted_form_links_token_goes_to_the_contact_but_not_into_the_transcript(): void
+    {
+        $tenantId  = '00000000-0000-0000-0000-000000000001';
+        $assistant = Assistant::factory()->create(['tenant_id' => $tenantId]);
+        $contact   = Contact::factory()->forTenant($tenantId)->create(['external_id' => 'chat-123']);
+        $channel   = Channel::withoutEvents(fn (): Channel => Channel::factory()->create([
+            'assistant_id' => $assistant->getKey(),
+            'tenant_id'    => $tenantId,
+            'type'         => ChannelTypeEnum::Telegram,
+            'token'        => 'bot-token',
+            'is_active'    => true,
+        ]));
+        ChannelContact::query()->create(['contact_id' => $contact->getKey(), 'channel_id' => $channel->getKey(), 'last_interaction_at' => now()]);
+        $session = FlowSession::query()->create([
+            'tenant_id'          => $tenantId,
+            'assistant_id'       => $assistant->getKey(),
+            'contact_id'         => $contact->getKey(),
+            'flow_definition_id' => (string) FlowDefinition::query()->create([
+                'tenant_id' => $tenantId, 'flow_id' => (string) Str::uuid(), 'version' => 1, 'name' => 'Form', 'nodes' => [], 'edges' => [], 'is_active' => true,
+            ])->getKey(),
+            'flow_version'    => 1,
+            'current_node_id' => 'form-1',
+            'state'           => [],
+            'status'          => 'active',
+            'version'         => 1,
+        ]);
+
+        $text    = "Fill this in\n\nhttps://acme.fapost.test/f/v1.eyJpZCI6IngifQ.c2lnbmF0dXJl-_";
+        $entries = [];
+        $sender  = $this->mock(OutboundMessageSenderInterface::class, function (MockInterface $mock) use ($text, &$entries): void {
+            $mock->shouldReceive('send')->once()->andReturnUsing(function ($message) use ($text, &$entries): DeliveryResult {
+                $this->assertSame($text, $message->payload->text);
+                $this->assertSame("Fill this in\n\nhttps://acme.fapost.test/f/…", $message->metadata['transcript_text']);
+                $entries[] = new ConversationCaptureFactory()->forOutbound($message, new DeliveryResult(sent: true, providerMessageId: 'p-1'));
+
+                return new DeliveryResult(sent: true, providerMessageId: 'p-1');
+            });
+        });
+
+        new FlowMessageSender($sender, Mockery::mock(MediaDispatcherInterface::class), $this->recordingLogger(), new ConversationCaptureFactory(), UsageGates::gate())
+            ->send($tenantId, (string) $contact->getKey(), (string) $session->getKey(), [
+                'node_id'         => 'form-1',
+                'idempotency_key' => 'idem-1',
+                'content_type'    => 'text',
+                'text'            => $text,
+            ]);
+
+        $this->assertSame("Fill this in\n\nhttps://acme.fapost.test/f/…", $entries[0]?->text);
+    }
+
     public function test_it_builds_reply_keyboard_payload_for_active_channel(): void
     {
         $tenantId  = '00000000-0000-0000-0000-000000000002';
