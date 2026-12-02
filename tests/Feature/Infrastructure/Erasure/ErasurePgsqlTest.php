@@ -26,8 +26,8 @@ use Tests\TestCase;
  * month the way a tenant schema's are. Messages of a contact and of an assistant's threads are spread over three
  * partitions beside a neighbour's; the erasure must delete exactly the owner's rows in batches (row-value keys,
  * `SET LOCAL lock_timeout`, `FOR UPDATE`), delete the thread notifications by their `jsonb` field and the contactless
- * runs by the JSON path of their trigger payload, take the `flow_logs` of the sessions by partition, leave every
- * partition in place and leave the neighbour untouched.
+ * runs by the JSON path of their trigger payload, take the `flow_logs` of the sessions by partition, delete the
+ * assistant's flow groups, leave every partition in place and leave the neighbour untouched.
  */
 #[Group('pgsql')]
 final class ErasurePgsqlTest extends TestCase
@@ -140,6 +140,11 @@ final class ErasurePgsqlTest extends TestCase
         $this->flowLog($contactless, '2026-03-20 10:00:00+00');
         $this->flowLog($other, '2026-01-21 10:00:00+00');
 
+        DB::table('flow_groups')->insert([
+            ['id' => $this->uuid(31), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(5)],
+            ['id' => $this->uuid(32), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(6)],
+        ]);
+
         $erasure = $this->erasure('assistant', $this->uuid(5));
         $this->target($erasure, 'conversation', $mine);
         $this->target($erasure, 'session', $session);
@@ -159,6 +164,7 @@ final class ErasurePgsqlTest extends TestCase
         $this->assertSame($flowLogs, $this->flowLogPartitions());
         $this->assertSame(6, $erasure->fresh()->counts['messages']);
         $this->assertSame(2, $erasure->fresh()->counts['sessions']);
+        $this->assertSame([$this->uuid(32)], DB::table('flow_groups')->pluck('id')->all(), 'Only the erased assistant\'s flow group goes.');
     }
 
     private function runToDone(DataErasure $erasure): void
@@ -312,6 +318,7 @@ final class ErasurePgsqlTest extends TestCase
             id uuid PRIMARY KEY, tenant_id uuid NOT NULL, contact_id uuid NULL, run_kind varchar(16) NOT NULL,
             parent_session_id uuid NULL, trigger_payload jsonb NULL, state jsonb NULL
         )');
+        DB::statement('CREATE TABLE flow_groups (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NULL)');
         DB::statement('CREATE TABLE flow_session_history (
             id uuid PRIMARY KEY, tenant_id uuid NOT NULL, session_id uuid NOT NULL, new_value jsonb NULL
         )');
