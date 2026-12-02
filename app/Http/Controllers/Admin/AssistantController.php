@@ -200,7 +200,9 @@ final class AssistantController extends Controller
 
         Gate::authorize('delete', $assistant);
 
-        $this->assistants->delete($assistant);
+        $staffUserId = $request->user()?->getAuthIdentifier();
+
+        $this->assistants->delete($assistant, null === $staffUserId ? null : (string) $staffUserId);
 
         // The channels went with the assistant; a provider that did not confirm removing a webhook is noted per request.
         $this->outcome->hasFailures()

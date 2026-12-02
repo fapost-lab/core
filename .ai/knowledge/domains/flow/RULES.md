@@ -364,6 +364,27 @@ broken.
   Enforced: `AutomationRunPrunerTest` (status × kind × end status × age matrix, enum completeness, `TERMINAL` equal to
   `FlowSessionStatus::terminal()`, chains, tenant),
   `PruneAutomationRunsCommandTest`.
+- **Erasure is the one other path that deletes sessions, and it deletes them whatever their status.** When an owner is
+  deleted, `FlowSessionEraser` (called by `app/Infrastructure/Erasure`) deletes `flow_session_history`, `flow_logs` and
+  the sessions for ids taken from the erasure's snapshot (all sessions of a deleted assistant, contactless runs
+  included) or found by `trigger_payload.flow.event.contact_id` = the deleted contact (contactless runs a Core event
+  about that contact started, with their whole subflow chain); a contact's own sessions go by the FK cascade. Selection
+  is only by equality with those ids, the tenant passed explicitly. Why: the owner decided at the `conversation-erasure`
+  gate that deleting an owner erases all its data (`adr-20261130-erasure-from-a-snapshot`, amending
+  `adr-20261118-contactless-runs-in-flow-sessions`). Enforced: `FlowSessionEraserTest`, `AssistantErasureTest`,
+  `ContactErasureTest`, `ErasurePgsqlTest` (group `pgsql`).
+- **A deleted assistant's flows stop in the deleting transaction and are erased after its sessions; no trigger is
+  global.** `AssistantFlowEraser::stop()` (called by `OwnerErasure::begin()` before the assistant's row goes) switches
+  the assistant's `flow_triggers` off (`is_active = false`, `next_run_at = null`, the landlord schedule registry told
+  after the commit), deletes the webhook addresses of its flows and cancels its scheduled runs that have not started
+  (version bumped); it returns the flow ids the snapshot keeps. The erasure's `flows` step (`erase()`, after `sessions`)
+  deletes those flows' triggers, webhook addresses, persistent buttons, published versions (as models; a version a
+  row of `FlowVersionPruner::HOLDERS` still points at is kept and counted) and drafts, then the assistant's flow groups — tenant and snapshot ids only.
+  `FlowTriggerRepository::getActiveByType` matches only the assistant's own triggers: every trigger is written with its
+  draft's assistant, so a row with `assistant_id = null` is a deleted assistant's leftover, never a global trigger.
+  Why: the owner put the deleted assistant's flows into `conversation-erasure` on 2026-12-01; a leftover message
+  trigger answered other assistants' contacts and a leftover schedule made new orphan runs
+  (`adr-20261130-erasure-from-a-snapshot`). Enforced: `AssistantFlowErasureTest`, `MessageTriggerResolverTest`.
 - **Session history retention deletes only the whole history of a finished conversation session, never the session.**
   `SessionHistoryPruner` (daily `flow:prune-session-history`) deletes a session's `flow_session_history` only when the
   session is the tenant's (passed explicitly), `run_kind = conversation`, in the terminal whitelist
@@ -377,7 +398,9 @@ broken.
   by it — their history goes with the run. Enforced: `SessionHistoryPrunerTest` (status × kind × age, chains of three
   levels, tenant, batches), `PruneSessionHistoryCommandTest`, `PlatformSettingsTest`
   (`adr-20261127-conversation-session-history-retention`).
-- **A published version is deleted only by version retention, and never one something still needs.**
+- **A published version is deleted only by version retention and by a deleted assistant's erasure, and never one
+  something still needs.** (The erasure — `AssistantFlowEraser::erase()` — deletes every version of the assistant's
+  flows that no row of `HOLDERS` points at, as a model, after deleting those versions' persistent buttons.)
   `FlowVersionPruner` (daily `flow:prune-versions`, after the run prune) deletes a tenant's version (tenant passed
   explicitly) only outside the last `flow.versions.keep_last` of its flow — a per-install platform setting, 0 by default,
   which keeps every version. It never deletes the active version or the flow's highest one (the next publish numbers
@@ -465,8 +488,9 @@ broken.
   schedule then gets its first slot after now). A republish by a template takes the list from the host's active
   definition, never its draft, and a `null` list leaves the rows alone. Nothing else writes a trigger's definition
   columns; its run state (`next_run_at`, `last_run_at`) is written only by this sync, by `ScheduleTriggerFirer`'s slot
-  claim and by flow deletion, which clears a schedule's slot — all through `FlowTriggerRepositoryInterface`
-  (`syncForFlow`, `moveScheduleSlot`, `stopSchedules`; the due and next-run reads are `dueSchedules`, `nextScheduleRuns`),
+  claim and by flow deletion, which clears a schedule's slot, and an assistant's deletion switches all its rows off and
+  its erasure deletes them — all through `FlowTriggerRepositoryInterface`
+  (`syncForFlow`, `moveScheduleSlot`, `stopSchedules`, `stopForAssistant`, `deleteForFlows`; the due and next-run reads are `dueSchedules`, `nextScheduleRuns`),
   and the comparison and by-id diff of trigger lists live in `Support/FlowTriggerComparison`, which also declares the
   `Trigger` shape (`adr-20261123-flow-schedule-trigger`). Flow deletion also
   cancels the flow's root `pending` runs (a schedule's, not started yet) under their optimistic lock in its transaction,

@@ -42,6 +42,7 @@ final class FetchConversationMediaJobTest extends FeatureTestCase
         });
 
         $store = Mockery::mock(ConversationStoreInterface::class);
+        $store->shouldReceive('messageExists')->once()->andReturn(true);
         $store->shouldReceive('updateMessageMedia')
             ->once()
             ->with('msg-1', [[
@@ -49,7 +50,8 @@ final class FetchConversationMediaJobTest extends FeatureTestCase
                 'status'           => 'failed',
                 'reason'           => 'storage_limit_reached',
                 'kind'             => 'photo',
-            ]]);
+            ]])
+            ->andReturn(true);
         $this->app->instance(ConversationStoreInterface::class, $store);
 
         $job = new FetchConversationMediaJob(
@@ -88,7 +90,10 @@ final class FetchConversationMediaJobTest extends FeatureTestCase
                 throw new StorageLimitReachedException('media_storage', 10, 10, 5);
             }
         });
-        $this->app->instance(ConversationStoreInterface::class, Mockery::mock(ConversationStoreInterface::class)->shouldIgnoreMissing());
+        $store = Mockery::mock(ConversationStoreInterface::class)->shouldIgnoreMissing();
+        $store->shouldReceive('messageExists')->andReturn(true);
+        $store->shouldReceive('updateMessageMedia')->andReturn(true);
+        $this->app->instance(ConversationStoreInterface::class, $store);
 
         $job = new FetchConversationMediaJob(
             tenantId: self::TENANT_ID,

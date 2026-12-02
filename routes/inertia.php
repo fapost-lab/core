@@ -240,12 +240,13 @@ Route::domain(TenantHost::panelDomain())->group(function (): void {
         Route::post('assistant/{assistant}/channels/{record}/register-webhook', [ChannelController::class, 'registerWebhook'])->name('console.channels.register-webhook');
         Route::delete('assistant/{assistant}/channels/{record}', [ChannelController::class, 'destroy'])->name('console.channels.destroy');
 
-        // Contacts: tenant-level records shown under the assistant whose channels they wrote to; read-only except tags and group membership.
+        // Contacts: tenant-level records shown under the assistant whose channels they wrote to; read-only except tags, group membership and deletion.
         Route::get('assistant/{assistant}/contacts', [ContactController::class, 'index'])->name('console.contacts.index');
         Route::get('assistant/{assistant}/contacts/{record}', [ContactController::class, 'show'])->name('console.contacts.show');
         // The whole set is sent, so a repeated request changes nothing.
         Route::put('assistant/{assistant}/contacts/{record}/tags', [ContactController::class, 'updateTags'])->name('console.contacts.tags');
         Route::put('assistant/{assistant}/contacts/{record}/groups', [ContactController::class, 'updateGroups'])->name('console.contacts.groups');
+        Route::delete('assistant/{assistant}/contacts/{record}', [ContactController::class, 'destroy'])->name('console.contacts.destroy');
 
         // Contact groups: tenant-level, listed under the assistant's menu like Filament's resource was.
         Route::get('assistant/{assistant}/contact-groups', [ContactGroupController::class, 'index'])->name('console.contact-groups.index');

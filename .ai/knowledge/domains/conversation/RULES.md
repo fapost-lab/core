@@ -79,9 +79,12 @@ broken.
   job and not the logger: the job runs in the entry's own tenant, and the logger's never-throws rule would turn a
   redactor failure into a silent drop. Enforced: `PersistConversationMessageRedactionTest`,
   `MessageLogEntryWithContentTest`.
-- **`conversation_messages` has no foreign key** (the table is partitioned), so deleting a
-  contact or thread leaves its messages behind. Deletion and retention work must remove them
-  explicitly.
+- **`conversation_messages` has no foreign key** (the table is partitioned), so the cascade of a deleted contact,
+  assistant or channel leaves its messages behind. Erasure removes them explicitly: row `DELETE`s on this table happen
+  only through `ConversationEraserInterface` (`PostgresConversationEraser`), in batches selected by the contact id or
+  snapshot thread ids, never by dropping a partition (`adr-20261130-erasure-from-a-snapshot`). The store keeps nothing
+  of a message whose thread is gone (`appendMessage` returns null). Enforced: `PostgresConversationEraserTest`,
+  `ContactErasureTest`, `LateWritersTest`, `ErasurePgsqlTest` (group `pgsql`).
 - **Retention drops whole monthly partitions of the current tenant schema only.** Never row
   `DELETE`s; threads (`conversations`) and media are not touched; the partition listing is
   filtered to `current_schema()` because every tenant schema has identically named partitions.

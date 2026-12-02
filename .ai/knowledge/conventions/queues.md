@@ -29,6 +29,7 @@ messaging.system       - service notifications
 messaging.logging      - conversation capture, written outside the delivery path
 scheduled.triggers     - event trigger fan-out (schedule slots are claimed by a minute command; their runs go to flow.automations)
 flow.automations       - automation runs: their start and each execution segment
+data.erasure           - erasing a deleted contact's, assistant's or channel's data, segment by segment
 sync.external          - external synchronisations
 ```
 
@@ -75,6 +76,9 @@ Queue assignment by purpose, as it exists in the codebase today:
   `automations` supervisor on `redis`. Their 60 s timeout stays below the connection's `retry_after` (90 s) — a
   segment reserved twice would repeat its `call`s — and the segment budget (at most 30 s) leaves room for the slowest
   node under it (`adr-20261118-segmented-automation-runs`, `HorizonAutomationsSupervisorTest`).
+- `data.erasure`: `app/Infrastructure/Erasure/Jobs/EraseOwnerDataJob.php` on the default connection, served by the `low`
+  supervisor: 60 s timeout, a 75 s lease between it and `retry_after` (90 s), a 40 s segment budget, one queued job per
+  erasure (`ShouldBeUniqueUntilProcessing`) (`adr-20261130-erasure-from-a-snapshot`).
 - `tenancy.decommission`: `app/Domains/Tenancy/Jobs/DecommissionTenantJob.php`, on the `redis-long` connection
   (`retry_after` 1800 s above the job's 1500 s timeout) and its own one-process `removal` supervisor: removing a
   tenant drops a schema and deletes media, and must neither be re-reserved mid-run nor hold up messaging.

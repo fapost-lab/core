@@ -75,8 +75,10 @@ The permission to rotate is marked sensitive for exactly this reason — see
 ## Active and deleted
 
 Deactivating stops the channel serving without discarding it: the token, the
-hash, and the conversations that came through it all remain. Deleting removes the
-channel itself.
+hash, and the conversations that came through it all remain; nothing is erased.
+Deleting removes the channel itself and permanently erases the conversations that
+came through it, with the files in them. The contacts and the assistant's flow
+sessions stay.
 
 Deactivating or deleting is never blocked by the provider: if it does not
 confirm taking the webhook down, you are told, and the old webhook is harmless

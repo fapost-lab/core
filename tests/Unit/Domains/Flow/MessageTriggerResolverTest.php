@@ -135,62 +135,15 @@ final class MessageTriggerResolverTest extends FeatureTestCase
         $this->assertSame($flowContainsId, $trigger->flowId);
     }
 
-    public function test_it_uses_global_trigger_when_assistant_specific_does_not_match(): void
-    {
-        $flowGlobalId = (string) Str::uuid();
-
-        FlowTrigger::query()->create([
-            'tenant_id'    => self::TENANT_ID,
-            'assistant_id' => null,
-            'flow_id'      => $flowGlobalId,
-            'type'         => FlowTriggerType::Message,
-            'is_active'    => true,
-            'priority'     => 100,
-            'config'       => [
-                'keywords' => ['/start'],
-                'phrases'  => [],
-            ],
-        ]);
-
-        $resolver = $this->app->make(MessageTriggerResolver::class);
-
-        $trigger = $resolver->resolve(
-            new TriggerContext(
-                type: FlowTriggerType::Message->value,
-                tenantId: self::TENANT_ID,
-                assistantId: self::ASSISTANT_ID,
-                payload: ['text' => '/start'],
-            )
-        );
-
-        $this->assertNotNull($trigger);
-        $this->assertSame($flowGlobalId, $trigger->flowId);
-    }
-
-    public function test_it_prefers_assistant_specific_trigger_over_global_with_same_priority(): void
+    public function test_a_trigger_left_without_an_assistant_never_matches_another_assistants_message(): void
     {
         $this->createAssistant(self::ASSISTANT_ID);
 
-        $flowGlobalId    = (string) Str::uuid();
-        $flowAssistantId = (string) Str::uuid();
-
+        // What a deleted assistant's trigger looked like before its erasure: `assistant_id` set null by the FK.
         FlowTrigger::query()->create([
             'tenant_id'    => self::TENANT_ID,
             'assistant_id' => null,
-            'flow_id'      => $flowGlobalId,
-            'type'         => FlowTriggerType::Message,
-            'is_active'    => true,
-            'priority'     => 100,
-            'config'       => [
-                'keywords' => ['/start'],
-                'phrases'  => [],
-            ],
-        ]);
-
-        FlowTrigger::query()->create([
-            'tenant_id'    => self::TENANT_ID,
-            'assistant_id' => self::ASSISTANT_ID,
-            'flow_id'      => $flowAssistantId,
+            'flow_id'      => (string) Str::uuid(),
             'type'         => FlowTriggerType::Message,
             'is_active'    => true,
             'priority'     => 100,
@@ -211,8 +164,7 @@ final class MessageTriggerResolverTest extends FeatureTestCase
             )
         );
 
-        $this->assertNotNull($trigger);
-        $this->assertSame($flowAssistantId, $trigger->flowId);
+        $this->assertNull($trigger);
     }
 
     public function test_it_rejects_empty_message_trigger_config(): void

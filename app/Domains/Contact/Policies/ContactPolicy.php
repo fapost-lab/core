@@ -14,8 +14,9 @@ use Illuminate\Foundation\Auth\User as AuthUser;
  * Authorization policy for {@see Contact}.
  *
  * Viewing contacts requires {@see Permission::ViewContacts}.
- * Mutations require {@see Permission::ManageContacts}; the console uses them only for a
- * contact's tags and groups, and offers no create or edit of a contact itself.
+ * Mutations require {@see Permission::ManageContacts}; the console uses them for a contact's tags and groups and for
+ * deleting one contact, which erases its conversations, files, sessions and logs. There is no `deleteAny`: a mass
+ * deletion of contacts would have to be designed with its own erasure, not inherit the permission.
  */
 final class ContactPolicy
 {
@@ -44,12 +45,6 @@ final class ContactPolicy
     }
 
     public function delete(AuthUser $authUser, Contact $contact): bool
-    {
-        return $authUser instanceof User
-               && $authUser->can(Permission::ManageContacts->value);
-    }
-
-    public function deleteAny(AuthUser $authUser): bool
     {
         return $authUser instanceof User
                && $authUser->can(Permission::ManageContacts->value);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Console;
 
 use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
+use App\Domains\Contact\Contracts\ContactServiceInterface;
 use App\Domains\Contact\Models\Contact;
 use App\Domains\Contact\Models\ContactGroup;
 use App\Domains\Contact\Services\AssistantContactService;
@@ -39,6 +40,7 @@ final class ContactController extends Controller
         private readonly ContactGroupService $groups,
         private readonly CurrentAssistantInterface $assistant,
         private readonly ContactPlatforms $platforms,
+        private readonly ContactServiceInterface $contactRecords,
     ) {
     }
 
@@ -90,6 +92,7 @@ final class ContactController extends Controller
         Gate::authorize('view', $contact);
 
         $canUpdate = Gate::allows('update', $contact);
+        $canDelete = Gate::allows('delete', $contact);
         $key       = $contact->getKey();
 
         return Inertia::render('Console/Contacts/Show', [
@@ -106,12 +109,13 @@ final class ContactController extends Controller
                 'groups'     => $this->contacts->groups($contact),
             ],
             'card' => $this->card->sections($contact),
-            'can'  => ['update' => $canUpdate],
+            'can'  => ['update' => $canUpdate, 'delete' => $canDelete],
             // What the dialogs offer is the tenant's own vocabulary: it goes only to the one who may change the contact.
             ...($canUpdate ? ['tagSuggestions' => $this->contacts->tagSuggestions()] : []),
             ...($canUpdate && Gate::allows('viewAny', ContactGroup::class) ? ['groupOptions' => $this->groupOptions()] : []),
             'urls' => [
                 'index' => $this->url('index'),
+                ...($canDelete ? ['destroy' => $this->url('destroy', ['record' => $key])] : []),
                 ...($canUpdate ? [
                     'tags'   => $this->url('tags', ['record' => $key]),
                     'groups' => $this->url('groups', ['record' => $key]),
@@ -140,6 +144,27 @@ final class ContactController extends Controller
         $this->contacts->syncGroups($assistant, $contact, $request->groupIds());
 
         return $this->backToCard($back, trans('console.contacts.groups_updated'));
+    }
+
+    /**
+     * Deletes the contact for good, in every assistant: its conversations, files, sessions and logs are erased from the
+     * queue once the deletion commits. The list is taken before the write for the same reason as in the other actions.
+     */
+    public function destroy(Request $request, string $assistantKey, string $record): RedirectResponse
+    {
+        $assistant = $this->assistant->get();
+        $contact   = $this->contacts->findFor($assistant, $record);
+
+        Gate::authorize('delete', $contact);
+
+        $back        = $this->url('index');
+        $staffUserId = $request->user()?->getAuthIdentifier();
+
+        $this->contactRecords->delete($contact, null === $staffUserId ? null : (string) $staffUserId, (string) $assistant->getKey());
+
+        Inertia::flash('success', trans('console.contacts.deleted'));
+
+        return redirect()->to($back);
     }
 
     /**

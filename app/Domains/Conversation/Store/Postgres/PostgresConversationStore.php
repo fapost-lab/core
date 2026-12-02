@@ -70,7 +70,63 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
 
         $messageId = (string) Str::ulid()->toRfc4122();
 
-        $inserted = DB::table('conversation_messages')->insertOrIgnore([
+        // The message and the thread's aggregates move together: a thread that is gone (its owner was deleted and the
+        // erasure took it) updates no row, and then nothing of the message may stay behind.
+        try {
+            return DB::transaction(function () use ($messageId, $conversationId, $entry, $occurredAt): ?string {
+                $inserted = DB::table('conversation_messages')->insertOrIgnore($this->row($messageId, $conversationId, $entry, $occurredAt));
+
+                // A duplicate (unique idempotency collision) inserts 0 rows — do not
+                // double-count the aggregate for a message we already recorded.
+                if ($inserted < 1) {
+                    return null;
+                }
+
+                if (0 === $this->bumpAggregate($conversationId, $entry, $occurredAt)) {
+                    throw new ThreadGoneException();
+                }
+
+                return $messageId;
+            });
+        } catch (ThreadGoneException) {
+            return null;
+        }
+    }
+
+    public function updateMessageMedia(string $messageId, array $media): bool
+    {
+        return DB::table('conversation_messages')
+            ->where('id', $messageId)
+            ->update(['media' => $this->encode($media)]) > 0;
+    }
+
+    public function messageExists(string $messageId): bool
+    {
+        return DB::table('conversation_messages')->where('id', $messageId)->exists();
+    }
+
+    public function updateStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void
+    {
+        $allowedFrom = array_map(static fn (DeliveryStatus $from): string => $from->value, $status->precededBy());
+
+        if ([] === $allowedFrom) {
+            return;
+        }
+
+        DB::table('conversation_messages')
+            ->where('channel_id', $channelId)
+            ->where('provider_message_id', $providerMessageId)
+            ->where('direction', MessageDirection::Outbound->value)
+            ->whereIn('status', $allowedFrom)
+            ->update(['status' => $status->value]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function row(string $messageId, string $conversationId, MessageLogEntry $entry, CarbonImmutable $occurredAt): array
+    {
+        return [
             'id'                           => $messageId,
             'tenant_id'                    => $entry->tenantId,
             'conversation_id'              => $conversationId,
@@ -92,40 +148,7 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
             'origin_ref'                   => $this->encode($entry->originRef),
             'idempotency_key'              => $entry->idempotencyKey,
             'created_at'                   => $occurredAt->format('Y-m-d H:i:sP'),
-        ]);
-
-        // A duplicate (unique idempotency collision) inserts 0 rows — do not
-        // double-count the aggregate for a message we already recorded.
-        if ($inserted < 1) {
-            return null;
-        }
-
-        $this->bumpAggregate($conversationId, $entry, $occurredAt);
-
-        return $messageId;
-    }
-
-    public function updateMessageMedia(string $messageId, array $media): void
-    {
-        DB::table('conversation_messages')
-            ->where('id', $messageId)
-            ->update(['media' => $this->encode($media)]);
-    }
-
-    public function updateStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void
-    {
-        $allowedFrom = array_map(static fn (DeliveryStatus $from): string => $from->value, $status->precededBy());
-
-        if ([] === $allowedFrom) {
-            return;
-        }
-
-        DB::table('conversation_messages')
-            ->where('channel_id', $channelId)
-            ->where('provider_message_id', $providerMessageId)
-            ->where('direction', MessageDirection::Outbound->value)
-            ->whereIn('status', $allowedFrom)
-            ->update(['status' => $status->value]);
+        ];
     }
 
     private function alreadyRecorded(string $conversationId, MessageLogEntry $entry): bool
@@ -137,7 +160,7 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
             ->exists();
     }
 
-    private function bumpAggregate(string $conversationId, MessageLogEntry $entry, CarbonImmutable $occurredAt): void
+    private function bumpAggregate(string $conversationId, MessageLogEntry $entry, CarbonImmutable $occurredAt): int
     {
         $timestamp = $occurredAt->format('Y-m-d H:i:sP');
 
@@ -155,7 +178,7 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
             $values['last_outbound_at'] = $timestamp;
         }
 
-        DB::table('conversations')->where('id', $conversationId)->update($values);
+        return DB::table('conversations')->where('id', $conversationId)->update($values);
     }
 
     private function preview(MessageLogEntry $entry): string

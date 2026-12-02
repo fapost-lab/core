@@ -12,7 +12,6 @@ use App\Domains\Flow\Schedule\ScheduleClock;
 use App\Domains\Flow\Schedule\ScheduleTriggerConfig;
 use App\Domains\Flow\Support\FlowTriggerComparison;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 
 final readonly class FlowTriggerRepository implements FlowTriggerRepositoryInterface
 {
@@ -22,24 +21,17 @@ final readonly class FlowTriggerRepository implements FlowTriggerRepositoryInter
 
     public function getActiveByType(string $tenantId, ?string $assistantId, string $type): iterable
     {
-        $query = FlowTrigger::query()
-            ->where('tenant_id', $tenantId)
-            ->where('type', $type)
-            ->where('is_active', true);
-
-        if (null !== $assistantId) {
-            $query->where(static function (Builder $subQuery) use ($assistantId): void {
-                $subQuery
-                    ->where('assistant_id', $assistantId)
-                    ->orWhereNull('assistant_id');
-            })
-                // Deterministic precedence: assistant-specific triggers first, global fallback second.
-                ->orderByRaw('CASE WHEN assistant_id IS NULL THEN 1 ELSE 0 END');
-        } else {
-            $query->whereNull('assistant_id');
+        // A trigger is always its assistant's (publish writes the draft's assistant); one without an assistant is a
+        // leftover of a deleted assistant and must never fire for another assistant's contacts.
+        if (null === $assistantId) {
+            return [];
         }
 
-        return $query
+        return FlowTrigger::query()
+            ->where('tenant_id', $tenantId)
+            ->where('type', $type)
+            ->where('is_active', true)
+            ->where('assistant_id', $assistantId)
             ->orderBy('priority')
             ->orderBy('id')
             ->get();
@@ -218,6 +210,39 @@ final readonly class FlowTriggerRepository implements FlowTriggerRepositoryInter
         }
 
         return $schedules;
+    }
+
+    public function stopForAssistant(string $tenantId, string $assistantId): array
+    {
+        $ids = FlowTrigger::query()
+            ->where('tenant_id', $tenantId)
+            ->where('assistant_id', $assistantId)
+            ->pluck('id')
+            ->map(static fn (mixed $id): string => mb_strtolower((string) $id))
+            ->all();
+
+        if ([] !== $ids) {
+            FlowTrigger::query()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $ids)
+                ->toBase()
+                ->update(['is_active' => false, 'next_run_at' => null, 'updated_at' => now()]);
+        }
+
+        return array_values($ids);
+    }
+
+    public function deleteForFlows(string $tenantId, array $flowIds): int
+    {
+        if ([] === $flowIds) {
+            return 0;
+        }
+
+        return FlowTrigger::query()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('flow_id', $flowIds)
+            ->toBase()
+            ->delete();
     }
 
     /**

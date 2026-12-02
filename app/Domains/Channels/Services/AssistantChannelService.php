@@ -13,6 +13,8 @@ use App\Domains\Channels\Contracts\ChannelServiceInterface;
 use App\Domains\Channels\DTOs\ChannelLimitStatus;
 use App\Domains\Channels\Models\Channel;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
+use App\Infrastructure\Erasure\Contracts\OwnerErasureInterface;
+use App\Infrastructure\Erasure\ErasureOwner;
 use Fapost\Foundation\Quota\Contracts\RecordQuotaInterface;
 use Fapost\Foundation\Quota\Exceptions\RecordLimitReachedException;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,6 +43,7 @@ final readonly class AssistantChannelService
         private ChannelServiceInterface $channels,
         private RecordQuotaInterface $recordQuota,
         private AuditTrailInterface $audit,
+        private OwnerErasureInterface $erasure,
     ) {
     }
 
@@ -164,14 +167,21 @@ final readonly class AssistantChannelService
     /**
      * Deletes the channel itself, not through a query: the observer takes the webhook routing out and deregisters the
      * webhook at the provider, and a single `DELETE` would skip it.
+     *
+     * The conversations of the channel's threads and their files are erased with it: the erasure is recorded and its
+     * snapshot taken in this transaction, before the delete, and the job runs once it commits. The contact's sessions
+     * stay: a session belongs to a contact and an assistant, not to a channel. The transaction is repeated on a
+     * deadlock: the persist job's foreign-key checks lock the same rows in another order.
      */
-    public function delete(Channel $channel): void
+    public function delete(Channel $channel, ?string $staffUserId = null): void
     {
-        DB::transaction(function () use ($channel): void {
-            $channel->delete();
+        DB::transaction(function () use ($channel, $staffUserId): void {
+            $this->erasure->begin(ErasureOwner::channel((string) $channel->getKey()), $staffUserId);
 
             $this->record(AuditAction::ChannelDeleted, $channel);
-        });
+
+            $channel->delete();
+        }, attempts: 3);
     }
 
     /**

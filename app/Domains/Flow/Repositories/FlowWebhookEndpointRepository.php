@@ -55,4 +55,11 @@ final class FlowWebhookEndpointRepository implements FlowWebhookEndpointReposito
     {
         FlowWebhookEndpoint::query()->where('flow_id', $flowId)->delete();
     }
+
+    public function deleteForFlows(string $tenantId, array $flowIds): void
+    {
+        foreach (array_chunk($flowIds, 500) as $chunk) {
+            FlowWebhookEndpoint::query()->where('tenant_id', $tenantId)->whereIn('flow_id', $chunk)->delete();
+        }
+    }
 }

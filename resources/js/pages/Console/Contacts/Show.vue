@@ -6,11 +6,12 @@ export default { layout: AppShell }
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Head, Link, usePage } from '@inertiajs/vue3'
-import { ArrowLeft, Tag, Users } from '@lucide/vue'
+import { Head, Link, router, usePage } from '@inertiajs/vue3'
+import { ArrowLeft, Tag, Trash2, Users } from '@lucide/vue'
 import { Badge } from '@fapost/ui/components/badge'
 import { Button } from '@fapost/ui/components/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@fapost/ui/components/card'
+import { ConfirmDialog } from '@fapost/ui/components/confirm-dialog'
 import { relativeTime } from '@fapost/ui/lib/relative-time'
 import { SolutionActions } from '../../../console/solutions'
 import CopyButton from './CopyButton.vue'
@@ -21,20 +22,28 @@ import type { ContactCardData, ContactCardField, ContactDetails, ContactGroupRef
 const props = defineProps<{
   contact: ContactDetails
   card: ContactCardData
-  can: { update: boolean }
+  can: { update: boolean; delete: boolean }
   tagSuggestions?: string[]
   groupOptions?: ContactGroupRef[]
-  urls: { index: string; tags?: string; groups?: string }
+  urls: { index: string; tags?: string; groups?: string; destroy?: string }
 }>()
 
 const page = usePage<ContactsPageProps>()
 const t = computed(() => page.props.translations.console.contacts)
+const common = computed(() => page.props.translations.console.form)
 
 const title = computed(() => props.contact.name ?? props.contact.externalId)
 const platformLabel = computed(() => t.value.platforms[props.contact.platform] ?? props.contact.platform)
 
 const tagsOpen = ref(false)
 const groupsOpen = ref(false)
+const deleteOpen = ref(false)
+
+function destroy(): void {
+  if (props.urls.destroy) {
+    router.delete(props.urls.destroy)
+  }
+}
 
 // A section with nothing in it is not drawn; the profile and the group sections start closed past three groups.
 const profileOpen = computed(() => !props.card.collapsed)
@@ -59,6 +68,10 @@ function hasValue(field: ContactCardField): boolean {
         <h1 class="font-display min-w-0 text-[28px] leading-tight font-semibold break-all">{{ title }}</h1>
         <div class="flex flex-wrap items-center gap-2 empty:hidden">
           <SolutionActions target="contact.view" :record-id="contact.id" />
+          <Button v-if="can.delete && urls.destroy" type="button" variant="outline-danger" @click="deleteOpen = true">
+            <Trash2 aria-hidden="true" />
+            {{ t.delete_button }}
+          </Button>
         </div>
       </div>
     </div>
@@ -196,6 +209,16 @@ function hasValue(field: ContactCardField): boolean {
     </Card>
 
     <TagsDialog v-if="can.update && urls.tags" v-model:open="tagsOpen" :tags="contact.tags" :suggestions="tagSuggestions ?? []" :submit-url="urls.tags" />
+    <ConfirmDialog
+      v-if="can.delete && urls.destroy"
+      v-model:open="deleteOpen"
+      destructive
+      :title="t.delete_dialog.title"
+      :description="t.delete_dialog.description"
+      :confirm-label="common.delete"
+      :cancel-label="common.cancel"
+      @confirm="destroy"
+    />
     <GroupsDialog v-if="can.update && urls.groups && groupOptions" v-model:open="groupsOpen" :groups="contact.groups" :options="groupOptions" :submit-url="urls.groups" />
   </div>
 </template>

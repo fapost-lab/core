@@ -59,18 +59,31 @@ final class SolutionBoundariesTest
             ->because('Flow asks whether an action may run through SolutionAvailabilityInterface; App\\Infrastructure\\Solution answers it from the Solution domain. The registry and the handler transport are singletons and must not hold the scoped ActiveSolutions.');
     }
 
-    public function test_channels_and_media_depend_on_neither_the_solution_domain_nor_infrastructure(): Rule
+    public function test_channels_domain_depends_on_neither_the_solution_domain_nor_infrastructure(): Rule
     {
         return PHPat::rule()
-            ->classes(
-                Selector::inNamespace('App\\Domains\\Channels'),
-                Selector::inNamespace('App\\Domains\\Media'),
-            )
+            ->classes(Selector::inNamespace('App\\Domains\\Channels'))
             ->shouldNotDependOn()
             ->classes(
                 Selector::inNamespace('App\\Domains\\Solution'),
                 Selector::inNamespace('App\\Infrastructure'),
             )
-            ->because('Channels and Media are filled by connectors through registrars that live in App\\Infrastructure\\Solution; the dependency points from Infrastructure to the domains, never back.');
+            ->excluding(
+                Selector::classname('App\\Infrastructure\\Erasure\\Contracts\\OwnerErasureInterface'),
+                Selector::classname('App\\Infrastructure\\Erasure\\ErasureOwner'),
+            )
+            ->because('Channels are filled by connectors through registrars that live in App\\Infrastructure\\Solution; the dependency points from Infrastructure to the domain, never back. The one port Channels may call is the erasure of a deleted owner\'s data (a channel starts it when it is deleted).');
+    }
+
+    public function test_media_domain_depends_on_neither_the_solution_domain_nor_infrastructure(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace('App\\Domains\\Media'))
+            ->shouldNotDependOn()
+            ->classes(
+                Selector::inNamespace('App\\Domains\\Solution'),
+                Selector::inNamespace('App\\Infrastructure'),
+            )
+            ->because('Media is filled by connectors through registrars that live in App\\Infrastructure\\Solution; the dependency points from Infrastructure to the domain, never back.');
     }
 }

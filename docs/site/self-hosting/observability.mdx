@@ -47,7 +47,7 @@ What to watch:
 
 ## The scheduler
 
-Fifteen scheduled tasks matter, and all fail silently if the scheduler is not
+Sixteen scheduled tasks matter, and all fail silently if the scheduler is not
 running:
 
 | Task | When | If it does not run |
@@ -60,6 +60,7 @@ running:
 | `credentials:refresh-oauth2-grants` | Daily, 02:30 | A rarely used [OAuth 2.0 connection](/using/credentials#connecting-with-user-consent) can lapse and must be reconnected |
 | `conversations:create-partition` | Daily, 02:45 | Next month's transcript partition is created by the first message of the month instead, on the write path |
 | `logs:prune-flow` | Daily, 03:00 | Old log partitions accumulate |
+| `erasures:resume` | Every 15 minutes | An erasure stopped by a lost job or a failure waits; the deleted owner's data stays until it is queued again |
 | `conversations:prune` | Daily, 03:15 | Nothing is pruned; the transcript keeps growing (a no-op while retention is `0`) |
 | `audit:prune` | Daily, 04:15 | The [activity log](/using/activity-log) keeps growing past its retention |
 | `flow:prune-automation-runs` | Daily, 04:30 | Finished automation runs and their history keep growing |

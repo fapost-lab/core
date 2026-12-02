@@ -7,8 +7,10 @@ namespace App\Domains\Conversation\Jobs;
 use App\Domains\Channels\Models\Channel;
 use App\Domains\Conversation\Contracts\ConversationStoreInterface;
 use App\Domains\Media\Contracts\MediaIngestorInterface;
+use App\Domains\Media\Contracts\MediaServiceInterface;
 use App\Domains\Media\Enums\MediaSource;
 use App\Domains\Media\Exceptions\StorageLimitReachedException;
+use App\Domains\Media\Models\MediaFile;
 use App\Domains\Tenancy\Contracts\TenantRepositoryInterface;
 use App\Domains\Tenancy\Services\TenantSwitcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -42,6 +44,7 @@ final class FetchConversationMediaJob implements ShouldQueue
 
     public function handle(
         MediaIngestorInterface $ingestor,
+        MediaServiceInterface $media,
         ConversationStoreInterface $store,
         TenantRepositoryInterface $tenants,
         TenantSwitcher $switcher,
@@ -49,7 +52,12 @@ final class FetchConversationMediaJob implements ShouldQueue
     ): void {
         $tenant = $tenants->getById($this->tenantId);
 
-        $switcher->runForTenant($tenant, function () use ($ingestor, $store, $logger): void {
+        $switcher->runForTenant($tenant, function () use ($ingestor, $media, $store, $logger): void {
+            // The message may have gone with its owner's erasure while this job waited: nothing is downloaded for it.
+            if (! $store->messageExists($this->messageId)) {
+                return;
+            }
+
             $channel = Channel::query()->find($this->channelId);
 
             if (null === $channel) {
@@ -67,8 +75,42 @@ final class FetchConversationMediaJob implements ShouldQueue
                 $resolved[] = $this->resolveDescriptor($ingestor, $channel, $descriptor, $logger);
             }
 
-            $store->updateMessageMedia($this->messageId, $resolved);
+            if (! $store->updateMessageMedia($this->messageId, $resolved)) {
+                // The message went while the files downloaded: no row will ever name them, so they must not stay.
+                $this->discard($media, $resolved, $logger);
+            }
         });
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $resolved
+     */
+    private function discard(MediaServiceInterface $media, array $resolved, LoggerInterface $logger): void
+    {
+        $ids = [];
+
+        foreach ($resolved as $index => $descriptor) {
+            // Only a file this run created: a descriptor that arrived resolved names a file this job did not make.
+            if ('pending' === ($this->media[$index]['status'] ?? null) && is_string($descriptor['media_file_id'] ?? null)) {
+                $ids[] = $descriptor['media_file_id'];
+            }
+        }
+
+        if ([] === $ids) {
+            return;
+        }
+
+        foreach (MediaFile::query()->withTrashed()->where('tenant_id', $this->tenantId)->whereIn('id', $ids)->get() as $file) {
+            try {
+                $media->forceDelete($file);
+            } catch (Throwable $exception) {
+                $logger->warning('conversation.media.discard_failed', [
+                    'message_id'    => $this->messageId,
+                    'media_file_id' => $file->getKey(),
+                    'exception'     => $exception::class,
+                ]);
+            }
+        }
     }
 
     /**
