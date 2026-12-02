@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Domains\Forms;
 
+use App\Domains\Forms\Contracts\FormTextsInterface;
 use App\Domains\Forms\Models\FormVersion;
 use App\Domains\Forms\Validation\FormAnswerValidationResult;
 use App\Domains\Forms\Validation\FormAnswerValidator;
+use App\Domains\Forms\Validation\FormText;
+use App\Domains\Forms\Validation\FormValidationMessage;
 use App\Domains\Forms\Validation\InvalidFormSchemaException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
  * The server-side check of a submission against a form version's schema: per type, required and optional, the
- * normalized answers, the errors by field id, and the schemas it refuses to check against.
+ * normalized answers, the errors by field id in the contact's language, and the schemas it refuses to check against.
+ *
+ * The contact's texts come from a stand-in {@see FormTextsInterface}: a message is its key, so a test sees which message the
+ * check chose and that none is the framework's own.
  */
 final class FormAnswerValidatorTest extends TestCase
 {
@@ -45,31 +51,33 @@ final class FormAnswerValidatorTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: array<string, mixed>, 1: mixed}>
+     * @return array<string, array{0: array<string, mixed>, 1: mixed, 2: FormValidationMessage}>
      */
     public static function rejectedAnswers(): array
     {
         return [
-            'text as an array'              => [['type' => 'text'], ['Ada']],
-            'text too short'                => [['type' => 'text', 'validation' => ['min_length' => 3]], 'ab'],
-            'text too long'                 => [['type' => 'text', 'validation' => ['max_length' => 3]], 'abcd'],
-            'text against its pattern'      => [['type' => 'text', 'validation' => ['pattern' => '/^[A-Z]{3}$/']], 'abc'],
-            'number that is not one'        => [['type' => 'number'], 'twelve'],
-            'number as a boolean'           => [['type' => 'number', 'validation' => ['integer_only' => true]], true],
-            'fraction for integer_only'     => [['type' => 'number', 'validation' => ['integer_only' => true]], '3.5'],
-            'number below its min'          => [['type' => 'number', 'validation' => ['min' => 18]], '17'],
-            'number above its max'          => [['type' => 'number', 'validation' => ['max' => 99]], 100],
-            'number too large to be finite' => [['type' => 'number'], '1e999'],
-            'negative infinite number'      => [['type' => 'number'], '-1e999'],
-            'email that is not one'         => [['type' => 'email'], 'ada@'],
-            'phone that is not one'         => [['type' => 'phone'], '+1 23'],
-            'national phone with no region' => [['type' => 'phone'], '020 7946 0958'],
-            'phone of another country'      => [['type' => 'phone', 'validation' => ['country' => 'DE']], '+44 20 7946 0958'],
-            'date in another format'        => [['type' => 'date'], '28.02.2026'],
-            'date that does not exist'      => [['type' => 'date'], '2026-02-30'],
-            'select value not offered'      => [['type' => 'select', 'options' => ['HR']], 'Sales'],
-            'select label for an object'    => [['type' => 'select', 'options' => [['value' => 'eng', 'label' => 'Engineering']]], 'Engineering'],
-            'checkbox as text'              => [['type' => 'checkbox'], 'maybe'],
+            'text as an array'              => [['type' => 'text'], ['Ada'], FormValidationMessage::Invalid],
+            'text too short'                => [['type' => 'text', 'validation' => ['min_length' => 3]], 'ab', FormValidationMessage::TextMinLength],
+            'text too long'                 => [['type' => 'text', 'validation' => ['max_length' => 3]], 'abcd', FormValidationMessage::TextMaxLength],
+            'text against its pattern'      => [['type' => 'text', 'validation' => ['pattern' => '/^[A-Z]{3}$/']], 'abc', FormValidationMessage::Pattern],
+            'number that is not one'        => [['type' => 'number'], 'twelve', FormValidationMessage::Number],
+            'number as a boolean'           => [['type' => 'number', 'validation' => ['integer_only' => true]], true, FormValidationMessage::Number],
+            'fraction for integer_only'     => [['type' => 'number', 'validation' => ['integer_only' => true]], '3.5', FormValidationMessage::Integer],
+            'number below its min'          => [['type' => 'number', 'validation' => ['min' => 18]], '17', FormValidationMessage::NumberMin],
+            'number above its max'          => [['type' => 'number', 'validation' => ['max' => 99]], 100, FormValidationMessage::NumberMax],
+            'number too large to be finite' => [['type' => 'number'], '1e999', FormValidationMessage::Number],
+            'negative infinite number'      => [['type' => 'number'], '-1e999', FormValidationMessage::Number],
+            'email that is not one'         => [['type' => 'email'], 'ada@', FormValidationMessage::Email],
+            'email as an array'             => [['type' => 'email'], ['ada@example.com'], FormValidationMessage::Invalid],
+            'phone that is not one'         => [['type' => 'phone'], '+1 23', FormValidationMessage::Phone],
+            'national phone with no region' => [['type' => 'phone'], '020 7946 0958', FormValidationMessage::Phone],
+            'phone of another country'      => [['type' => 'phone', 'validation' => ['country' => 'DE']], '+44 20 7946 0958', FormValidationMessage::Phone],
+            'date in another format'        => [['type' => 'date'], '28.02.2026', FormValidationMessage::Date],
+            'date that does not exist'      => [['type' => 'date'], '2026-02-30', FormValidationMessage::Date],
+            'select value not offered'      => [['type' => 'select', 'options' => ['HR']], 'Sales', FormValidationMessage::Option],
+            'select label for an object'    => [['type' => 'select', 'options' => [['value' => 'eng', 'label' => 'Engineering']]], 'Engineering', FormValidationMessage::Option],
+            'select as a number'            => [['type' => 'select', 'options' => ['1']], 1, FormValidationMessage::Invalid],
+            'checkbox as text'              => [['type' => 'checkbox'], 'maybe', FormValidationMessage::Invalid],
         ];
     }
 
@@ -136,13 +144,17 @@ final class FormAnswerValidatorTest extends TestCase
      * @param  array<string, mixed>  $field
      */
     #[DataProvider('rejectedAnswers')]
-    public function test_an_invalid_answer_fails_with_errors_under_its_field_id(array $field, mixed $answer): void
-    {
+    public function test_an_invalid_answer_fails_with_the_contacts_message_under_its_field_id(
+        array $field,
+        mixed $answer,
+        FormValidationMessage $message,
+    ): void {
         $result = $this->validate([['id' => 'f', 'label' => 'Field', ...$field]], ['f' => $answer]);
 
         $this->assertFalse($result->passes());
         $this->assertSame(['f'], array_keys($result->errors()));
-        $this->assertNotEmpty($result->errors()['f']);
+        $this->assertCount(1, $result->errors()['f']);
+        $this->assertStringStartsWith($message->value . '|Field|', $result->errors()['f'][0]);
         $this->assertSame([], $result->answers());
     }
 
@@ -154,7 +166,73 @@ final class FormAnswerValidatorTest extends TestCase
         $result = $this->validate([$field], null === $answer ? [] : ['f' => $answer]);
 
         $this->assertFalse($result->passes());
-        $this->assertArrayHasKey('f', $result->errors());
+        $expected = 'checkbox' === $type ? FormValidationMessage::Accepted : FormValidationMessage::Required;
+        $this->assertStringStartsWith($expected->value . '|', $result->errors()['f'][0]);
+    }
+
+    public function test_a_limit_fills_in_its_value_and_each_type_reads_its_own(): void
+    {
+        $result = $this->validate([
+            ['id' => 'name', 'type' => 'text', 'label' => 'Name', 'validation' => ['min_length' => 3]],
+            ['id' => 'age', 'type' => 'number', 'label' => 'Age', 'validation' => ['max' => 99]],
+        ], ['name' => 'ab', 'age' => '120']);
+
+        $this->assertSame([
+            'name' => ['forms.validation.text_min_length|Name|3|:max'],
+            'age'  => ['forms.validation.number_max|Age|:min|99'],
+        ], $result->errors());
+    }
+
+    public function test_each_message_is_read_once_per_check_however_many_fields_ask_for_it(): void
+    {
+        $reads = new class () implements FormTextsInterface {
+            /** @var array<string, int> */
+            public array $reads = [];
+
+            public function text(string|array|null $text): string
+            {
+                return FormText::in($text, 'en', 'en');
+            }
+
+            public function message(FormValidationMessage $message): string
+            {
+                $this->reads[$message->value] = ($this->reads[$message->value] ?? 0) + 1;
+
+                return $message->value;
+            }
+        };
+
+        $fields = array_map(static fn (int $n): array => ['id' => "f{$n}", 'type' => 'text', 'required' => true], range(1, 5));
+
+        $this->validator()->validate($this->version(['fields' => $fields]), [], $reads);
+
+        $this->assertNotEmpty($reads->reads);
+        $this->assertSame([1], array_values(array_unique($reads->reads)));
+    }
+
+    public function test_a_field_is_named_by_its_label_in_the_contacts_language(): void
+    {
+        $fields = [
+            ['id' => 'name', 'type' => 'text', 'required' => true, 'label' => ['en' => 'Name', 'ru' => 'Имя']],
+            ['id' => 'city', 'type' => 'text', 'required' => true, 'label' => ['ru' => '  ', 'en' => 'City']],
+            ['id' => 'team', 'type' => 'select', 'label' => ['ru' => 'Отдел'], 'options' => [['value' => 'o_hr', 'label' => ['ru' => 'Кадры']]]],
+        ];
+
+        $result = $this->validator()->validate(
+            $this->version(['fields' => $fields]),
+            ['team' => 'Кадры'],
+            $this->texts('ru'),
+        );
+
+        $this->assertSame('forms.validation.required|Имя|:min|:max', $result->errors()['name'][0]);
+        $this->assertSame('forms.validation.required|City|:min|:max', $result->errors()['city'][0]);
+        // The answer is the option's value, never its label in any language.
+        $this->assertSame('forms.validation.option|Отдел|:min|:max', $result->errors()['team'][0]);
+
+        $passed = $this->validator()->validate($this->version(['fields' => $fields]), ['name' => 'Ада', 'city' => 'Москва', 'team' => 'o_hr'], $this->texts('ru'));
+
+        $this->assertTrue($passed->passes());
+        $this->assertSame('o_hr', $passed->answers()['team']);
     }
 
     public function test_optional_fields_left_empty_come_back_as_null_or_false(): void
@@ -202,8 +280,8 @@ final class FormAnswerValidatorTest extends TestCase
 
         $this->assertSame(['f1', 'f2'], array_keys($result->errors()));
         $this->assertCount(1, $result->errors()['f2']);
-        $this->assertStringContainsString('Full name', $result->errors()['f1'][0]);
-        $this->assertStringContainsString('Work email', $result->errors()['f2'][0]);
+        $this->assertSame('forms.validation.required|Full name|:min|:max', $result->errors()['f1'][0]);
+        $this->assertSame('forms.validation.email|Work email|:min|:max', $result->errors()['f2'][0]);
     }
 
     public function test_the_tma_renderer_schema_is_checked_as_is(): void
@@ -228,7 +306,7 @@ final class FormAnswerValidatorTest extends TestCase
     {
         $this->expectException(InvalidFormSchemaException::class);
 
-        $this->validator()->validate($this->version($schema), []);
+        $this->validator()->validate($this->version($schema), [], $this->texts('en'));
     }
 
     /**
@@ -237,7 +315,29 @@ final class FormAnswerValidatorTest extends TestCase
      */
     private function validate(array $fields, array $answers): FormAnswerValidationResult
     {
-        return $this->validator()->validate($this->version(['fields' => $fields]), $answers);
+        return $this->validator()->validate($this->version(['fields' => $fields]), $answers, $this->texts('en'));
+    }
+
+    /**
+     * A contact's texts in `$language` (base `en`) whose every message is its key followed by what it fills in.
+     */
+    private function texts(string $language): FormTextsInterface
+    {
+        return new readonly class ($language) implements FormTextsInterface {
+            public function __construct(private string $language)
+            {
+            }
+
+            public function text(string|array|null $text): string
+            {
+                return FormText::in($text, $this->language, 'en');
+            }
+
+            public function message(FormValidationMessage $message): string
+            {
+                return $message->value . '|:attribute|:min|:max';
+            }
+        };
     }
 
     /**

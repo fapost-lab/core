@@ -76,12 +76,12 @@ onUnmounted(() => {
 
         <template v-else-if="definition">
             <h1 class="mb-6 text-lg font-semibold text-gray-800">{{ definition.title }}</h1>
-            <!-- The contact's language reaches the mini app with the real schema (phase 2); until then a text shows its first language. -->
+            <!-- The server sends the texts already in the contact's language; a text still given as a map shows that language. -->
             <FormRenderer
                 v-model:answers="answers"
                 :fields="definition.fields"
-                language=""
-                base-language=""
+                :language="definition.language ?? ''"
+                :base-language="definition.language ?? ''"
                 select-placeholder="Select..."
             />
             <p

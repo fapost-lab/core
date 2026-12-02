@@ -7,7 +7,8 @@ import type { FormAnswers, FormFieldSchema } from './schema'
 /**
  * A form as a contact fills it in, in one language: the mini app renders it for the contact, and the schema editor
  * renders its preview with the same component, so the two never differ. Its own colours are the contact's screen, not
- * the console's. Every text it shows of its own comes through `selectPlaceholder`.
+ * the console's. Every text it shows of its own comes through `selectPlaceholder`. It picks no language itself: for a
+ * contact the server sends the texts already in their language, and the editor names the language it previews.
  */
 const props = withDefaults(defineProps<{
     fields: FormFieldSchema[]
