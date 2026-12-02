@@ -18,7 +18,7 @@ paths:
   - tests/Architecture/FlowRuntimeIsolationTest.php
   - tests/Architecture/HandlerVersionContractTest.php
   - tests/Architecture/EgressGuardTest.php
-reviewed_at: 2026-11-27
+reviewed_at: 2026-12-02
 ---
 # Flow rules
 
@@ -131,7 +131,8 @@ broken.
   `FlowEngineSolutionNodeTest`, `SolutionLifecycleTest` (`adr-20261113-solution-node-types-and-state-namespace`).
 - **Only whitelisted node types write `system.*` and `rag.*`.** `system.*`: `send_message`,
   `input`, `delay`, `notify`, `set_tag`, `request_operator` (its marker holds the id of the operator request it
-  waits for), `ask_person` (`system.ask_person.{node}.question_id`, the question it waits for), `auth_request` (its attempt and send counters, so no node of the flow's author can reset them);
+  waits for), `ask_person` (`system.ask_person.{node}.question_id`, the question it waits for), `auth_request` (its attempt and send counters, so no node of the flow's author can reset them),
+  `form` (`system.form.{node}`: the form and version its link is bound to, and the accepted submission);
   `rag.*`: `rag_query`. `flow.*` and `call.*` are open to
   every handler. A Solution's namespace (its id, `state: true`) is written only by node types with the same
   owner; no whitelist. Enforced: `SystemStateNamespacePolicy`, applied in `FlowSessionPersister`.

@@ -837,7 +837,14 @@ final class SendMessageNodeHandler extends AbstractVersionedHandler implements N
 
         if (is_array($buttons)) {
             foreach ($buttons as $index => $button) {
-                if (! is_array($button) || ! array_key_exists('label', $button)) {
+                if (! is_array($button)) {
+                    continue;
+                }
+
+                // A web-app button is the `form` node's, which signs its link; an author's button never opens one.
+                unset($buttons[$index]['web_app_url']);
+
+                if (! array_key_exists('label', $button)) {
                     continue;
                 }
 

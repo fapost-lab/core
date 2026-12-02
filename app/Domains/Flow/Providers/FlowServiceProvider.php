@@ -93,6 +93,7 @@ use App\Domains\Flow\Handlers\CallNodeHandler;
 use App\Domains\Flow\Handlers\DelayNodeHandler;
 use App\Domains\Flow\Handlers\EmitEventNodeHandler;
 use App\Domains\Flow\Handlers\EndNodeHandler;
+use App\Domains\Flow\Handlers\FormNodeHandler;
 use App\Domains\Flow\Handlers\InputNodeHandler;
 use App\Domains\Flow\Handlers\LoopEndNodeHandler;
 use App\Domains\Flow\Handlers\LoopNodeHandler;
@@ -669,6 +670,14 @@ final class FlowServiceProvider extends ServiceProvider
             \App\Domains\Flow\Contracts\FlowQuestionContinuationSchedulerInterface::class,
             \App\Infrastructure\Flow\QueuedFlowQuestionContinuationScheduler::class,
         );
+        $this->app->bind(
+            \App\Domains\Flow\Contracts\ContactDeliveryChannelInterface::class,
+            \App\Domains\Flow\Services\ContactDeliveryChannel::class,
+        );
+        $this->app->bind(
+            \App\Domains\Forms\Contracts\FormUsageInterface::class,
+            \App\Domains\Flow\Services\FlowFormUsage::class,
+        );
         $this->app->bind(NodeUsageStatisticsInterface::class, NodeUsageStatisticsService::class);
         $this->app->bind(
             SubflowResumerInterface::class,
@@ -922,6 +931,7 @@ final class FlowServiceProvider extends ServiceProvider
             LoopEndNodeHandler::class,
             RequestOperatorNodeHandler::class,
             AskPersonNodeHandler::class,
+            FormNodeHandler::class,
             TemplateNodeHandler::class,
             TemplateOutputNodeHandler::class,
             WebhookResponseNodeHandler::class,

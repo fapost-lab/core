@@ -331,7 +331,8 @@ final class InputNodeHandler extends AbstractVersionedHandler
 
                 // A button's own payload is the sender's seam for `ask_person`; an author's input button never sets
                 // one, so its press keeps the session-and-button payload that brings it back to this node.
-                unset($btn['callback_payload']);
+                // Nor a web-app address: that button is the `form` node's, which signs its link.
+                unset($btn['callback_payload'], $btn['web_app_url']);
 
                 return $btn;
             },

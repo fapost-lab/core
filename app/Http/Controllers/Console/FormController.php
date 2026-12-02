@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Console;
 
 use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
+use App\Domains\Forms\Exceptions\FormInUseException;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Services\FormAuthoringService;
 use App\Http\Controllers\Controller;
@@ -99,7 +100,16 @@ final class FormController extends Controller
 
         Gate::authorize('delete', $form);
 
-        $this->forms->delete($form);
+        try {
+            $this->forms->delete($form);
+        } catch (FormInUseException $exception) {
+            Inertia::flash('error', trans('console.forms.delete_blocked', [
+                'flows'    => $exception->usage->flows,
+                'sessions' => $exception->usage->sessions,
+            ]));
+
+            return redirect()->back(fallback: $this->url('index'));
+        }
 
         Inertia::flash('success', trans('console.forms.deleted'));
 

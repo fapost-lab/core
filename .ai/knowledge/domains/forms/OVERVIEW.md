@@ -80,16 +80,36 @@ issue up to 30 days; not a setting). The signature is an HMAC under a key derive
 hosted-page token is the only protection of that path, so it is single-use: `consume()` writes a mark keyed by the
 token id into the tenant table `form_link_token_uses`. A Telegram token is backed by initData HMAC and may be opened
 again. The domain issues the primitive only; the `form` node, the submission endpoint and the hosted page call it in
-phase 2.
+phase 2. `FormLinkUrls` builds the two addresses a link opens on the tenant's host: the Mini App's
+`tma/form/{form}?token=…` and the hosted page's `f/{token}`, a path reserved before the hosted page exists.
+
+## The `form` node
+
+`FormNodeHandler` (`form@1`, Flow) sends the run's contact the form's current version and waits `waiting_input` with
+`system.form.{node}` = form id, version, audience and expiry (never the token). A channel that declares
+`ChannelCapability::WebAppButtons` (Telegram), on a tenant served over `https`, gets a web-app button and a
+`telegram` token; every other contact gets the hosted link and a single-use `hosted` token. The submission path writes
+the accepted answers into the marker as `submission` and runs the node, which saves them to its `save_to` session
+variable (type `json`) and leaves by `submitted`; a message after the expiry leaves by `timeout`, and a silent contact
+is the timeout sweeper's. The web-app button exists only for this node: `send_message` and `input` drop a `web_app_url`
+an author puts on a button. The hosted link's token travels in the message text, so `FlowMessageSender` hands the
+transcript a copy with it masked (`transcript_text`, `FormLinkUrls::redact()`); the web-app button's URL never reaches
+the transcript, which keeps a button's label and action only. Which channel the node prepares for and which one
+delivers is one query, `ContactDeliveryChannel::query()`.
 
 ## Boundaries
 
-- Forms depends on the Assistant model and contract (the owner), the Tenancy contracts, Staff (`Permission`, `User` in
+- Forms depends on the Assistant model and contract (the owner), the Tenancy contracts and `TenantHost` (the link
+  URLs in `FormLinkUrls`), Staff (`Permission`, `User` in
   `FormPolicy`), the Audit contracts and `fapost/support`; it does not depend on
   Flow, Messaging, Channels or Conversation (`FormsBoundariesTest`). The runtime depends on Forms, never the other way.
 - A form goes with its assistant (foreign key `cascadeOnDelete`), and its snapshots with the form.
 - Every ability needs `ManageForms`, and an ability on a form also access to its assistant (`FormPolicy`). Deleting a
-  form is allowed while nothing references one; the `form` node must add a guard for a form in use.
+  form that is in use is refused (`FormInUseException`, shown in the console): Forms asks `FormUsageInterface`, which
+  the flow runtime implements (`FlowFormUsage`, bound in `FlowServiceProvider`), so the question stays in Forms and
+  the dependency keeps pointing from Flow to Forms. In use means a draft (flow or template) or an active published
+  version with a `form` node naming the form, or a session still going — or not yet started — on any published version
+  with such a node.
 
 ## Entry points
 

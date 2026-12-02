@@ -77,6 +77,34 @@ final class TelegramReplyMarkupTest extends TestCase
         ], $markup);
     }
 
+    public function test_web_app_and_url_buttons_go_under_the_message_and_open_their_address(): void
+    {
+        $markup = TelegramReplyMarkup::fromButtons(new ButtonSet([
+            [new Button('Fill in', ButtonAction::OpenWebApp, url: 'https://acme.example.test/tma/form/f-1?token=t')],
+            [new Button('Read more', ButtonAction::OpenUrl, url: 'https://example.test/about')],
+        ]));
+
+        $this->assertSame([
+            'inline_keyboard' => [
+                [['text' => 'Fill in', 'web_app' => ['url' => 'https://acme.example.test/tma/form/f-1?token=t']]],
+                [['text' => 'Read more', 'url' => 'https://example.test/about']],
+            ],
+        ], $markup);
+    }
+
+    public function test_a_web_app_button_may_share_the_keyboard_with_callback_buttons(): void
+    {
+        $markup = TelegramReplyMarkup::fromButtons(new ButtonSet([
+            [new Button('Fill in', ButtonAction::OpenWebApp, url: 'https://acme.example.test/tma/form/f-1'), new Button('Skip', payload: 'p-1')],
+        ]));
+
+        $this->assertSame([
+            'inline_keyboard' => [
+                [['text' => 'Fill in', 'web_app' => ['url' => 'https://acme.example.test/tma/form/f-1']], ['text' => 'Skip', 'callback_data' => 'p-1']],
+            ],
+        ], $markup);
+    }
+
     public function test_the_text_action_sends_the_translated_buttons(): void
     {
         $this->deliver(new MessagePayload(

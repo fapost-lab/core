@@ -35,6 +35,13 @@ describe('nodeHandles for templates', () => {
     })
 })
 
+describe('nodeHandles for form', () => {
+    it('exits by submitted, timeout or error and never by the default chain', () => {
+        expect(nodeHandles({id: 'f', type: 'form', config: {}}).map((h) => h.handle)).toEqual(['submitted', 'timeout', 'error'])
+        expect(nodeMustBeLast({type: 'form', config: {}})).toBe(true)
+    })
+})
+
 describe('nodeHandles for auth_request', () => {
     it('keeps the single default output for version 1 and for a missing version', () => {
         expect(nodeHandles({id: 'a', type: 'auth_request', version: 1, config: {}}).map((h) => h.handle)).toEqual(['default'])

@@ -40,6 +40,9 @@ export function nodeMustBeLast(node: TerminalCheckInput): boolean {
     // Request operator is always terminal — continuation is only via returned/cancelled/timeout.
     if (node.type === 'request_operator') return true
 
+    // Form is always terminal — continuation is only via submitted/timeout/error.
+    if (node.type === 'form') return true
+
     // Branch/condition node is terminal when it has at least one rule —
     // continuation is only via named branch handles, not the default chain.
     if (node.type === 'branch' || node.type === 'condition') {
