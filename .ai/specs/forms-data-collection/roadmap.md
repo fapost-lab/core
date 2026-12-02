@@ -46,7 +46,7 @@ answers saved.
   PR #593); the Mini App loads the real schema from the API instead of the hardcoded stub,
   and checks that the initData Telegram id matches the session's contact
 - [ ] Hosted form page for non-Telegram channels (WhatsApp)
-- [ ] `forms-text-translation` — Label / placeholder / error text through the content translator chain; `value`
+- [x] `forms-text-translation` — Label / placeholder / error text through the content translator chain; `value`
   stays language-agnostic
 
 ## Phase 3 — Authoring
