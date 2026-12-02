@@ -12,7 +12,8 @@ Route::prefix('tma/api')
     ->withoutMiddleware([PreventRequestForgery::class])
     ->group(function (): void {
         Route::get('/forms/{formId}', [TmaFormController::class, 'show']);
-        Route::post('/forms/{formId}/submit', [TmaFormController::class, 'submit']);
+        // Throttled: every repeat of a submission the run has not taken yet queues its continuation again.
+        Route::post('/forms/{formId}/submit', [TmaFormController::class, 'submit'])->middleware('throttle:30,1');
     });
 
 Route::get('/tma/{any?}', fn () => view('tma'))->where('any', '.*');

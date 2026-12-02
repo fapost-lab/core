@@ -58,6 +58,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // No `web` group: a flow's webhook trigger is called by outside systems, with no session and no CSRF.
             Route::group([], base_path('routes/flow-webhook.php'));
             Route::middleware('web')->group(base_path('routes/tma.php'));
+            // No `web` group: the hosted form page submits with its link token alone, no session, CSRF or cookie.
+            Route::group([], base_path('routes/forms-public.php'));
             // No `web` group: the API of a tenant is called by outside systems with a tenant API token, with no
             // session, CSRF or cookie. The stack is the `api-token` group below.
             Route::middleware(ApiTokenGuard::MIDDLEWARE_GROUP)->prefix('api/v1')->group(base_path('routes/api.php'));

@@ -671,6 +671,10 @@ final class FlowServiceProvider extends ServiceProvider
             \App\Infrastructure\Flow\QueuedFlowQuestionContinuationScheduler::class,
         );
         $this->app->bind(
+            \App\Domains\Flow\Contracts\FormSubmissionContinuationSchedulerInterface::class,
+            \App\Infrastructure\Flow\QueuedFormSubmissionContinuationScheduler::class,
+        );
+        $this->app->bind(
             \App\Domains\Flow\Contracts\ContactDeliveryChannelInterface::class,
             \App\Domains\Flow\Services\ContactDeliveryChannel::class,
         );
@@ -900,6 +904,7 @@ final class FlowServiceProvider extends ServiceProvider
         $this->app->scoped(DelayedSessionResumer::class);
         $this->app->scoped(\App\Domains\Flow\Orchestration\FlowQuestionResumer::class);
         $this->app->scoped(\App\Domains\Flow\Orchestration\FormTimeoutSweeper::class);
+        $this->app->scoped(\App\Domains\Flow\Orchestration\FormSubmissionResumer::class);
     }
 
     /**

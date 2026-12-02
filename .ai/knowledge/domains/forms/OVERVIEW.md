@@ -100,6 +100,22 @@ transcript a copy with it masked (`transcript_text`, `FormLinkUrls::redact()`); 
 the transcript, which keeps a button's label and action only. Which channel the node prepares for and which one
 delivers is one query, `ContactDeliveryChannel::query()`.
 
+## The submission path
+
+`Flow\Services\FormSubmissionService` takes a submission from the Mini App (`POST tma/api/forms/{form}/submit`,
+behind `tma.auth`) or the hosted page (`POST f/submit`, no `web` group, JSON only, throttled) — the token and the
+answers by field id (`adr-20261202-forms-submission-path`). `FormLinkTokenService::inspect()` checks the token's
+signature, expiry and audience, and its claims only name the session to load; the expected binding is built from that
+session (its current node and the marker's form version) and the token verified against it. A Mini App submission
+must come from the session's contact: the bot that signed the initData belongs to the session's assistant and the
+Telegram user id is the contact's `external_id`. The answers are checked against the version the link was sent under,
+in the session's language with the session's assistant current; an invalid submission writes nothing and burns no
+link. Under the session's lock one transaction then marks the token used (`consume()` for either audience) and writes
+`system.form.{node}.submission` = {id, answers}, the id being the token's own id; the run goes on in
+`ContinueAfterFormSubmissionJob`. Every link is accepted once: a repeat — a double submit, a retry, a second set of
+answers on the same link — is answered as accepted and moves nothing. A Telegram link may still be opened any number
+of times; opening only verifies.
+
 ## Boundaries
 
 - Forms depends on the Assistant model and contract (the owner), the Tenancy contracts and `TenantHost` (the link

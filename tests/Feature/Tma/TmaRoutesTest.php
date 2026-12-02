@@ -39,30 +39,14 @@ final class TmaRoutesTest extends FeatureTestCase
         $response->assertJsonPath('fields.2.type', 'checkbox');
     }
 
-    public function test_tma_api_submit_accepts_answers_payload(): void
-    {
-        $this->createChannel(['token' => self::BOT_TOKEN]);
-
-        $response = $this->postJson('/tma/api/forms/form-123/submit', [
-            'answers' => [
-                'f1' => 'Jane Doe',
-                'f2' => 'Engineering',
-                'f3' => true,
-            ],
-        ], $this->signedHeaders());
-
-        $response->assertOk();
-        $response->assertJsonPath('status', 'accepted');
-        $response->assertJsonPath('received.answers.f1', 'Jane Doe');
-        $response->assertJsonPath('received.answers.f3', true);
-    }
-
     public function test_tma_api_routes_skip_the_request_forgery_check(): void
     {
         $this->createChannel(['token' => self::BOT_TOKEN]);
 
-        // The HTTP kernel hands its middleware groups to the router when it handles a request.
-        $this->postJson('/tma/api/forms/form-123/submit', ['answers' => []], $this->signedHeaders())->assertOk();
+        // The HTTP kernel hands its middleware groups to the router when it handles a request. A body without a token
+        // reaches the submission's own check (422), not the forgery check (419). The submission itself is covered by
+        // FormSubmissionEndpointsTest.
+        $this->postJson('/tma/api/forms/form-123/submit', ['answers' => []], $this->signedHeaders())->assertUnprocessable();
 
         $router = $this->app->make(Router::class);
         $route  = $router->getRoutes()->match(request()->create('/tma/api/forms/form-123/submit', 'POST'));

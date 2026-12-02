@@ -337,7 +337,8 @@ broken.
   `App\Jobs\Flow\ReleasesOnBusySessionLock`; each keeps its own `retryUntil()`, since each window starts elsewhere). A caller that may hold a contactless session takes its scope from `LockScope::ofSession()`, never
   builds it from the session's columns (callers that only ever hold a contact's session — buttons, operator requests,
   event starts, `start_flow` starts — still pass the triple). `DelayedSessionResumer`, `ResumeTimedOutSendMessageNodeJob`, `ContinueAfterOperatorRequestJob`,
-  `FlowQuestionResumer` (`ContinueAfterFlowQuestionJob`),
+  `FlowQuestionResumer` (`ContinueAfterFlowQuestionJob`), `FormSubmissionService` and `FormSubmissionResumer`
+  (`ContinueAfterFormSubmissionJob`, which releases itself on a busy lock too),
   `StartFlowFromEventJob`, `StartFlowForContactJob`, `SubflowTimeoutSweeper`, `FormTimeoutSweeper`, `AutomationRunDeadlineSweeper`, `StrandedAutomationRunRecovery` and `AutomationRunner` follow it
   (`tests/Feature/Redis`); the sweepers skip a parent or run whose lock is busy and retry on their next run, and skip
   with a warning one they cannot lock at all, so one never ends the pass.
