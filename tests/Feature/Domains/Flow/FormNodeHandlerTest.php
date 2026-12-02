@@ -103,6 +103,20 @@ final class FormNodeHandlerTest extends FeatureTestCase
         $this->app->make(SystemStateNamespacePolicy::class)->assertWriteAllowed(FormNodeHandler::TYPE, self::MARKER);
     }
 
+    public function test_the_node_is_built_without_an_application_key_and_only_sending_needs_one(): void
+    {
+        // `composer install` and an image build boot the application with no APP_KEY: `app.key` is null.
+        config(['app.key' => null]);
+
+        $this->assertInstanceOf(FormNodeHandler::class, $this->app->make(NodeHandlerRegistry::class)->resolve(FormNodeHandler::TYPE, 1));
+
+        $result = $this->execute();
+
+        $this->assertSame(FormNodeHandler::ERROR, $result->sourceHandle);
+        $this->assertSame('link_failure', $result->metadata['error_type']);
+        $this->assertSame([], $this->sent);
+    }
+
     public function test_a_telegram_contact_gets_a_mini_app_button_whose_token_is_bound_to_the_sessions_version(): void
     {
         $result = $this->execute();

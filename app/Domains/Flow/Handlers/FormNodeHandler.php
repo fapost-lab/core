@@ -43,6 +43,7 @@ use Fapost\Support\Builder\Schema\Section;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -301,11 +302,17 @@ final class FormNodeHandler extends AbstractVersionedHandler implements Declares
 
         $miniApp  = $this->opensMiniApp($channelType);
         $audience = $miniApp ? FormLinkAudience::Telegram : FormLinkAudience::Hosted;
-        $link     = $this->tokens->issue(
-            new FormLinkBinding($context->tenantId, $context->sessionId, $context->nodeId, $form->version),
-            $audience,
-            $this->ttlSeconds($config),
-        );
+
+        try {
+            $link = $this->tokens->issue(
+                new FormLinkBinding($context->tenantId, $context->sessionId, $context->nodeId, $form->version),
+                $audience,
+                $this->ttlSeconds($config),
+            );
+        } catch (RuntimeException $exception) {
+            // No usable application key: the link cannot be signed, so nothing is sent.
+            return $this->error('link_failure', $exception->getMessage());
+        }
 
         $text  = $this->text($config['text'] ?? null, $state, $context) ?? '';
         $label = $this->text($config['button_label'] ?? null, $state, $context) ?? '';
