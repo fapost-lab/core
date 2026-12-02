@@ -90,6 +90,12 @@ final class StoppedTenantRequestTest extends FeatureTestCase
         $this->getJson('/tma/api/forms/form-1', $headers)->assertOk();
     }
 
+    public function test_the_hosted_form_submit_is_refused_before_its_token_is_read(): void
+    {
+        // A sessionless route: the stopped tenant is answered 423 there too, and nothing reaches the submission path.
+        $this->postJson('/f/submit', ['token' => 'v1.any.token', 'answers' => []])->assertStatus(423);
+    }
+
     public function test_reads_and_validation_carry_on(): void
     {
         $draft = $this->draft();

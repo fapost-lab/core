@@ -29,10 +29,15 @@ use SensitiveParameter;
  * application makes. Signing uses the current key; verification also accepts every `app.previous_keys` entry, so a key
  * rotation does not break links already sent.
  *
- * Verification never writes. Nothing of a token reaches the database before its signature, expiry, audience and
- * binding have been checked. A hosted-page token is single-use: {@see consume()} is a separate call, made once the
+ * Verification and inspection never write. Nothing of a token is written to the database before its signature,
+ * expiry, audience and binding have been checked. Every link is accepted once: {@see consume()} is a separate call, made once the
  * submission is accepted, and writes its mark on the current connection without a transaction of its own, so a caller
- * that resumes the flow in a transaction rolls the mark back with it.
+ * that records the submission in a transaction rolls the mark back with it. A hosted-page link is opened only to be
+ * submitted, so its mark makes it single-use; a Telegram link may still be opened (verified) any number of times.
+ *
+ * A caller that holds nothing but the token finds the session it names with {@see inspect()}, which checks the
+ * signature, expiry and audience and nothing else; it then builds the expected binding from that session and verifies
+ * against it.
  *
  * The expected binding is the caller's, never the token's: its tenant is the current tenant context, and its session,
  * node and form version are what that session recorded when it sent the form.
@@ -116,6 +121,40 @@ final readonly class FormLinkTokenService
     }
 
     /**
+     * Checks the token's signature, expiry and audience, but not its binding, and writes nothing. The claims it returns
+     * only tell a caller which session to load; whether the token belongs to that session is {@see verify()}'s, against
+     * the binding the caller builds from the session.
+     */
+    public function inspect(
+        #[SensitiveParameter]
+        string $token,
+        FormLinkAudience $audience,
+    ): FormLinkVerification {
+        $claims = $this->read($token);
+
+        if ($claims instanceof FormLinkCheck) {
+            return FormLinkVerification::refused($claims);
+        }
+
+        if ($claims->audience !== $audience) {
+            return FormLinkVerification::refused(FormLinkCheck::Mismatch);
+        }
+
+        return FormLinkVerification::valid($claims);
+    }
+
+    /**
+     * Whether the token these claims came from has been used (accepted) already. Writes nothing.
+     */
+    public function isUsed(FormLinkClaims $claims): bool
+    {
+        return FormLinkTokenUse::query()
+            ->whereKey($claims->tokenId)
+            ->where('tenant_id', $this->tenants->get()->getId())
+            ->exists();
+    }
+
+    /**
      * Checks the token's signature, expiry, audience and binding, in that order. Writes nothing.
      */
     public function verify(
@@ -138,25 +177,29 @@ final readonly class FormLinkTokenService
     }
 
     /**
-     * Uses a hosted-page token: verifies it again as {@see verify()} does for {@see FormLinkAudience::Hosted}, then
+     * Uses a token for an accepted submission: verifies it again as {@see verify()} does for {@see $audience}, then
      * writes its use mark. {@see FormLinkCheck::Valid} for the first use, {@see FormLinkCheck::Used} when the token was
-     * used before, otherwise why it was refused. A Telegram token is a {@see FormLinkCheck::Mismatch}: it is not
-     * single-use, so it is never marked; so is an expected binding of another tenant than the current one.
+     * used before, otherwise why it was refused. A token of another audience is a {@see FormLinkCheck::Mismatch}, and so
+     * is an expected binding of another tenant than the current one.
      *
      * Of any number of concurrent calls for one token exactly one gets {@see FormLinkCheck::Valid}: the mark's key is
      * the token id and it is inserted with `ON CONFLICT DO NOTHING`, never read first. Marks of tokens that expired
      * more than {@see PRUNE_GRACE_SECONDS} ago are removed on the way; the grace keeps a mark while a worker whose
      * clock lags behind may still take its token for unexpired.
      */
-    public function consume(#[SensitiveParameter] string $token, FormLinkBinding $expected): FormLinkCheck
-    {
+    public function consume(
+        #[SensitiveParameter]
+        string $token,
+        FormLinkBinding $expected,
+        FormLinkAudience $audience = FormLinkAudience::Hosted,
+    ): FormLinkCheck {
         $tenantId = $this->tenants->get()->getId();
 
         if (! hash_equals($tenantId, $expected->tenantId)) {
             return FormLinkCheck::Mismatch;
         }
 
-        $verification = $this->verify($token, FormLinkAudience::Hosted, $expected);
+        $verification = $this->verify($token, $audience, $expected);
         $claims       = $verification->claims;
 
         if (! $verification->isValid() || null === $claims) {

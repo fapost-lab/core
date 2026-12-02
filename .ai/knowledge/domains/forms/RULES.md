@@ -2,7 +2,7 @@
 id: rule-forms
 type: rule
 status: active
-summary: Snapshots immutable and written with every version through FormRepository; reads scoped to tenant and owning assistant; answers never accepted against an uncheckable schema; a hosted link token used at most once and verifying it never writes; no dependency on the runtime
+summary: Snapshots immutable and written with every version through FormRepository; reads scoped to tenant and owning assistant; answers never accepted against an uncheckable schema; every form link accepted at most once (a hosted link single-use), and verifying or inspecting a token never writes; no dependency on the runtime
 domains:
   - forms
 topics: []
@@ -44,11 +44,20 @@ reviewed_at: 2026-12-02
   that resumes the flow in a transaction rolls the mark back with it. Marks are removed only an hour after their token
   expired, so a worker whose clock lags cannot reuse a token whose mark a faster clock already removed. Enforced:
   `FormLinkTokenServiceTest`.
-- **Verifying a form link token never writes, and nothing of a token reaches the database before its signature,
-  expiry, audience and binding are checked.** The expected binding is the caller's — the tenant from the current
+- **Verifying or inspecting a form link token never writes, and nothing of a token is written to the database before
+  its signature, expiry, audience and binding are checked.** The expected binding is the caller's — the tenant from the current
   tenant context, the session, node and form version from what the session recorded — never read from the token.
   Why: verify runs on every form open and on a submission that may still fail validation, which must not burn the
   link. Enforced: `FormLinkTokenServiceTest`.
+  A caller holding only the token reads which session to load through `inspect()` (signature, expiry, audience, no
+  binding, no write) and may read whether the token was used (`isUsed()`); it still writes nothing for the token before
+  `verify()` passed against the binding built from that session. Enforced: `FormSubmissionEndpointsTest`
+  (`test_a_signed_link_of_another_tenant_session_or_version_moves_nothing`).
+- **Every form link is accepted at most once, whatever its audience.** The submission path marks the token used
+  (`consume()` with the link's audience) in the same transaction that records the submission; a Telegram link's mark
+  only stops a second submission, never an opening. Why: one link is one wait of one session, and a repeat must not
+  move the session twice (`adr-20261202-forms-submission-path`). Enforced: `FormLinkTokenServiceTest`,
+  `FormSubmissionEndpointsTest`.
 
 - **A form that a flow sends or a live session may wait for is never deleted.** `FormAuthoringService::delete()` asks
   `FormUsageInterface` inside its transaction and throws `FormInUseException`. Why: the flow would fail when it sends

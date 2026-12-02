@@ -136,6 +136,12 @@ Authoring — drafts, validation, publishing and the visual editor — is descri
   (`FlowQuestions::receivePress()`); an accepted answer queues `ContinueAfterFlowQuestionJob` (`flow.execution`) →
   `Orchestration/FlowQuestionResumer`, which runs the session under `LockScope::ofSession()` while it still waits on
   that question; the timeout is the ordinary delayed wake-up (`adr-20261123-ask-person-question-outside-the-run`).
+- Form submissions: the `form` node's answers arrive over HTTP (`POST tma/api/forms/{form}/submit` for the Mini App,
+  `POST f/submit` for the hosted page). `Services/FormSubmissionService` finds the session from the link token, checks
+  it and the answers under `LockScope::ofSession()`, marks the token used and writes `system.form.{node}.submission`
+  in one transaction, and queues `ContinueAfterFormSubmissionJob` (`flow.execution`) → `Orchestration/FormSubmissionResumer`,
+  which runs the session (`runSession()`, never `MessageRouter`) while it still waits at the node with that
+  submission (`adr-20261202-forms-submission-path`).
 - Flow templates: a `FlowDraft` with `kind = template` is never started (the definition repository's
   `runnable()`); publishing a host expands each `template` node into a copy that runs in the host's
   session, and publishing a template republishes every host from its active definition in the same

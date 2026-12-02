@@ -303,12 +303,50 @@ final class FormLinkTokenServiceTest extends FeatureTestCase
         $this->assertSame(0, FormLinkTokenUse::query()->count());
     }
 
-    public function test_a_telegram_token_is_never_marked_used(): void
+    public function test_a_telegram_token_is_used_only_as_a_telegram_token_and_still_opens_after(): void
     {
         $token = $this->tokens->issue($this->binding(), FormLinkAudience::Telegram)->token;
 
         $this->assertSame(FormLinkCheck::Mismatch, $this->tokens->consume($token, $this->binding()));
         $this->assertSame(0, FormLinkTokenUse::query()->count());
+
+        $this->assertSame(FormLinkCheck::Valid, $this->tokens->consume($token, $this->binding(), FormLinkAudience::Telegram));
+        $this->assertSame(FormLinkCheck::Used, $this->tokens->consume($token, $this->binding(), FormLinkAudience::Telegram));
+        $this->assertSame(1, FormLinkTokenUse::query()->count());
+
+        // Opening the Mini App again only verifies, and verifying ignores the mark.
+        $this->assertTrue($this->tokens->verify($token, FormLinkAudience::Telegram, $this->binding())->isValid());
+    }
+
+    public function test_inspecting_checks_signature_expiry_and_audience_but_not_the_binding_and_writes_nothing(): void
+    {
+        $foreign = new FormLinkBinding(self::TENANT_ID, '01936f0e-8c6a-7b3e-9a51-2f1d4c8b6e99', 'form_9', 7);
+        $token   = $this->tokens->issue($foreign, FormLinkAudience::Hosted, 60)->token;
+
+        $inspection = $this->tokens->inspect($token, FormLinkAudience::Hosted);
+
+        $this->assertTrue($inspection->isValid());
+        $this->assertTrue($inspection->claims->binding->equals($foreign));
+        $this->assertSame(FormLinkCheck::Mismatch, $this->tokens->inspect($token, FormLinkAudience::Telegram)->check);
+        $this->assertSame(FormLinkCheck::Invalid, $this->tokens->inspect($token . 'x', FormLinkAudience::Hosted)->check);
+        $this->assertSame(FormLinkCheck::Invalid, $this->service(self::OLD_KEY)->inspect($token, FormLinkAudience::Hosted)->check);
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinutes(2));
+        $this->assertSame(FormLinkCheck::Expired, $this->tokens->inspect($token, FormLinkAudience::Hosted)->check);
+        $this->assertSame(0, FormLinkTokenUse::query()->count());
+    }
+
+    public function test_whether_a_token_was_used_is_read_by_its_id(): void
+    {
+        $token  = $this->hostedToken();
+        $claims = $this->tokens->inspect($token, FormLinkAudience::Hosted)->claims;
+
+        $this->assertFalse($this->tokens->isUsed($claims));
+
+        $this->tokens->consume($token, $this->binding());
+
+        $this->assertTrue($this->tokens->isUsed($claims));
+        $this->assertFalse($this->tokens->isUsed($this->tokens->inspect($this->hostedToken(), FormLinkAudience::Hosted)->claims));
     }
 
     public function test_marks_are_kept_for_a_grace_period_after_their_token_expired(): void

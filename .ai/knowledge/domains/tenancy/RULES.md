@@ -285,7 +285,7 @@ broken.
 - **A stopped tenant is a mode, never a status, and Core asks the operator on every request and runtime job.**
   `TenantRequestRunner` asks `TenantAccessModeInterface` once per request into the `scoped` `CurrentAccessState`;
   the default is `AlwaysActiveAccessMode`, bound with `bindIf`. While stopped: unsafe methods on the builder,
-  media, mini-app and console routes answer 423 (`RefuseWritesWhenTenantStopped`; the platform support user passes; a
+  media, mini-app, hosted form submission (`f/submit`) and console routes answer 423 (`RefuseWritesWhenTenantStopped`; the platform support user passes; a
   route with no side effects opts out with `withoutMiddleware`; the only destructive exceptions are requesting and
   cancelling the workspace's deletion, so a stopped tenant's admins can leave), runtime jobs are dropped or postponed by
   `RespectsTenantAccessMode`, and `flow:sweep-subflow-timeouts`, `flow:sweep-form-timeouts` and `flow:sweep-overdue-automation-runs` skip the tenant. The tenant stays `Active` so
