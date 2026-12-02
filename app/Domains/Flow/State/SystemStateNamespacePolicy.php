@@ -29,7 +29,7 @@ final class SystemStateNamespacePolicy
      * sent-message ids, delay schedules, notify dispatch markers, input retry
      * counters, set_tag idempotency markers, the operator request a
      * request_operator node waits for, the question an ask_person node waits for, the attempt and send counters of an
-     * auth_request challenge).
+     * auth_request challenge, the form a form node sent and waits for).
      */
     private const array SYSTEM_WRITERS = [
         'send_message',
@@ -40,6 +40,7 @@ final class SystemStateNamespacePolicy
         'request_operator',
         'ask_person',
         'auth_request',
+        'form',
     ];
 
     /**

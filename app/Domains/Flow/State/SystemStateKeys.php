@@ -86,4 +86,12 @@ final class SystemStateKeys
      * `challenge` stays, so entering it again starts the next challenge.
      */
     public const string AUTH_REQUEST_PREFIX = StateNamespace::System->value . '.auth';
+
+    /**
+     * Prefix for the per-node `form` marker. Full path: `system.form.{nodeId}`, holding the form the node sent and the
+     * snapshot the link is bound to (`form_id`, `form_version`, `audience`, `expires_at`) and, once the submission path
+     * resumes the session, the accepted `submission` (`id`, `answers`). Never the link token. Cleared when the node
+     * leaves, so the next pass (a loop) sends the form anew.
+     */
+    public const string FORM_PREFIX = StateNamespace::System->value . '.form';
 }

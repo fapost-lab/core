@@ -13,6 +13,7 @@ use App\Domains\Flow\Contracts\MessageSenderInterface;
 use App\Domains\Flow\Enums\SendMessageContentType;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Flow\Support\CallbackDataCodec;
+use App\Domains\Forms\Services\FormLinkUrls;
 use App\Domains\Media\Contracts\MediaDispatcherInterface;
 use App\Domains\Media\DTO\DispatchResult;
 use App\Domains\Media\DTO\PublicMediaLink;
@@ -54,14 +55,9 @@ final readonly class FlowMessageSender implements MessageSenderInterface
             throw new RuntimeException("Flow session '{$sessionId}' was not found.");
         }
 
-        $channelContact = ChannelContact::query()
+        $channelContact = ContactDeliveryChannel::query($contactId, (string)$session->assistant_id)
             ->select('channel_contacts.*')
-            ->join('channels', 'channels.id', '=', 'channel_contacts.channel_id')
-            ->where('channel_contacts.contact_id', $contactId)
-            ->where('channels.assistant_id', $session->assistant_id)
-            ->where('channels.is_active', true)
             ->with(['channel', 'contact'])
-            ->orderByDesc('channel_contacts.last_interaction_at')
             ->first();
 
         if (
@@ -137,7 +133,9 @@ final readonly class FlowMessageSender implements MessageSenderInterface
      * Assemble the outbound envelope, embedding the transcript-capture context
      * (contact/assistant identity, origin) in metadata — OutboundMessage carries
      * no identity of its own, so the builder passes it down for MessageSender /
-     * the already-delivered capture below (spec §7.2).
+     * the already-delivered capture below (spec §7.2). A text carrying a hosted
+     * form link also gets `transcript_text` with the link's token masked: the
+     * token is the link's only credential, and the transcript must not keep it.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -152,13 +150,16 @@ final readonly class FlowMessageSender implements MessageSenderInterface
         SendMessageContentType $contentType,
         ?PublicMediaLink $publicLink = null,
     ): OutboundMessage {
+        $messagePayload = $this->toMessagePayload($payload, $contentType, $publicLink);
+        $transcriptText = FormLinkUrls::redact($messagePayload->text);
+
         return new OutboundMessage(
             idempotencyKey: $this->idempotencyKey($sessionId, $payload),
             tenantId: $tenantId,
             channelId: (string)$channel->getKey(),
             channelType: $channel->type,
             chatId: $chatId,
-            payload: $this->toMessagePayload($payload, $contentType, $publicLink),
+            payload: $messagePayload,
             metadata: [
                 'flow_session_id' => $sessionId,
                 'parse_mode'      => 'HTML',
@@ -169,7 +170,7 @@ final readonly class FlowMessageSender implements MessageSenderInterface
                     'flow_session_id' => $sessionId,
                     'node_id'         => $payload['node_id'] ?? null,
                 ],
-            ],
+            ] + ($transcriptText !== $messagePayload->text ? ['transcript_text' => $transcriptText] : []),
         );
     }
 
@@ -324,7 +325,8 @@ final readonly class FlowMessageSender implements MessageSenderInterface
     /**
      * The stored buttons of a node as a channel-neutral set, ordered by row, then by position in the row.
      * An inline keyboard becomes callback buttons whose payload is the session and button ids — or the button's own
-     * `callback_payload` when the caller made one (an `ask_person` question's); a reply keyboard
+     * `callback_payload` when the caller made one (an `ask_person` question's), and a button with a `web_app_url` (a
+     * `form` node's) opens that web app instead; a reply keyboard
      * becomes reply buttons, except those marked `special`, which ask the user to share a contact or a location.
      * A node without buttons gives no set: the message goes out as plain text.
      *
@@ -352,13 +354,15 @@ final readonly class FlowMessageSender implements MessageSenderInterface
             $label = (string)($button['label'] ?? '');
 
             $rows[$rowIndex][] = match ($keyboardMode) {
-                KeyboardMode::Inline => new Button(
-                    $label,
-                    ButtonAction::Callback,
-                    is_string($button['callback_payload'] ?? null) && '' !== $button['callback_payload']
-                        ? $button['callback_payload']
-                        : CallbackDataCodec::encode($sessionId, (string)($button['id'] ?? '')),
-                ),
+                KeyboardMode::Inline => is_string($button['web_app_url'] ?? null) && '' !== $button['web_app_url']
+                    ? new Button($label, ButtonAction::OpenWebApp, url: $button['web_app_url'])
+                    : new Button(
+                        $label,
+                        ButtonAction::Callback,
+                        is_string($button['callback_payload'] ?? null) && '' !== $button['callback_payload']
+                            ? $button['callback_payload']
+                            : CallbackDataCodec::encode($sessionId, (string)($button['id'] ?? '')),
+                    ),
                 KeyboardMode::Reply => new Button($label, match ($button['special'] ?? null) {
                     'request_contact'  => ButtonAction::ShareContact,
                     'request_location' => ButtonAction::ShareLocation,

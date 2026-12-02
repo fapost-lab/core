@@ -2478,6 +2478,7 @@ return [
             'title'       => 'Delete this form?',
             'description' => '“:name” and its versions will be deleted. This cannot be undone.',
         ],
-        'deleted' => 'Form deleted.',
+        'deleted'        => 'Form deleted.',
+        'delete_blocked' => 'The form is in use and cannot be deleted: flows sending it — :flows, live sessions waiting for it — :sessions. Remove it from those flows first.',
     ],
 ];

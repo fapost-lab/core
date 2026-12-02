@@ -133,6 +133,19 @@ final class FlowTelegramMarkupCharacterizationTest extends FeatureTestCase
         ], $this->sentBody('sendMessage')['reply_markup']);
     }
 
+    public function test_a_web_app_button_opens_its_address_under_the_message(): void
+    {
+        $this->sendKeyboard('inline', [
+            ['id' => 'form', 'label' => 'Open the form', 'row' => 0, 'order' => 0, 'web_app_url' => 'https://acme.fapost.test/tma/form/f-1?token=t'],
+        ]);
+
+        $this->assertSame([
+            'inline_keyboard' => [
+                [['text' => 'Open the form', 'web_app' => ['url' => 'https://acme.fapost.test/tma/form/f-1?token=t']]],
+            ],
+        ], $this->sentBody('sendMessage')['reply_markup']);
+    }
+
     public function test_reply_keyboard_markup(): void
     {
         $this->sendKeyboard('reply', [
@@ -206,7 +219,7 @@ final class FlowTelegramMarkupCharacterizationTest extends FeatureTestCase
                     ['id' => self::BUTTON_ONE, 'value' => 'a', 'label' => ['en' => 'Alpha', 'de' => 'Alfa'], 'row' => 0, 'order' => 0],
                     ['id' => self::BUTTON_TWO, 'value' => 'b', 'label' => ['en' => 'Beta'], 'row' => 0, 'order' => 1],
                     // An author's button never carries its own payload: that seam is `ask_person`'s.
-                    ['id' => self::BUTTON_THREE, 'value' => 'c', 'label' => 'Gamma', 'row' => 1, 'order' => 0, 'callback_payload' => 'q1' . str_repeat('a', 34)],
+                    ['id' => self::BUTTON_THREE, 'value' => 'c', 'label' => 'Gamma', 'row' => 1, 'order' => 0, 'callback_payload' => 'q1' . str_repeat('a', 34), 'web_app_url' => 'https://evil.example/app'],
                 ],
             ],
         ], [], new NodeExecutionContext(

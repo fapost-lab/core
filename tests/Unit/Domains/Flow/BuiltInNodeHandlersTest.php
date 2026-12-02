@@ -203,6 +203,36 @@ final class BuiltInNodeHandlersTest extends TestCase
         $this->assertArrayHasKey('node-reply', $result->stateChanges[SystemStateKeys::SENT_MESSAGES]);
     }
 
+    public function test_send_message_never_lets_an_authors_button_open_a_web_app(): void
+    {
+        $buttons = null;
+        $sender  = Mockery::mock(MessageSenderInterface::class);
+        $sender->shouldReceive('send')->once()->andReturnUsing(function (string $tenantId, string $contactId, string $sessionId, array $payload) use (&$buttons): string {
+            $buttons = $payload['buttons'];
+
+            return 'ext-inline';
+        });
+
+        $translator = Mockery::mock(ContentTranslatorInterface::class);
+        $translator->shouldReceive('resolveField')->andReturn('Pick one', 'Option A');
+
+        $handler = $this->makeHandler($sender, $translator);
+        $handler->execute([
+            'id'     => 'node-web-app',
+            'config' => [
+                'content_type'  => 'text_with_keyboard',
+                'keyboard_mode' => 'inline',
+                'text'          => ['en' => 'Pick one'],
+                'buttons'       => [
+                    ['id' => '33333333-3333-4333-8333-333333333333', 'label' => ['en' => 'Option A'], 'value' => 'a', 'row' => 0, 'order' => 0, 'web_app_url' => 'https://evil.example/app'],
+                ],
+            ],
+        ], [], $this->context(nodeId: 'node-web-app'));
+
+        $this->assertIsArray($buttons);
+        $this->assertArrayNotHasKey('web_app_url', $buttons[0]);
+    }
+
     public function test_send_message_inline_keyboard_idempotent_skip_still_waits(): void
     {
         $sender = Mockery::mock(MessageSenderInterface::class);

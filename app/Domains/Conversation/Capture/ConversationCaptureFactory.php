@@ -119,7 +119,8 @@ final class ConversationCaptureFactory
             direction: MessageDirection::Outbound,
             senderType: $isStaffReply ? MessageSenderType::Staff : MessageSenderType::Assistant,
             contentType: MessageContentType::fromOutbound($message->payload->type),
-            text: $message->payload->text,
+            // A sender that masks a secret in the kept copy (a hosted form link's token) passes that copy.
+            text: is_string($metadata['transcript_text'] ?? null) ? $metadata['transcript_text'] : $message->payload->text,
             payload: $payload,
             media: [],
             providerMessageId: $result->providerMessageId,

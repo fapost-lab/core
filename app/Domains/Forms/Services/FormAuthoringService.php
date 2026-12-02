@@ -9,6 +9,8 @@ use App\Domains\Audit\Contracts\AuditTrailInterface;
 use App\Domains\Audit\DTOs\AuditChanges;
 use App\Domains\Audit\DTOs\AuditRecord;
 use App\Domains\Audit\Enums\AuditAction;
+use App\Domains\Forms\Contracts\FormUsageInterface;
+use App\Domains\Forms\Exceptions\FormInUseException;
 use App\Domains\Forms\Exceptions\StaleFormVersionException;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Repositories\FormRepository;
@@ -38,6 +40,7 @@ final readonly class FormAuthoringService
         private CurrentAssistantInterface $assistant,
         private AuditTrailInterface $audit,
         private ConnectionResolverInterface $db,
+        private FormUsageInterface $usage,
     ) {
     }
 
@@ -160,9 +163,20 @@ final readonly class FormAuthoringService
         });
     }
 
+    /**
+     * Deletes the form and its snapshots, unless a flow sends it or a live session waits for it.
+     *
+     * @throws FormInUseException
+     */
     public function delete(Form $form): void
     {
         $this->db->connection()->transaction(function () use ($form): void {
+            $usage = $this->usage->usageOf($form);
+
+            if ($usage->isUsed()) {
+                throw new FormInUseException((string) $form->getKey(), $usage);
+            }
+
             $this->forms->delete($form);
 
             $this->record(AuditAction::FormDeleted, $form);

@@ -59,14 +59,17 @@ final readonly class FormLinkTokenService
      * Keys are derived on use, never here: the application boots without a key during `composer install` and before
      * `key:generate`, and a missing key may only cost form links.
      *
-     * @param  string  $appKey  `app.key`, with or without the `base64:` prefix.
+     * `app.key` is null when `APP_KEY` is unset (`composer install`, an image build): the service is still built — the
+     * `form` node takes it, and registering the node builds the node — and only signing or verifying fails.
+     *
+     * @param  string|null  $appKey  `app.key`, with or without the `base64:` prefix; null or empty when not set.
      * @param  array<array-key, mixed>  $previousKeys  `app.previous_keys`, same format.
      */
     public function __construct(
         private TenantContextInterface $tenants,
         #[Config('app.key', '')]
         #[SensitiveParameter]
-        private string $appKey,
+        private ?string $appKey,
         #[Config('app.previous_keys', [])]
         #[SensitiveParameter]
         private array $previousKeys = [],
@@ -107,7 +110,7 @@ final readonly class FormLinkTokenService
         $signed = self::VERSION . '.' . $this->encode($claims);
 
         return new IssuedFormLink(
-            $signed . '.' . $this->encode($this->mac($signed, $this->derive($this->appKey))),
+            $signed . '.' . $this->encode($this->mac($signed, $this->derive($this->appKey ?? ''))),
             $expiresAt,
         );
     }
@@ -276,7 +279,7 @@ final readonly class FormLinkTokenService
      */
     private function verifyKeys(): array
     {
-        $keys = [$this->derive($this->appKey)];
+        $keys = [$this->derive($this->appKey ?? '')];
 
         foreach ($this->previousKeys as $key) {
             try {

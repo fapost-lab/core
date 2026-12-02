@@ -77,6 +77,7 @@ final class TelegramChannelServiceProvider extends AbstractConnectorServiceProvi
                 ChannelCapability::ShareLocation,
                 ChannelCapability::RemoveButtons,
                 ChannelCapability::PersistentButtons,
+                ChannelCapability::WebAppButtons,
             ], new ButtonLimits(maxButtons: 100, maxButtonsPerRow: 8)),
             profile: TelegramChannelProfile::class,
             mediaLimits: TelegramMediaLimits::class,

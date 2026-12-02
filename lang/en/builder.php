@@ -273,6 +273,30 @@ return [
             ],
         ],
 
+        'form' => [
+            'section_form'     => 'Form',
+            'form_id'          => 'Form id',
+            'form_id_help'     => 'The id of a form of this assistant, from its editor. A form picker comes with the node’s own settings panel.',
+            'section_message'  => 'Message',
+            'text'             => 'Message',
+            'text_help'        => 'Sent with the form’s button or link, in the language of the run.',
+            'button_label'     => 'Button label',
+            'section_wait'     => 'Waiting',
+            'ttl_seconds'      => 'Link lifetime (seconds)',
+            'ttl_seconds_help' => 'From 60 seconds to 30 days. When it runs out the node leaves by Timed out.',
+            'section_answers'  => 'Answers',
+            'save_to'          => 'Save the answers to',
+            'save_to_help'     => 'A session variable; the answers are saved as json, keyed by field id.',
+            'handle_submitted' => 'Submitted',
+            'handle_timeout'   => 'Timed out',
+            'handle_error'     => 'Error',
+            'type_label'       => 'Form',
+            'defaults'         => [
+                'text'         => 'Please fill in the form.',
+                'button_label' => 'Open the form',
+            ],
+        ],
+
         'ask_person' => [
             'section_addressee'     => 'Who to ask',
             'addressee'             => 'Ask contact',
@@ -473,6 +497,16 @@ return [
 
     'node_issues' => [
         'types' => [
+            'form' => [
+                'form_required'         => 'Pick the form to send.',
+                'form_id_invalid'       => 'The form id is not a form id.',
+                'text_required'         => 'The message has no text.',
+                'button_label_required' => 'The button has no label.',
+                'ttl_out_of_range'      => 'The link must live from :min seconds to 30 days.',
+                'save_to_invalid'       => 'The variable to save the answers to is not valid.',
+                'save_to_session_only'  => 'Form answers are saved to a session variable.',
+                'save_to_type_json'     => 'Form answers are saved to a variable of type json.',
+            ],
             'ask_person' => [
                 'addressee_required'     => 'Name the contact to ask: an expression that gives a contact id.',
                 'addressee_kind_unknown' => 'The addressee kind \':kind\' is not supported; use \'contact\'.',
