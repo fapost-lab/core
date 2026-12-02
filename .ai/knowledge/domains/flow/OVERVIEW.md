@@ -96,7 +96,7 @@ Authoring — drafts, validation, publishing and the visual editor — is descri
   (5) `FlowOrchestrator::handle()`; (6) cleanup. A lock miss sends the busy reply and returns
   `RoutingOutcome::dropped('lock_timeout')`; `engine_lock_timeout` and `lock_lost` come from the
   orchestrator. Entry points that bypass the router (`DelayedSessionResumer`,
-  `ResumeTimedOutSendMessageNodeJob`, `StartFlowFromEventJob`, `StartFlowForContactJob`) take the same lock through
+  `ResumeTimedOutSendMessageNodeJob`, `StartFlowFromEventJob`, `StartFlowForContactJob`, `FormTimeoutSweeper`) take the same lock through
   `FlowExecutionGuard::run()` / `runInScope()`; a contactless automation run takes its trigger's lock
   (`LockScope::ofSession()`).
 - Automation runs: `AutomationRunner` starts a run once per `(trigger_id, fire_key)` under the trigger lock and runs
@@ -186,7 +186,7 @@ Authoring — drafts, validation, publishing and the visual editor — is descri
   `app/Infrastructure/Flow/DeferredResumeDispatcher`, which queues nothing on a `sync` queue: it
   cannot delay, and would re-enter the running engine. There a timeout never fires and a delay
   moves on only with the next inbound message.
-- Console: `flow:sweep-subflow-timeouts`, `flow:sweep-overdue-automation-runs` and `flow:fire-scheduled-triggers` (every minute), `flow:rebuild-schedule-registry` (hourly), `logs:prune-flow`, `logs:create-partition`
+- Console: `flow:sweep-subflow-timeouts`, `flow:sweep-form-timeouts`, `flow:sweep-overdue-automation-runs` and `flow:fire-scheduled-triggers` (every minute), `flow:rebuild-schedule-registry` (hourly), `logs:prune-flow`, `logs:create-partition`
   (`routes/console.php`; the prune drops a partition under `lock_timeout` 5s through
   `Shared/Infrastructure/PostgresMonthlyPartitions`, and on a timeout the tenant is marked ✘ and the next run retries); `flow:prune-automation-runs` (04:30) and `flow:prune-versions` (05:00) delete old automation runs and old published versions (see RULES.md); `flow:node-usage` is run by hand and is not scheduled.
 - Bindings: `Providers/FlowServiceProvider.php`. Registries are singletons, frozen after boot

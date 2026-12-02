@@ -91,7 +91,10 @@ phase 2. `FormLinkUrls` builds the two addresses a link opens on the tenant's ho
 `telegram` token; every other contact gets the hosted link and a single-use `hosted` token. The submission path writes
 the accepted answers into the marker as `submission` and runs the node, which saves them to its `save_to` session
 variable (type `json`) and leaves by `submitted`; a message after the expiry leaves by `timeout`, and a silent contact
-is the timeout sweeper's. The web-app button exists only for this node: `send_message` and `input` drop a `web_app_url`
+is the timeout sweeper's (`FormTimeoutSweeper`, `flow:sweep-form-timeouts` every minute): under the session lock it
+runs the session through the engine once the link expired `FormTimeoutSweeper::GRACE_SECONDS` (5 minutes) ago, so the
+node leaves by `timeout`, and it never touches a marker that already holds a `submission`; the grace lets a submission
+accepted just before the expiry, still waiting for the lock, win. The web-app button exists only for this node: `send_message` and `input` drop a `web_app_url`
 an author puts on a button. The hosted link's token travels in the message text, so `FlowMessageSender` hands the
 transcript a copy with it masked (`transcript_text`, `FormLinkUrls::redact()`); the web-app button's URL never reaches
 the transcript, which keeps a button's label and action only. Which channel the node prepares for and which one
