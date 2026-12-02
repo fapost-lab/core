@@ -35,7 +35,8 @@ use Throwable;
  * transaction, and the media files it found are added to the snapshot in the same transaction, so neither is lost
  * nor counted twice.
  *
- * Steps run in the order of {@see self::stepsOf()}; after the last one the erasure settles (waits, then repeats the
+ * An orphan sweep (owner type `orphans`) begins with `collect`, which takes its snapshot in batches; the other steps
+ * are the same. Steps run in the order of {@see self::stepsOf()}; after the last one the erasure settles (waits, then repeats the
  * transcript and media steps once more to catch a late writer) and is done. Nothing here logs a name, a number or a
  * text: ids and counts only.
  */
@@ -52,6 +53,7 @@ final class ErasureRunner
         private readonly MediaServiceInterface $media,
         private readonly LoggerInterface $logger,
         private readonly ErasureTuning $tuning,
+        private readonly OrphanCollector $collector,
     ) {
     }
 
@@ -173,6 +175,7 @@ final class ErasureRunner
             ErasureOwnerType::Contact   => [ErasureStep::Messages, ErasureStep::ContactlessRuns, ErasureStep::Notifications, ErasureStep::Media, ErasureStep::Settle],
             ErasureOwnerType::Assistant => [ErasureStep::Messages, ErasureStep::Sessions, ErasureStep::Flows, ErasureStep::Notifications, ErasureStep::Media, ErasureStep::Settle],
             ErasureOwnerType::Channel   => [ErasureStep::Messages, ErasureStep::Notifications, ErasureStep::Media, ErasureStep::Settle],
+            ErasureOwnerType::Orphans   => [ErasureStep::Collect, ErasureStep::Messages, ErasureStep::Sessions, ErasureStep::Flows, ErasureStep::Notifications, ErasureStep::Media, ErasureStep::Settle],
         };
     }
 
@@ -200,6 +203,7 @@ final class ErasureRunner
     private function runStep(DataErasure $erasure, ErasureStep $step, float $deadline, int &$batches): bool
     {
         return match ($step) {
+            ErasureStep::Collect         => $this->collect($erasure, $deadline, $batches),
             ErasureStep::Messages        => $this->eraseMessages($erasure, $deadline, $batches),
             ErasureStep::Sessions        => $this->eraseSessions($erasure, $deadline, $batches),
             ErasureStep::Flows           => $this->eraseFlows($erasure, $deadline, $batches),
@@ -222,6 +226,20 @@ final class ErasureRunner
         ++$batches;
 
         return true;
+    }
+
+    /**
+     * An orphan sweep's snapshot, a batch at a time ({@see OrphanCollector}); the other steps then erase what it holds.
+     */
+    private function collect(DataErasure $erasure, float $deadline, int &$batches): bool
+    {
+        while ($this->mayStartBatch($deadline, $batches)) {
+            if ($this->collector->collectBatch($erasure)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function eraseMessages(DataErasure $erasure, float $deadline, int &$batches): bool
@@ -298,11 +316,22 @@ final class ErasureRunner
                 return false;
             }
 
+            $erasable = $ids;
+
+            if (ErasureOwnerType::Orphans === $erasure->owner_type) {
+                // Checked again now: a run that woke up since the snapshot is not deleted mid-segment; a later sweep gets it.
+                $erasable = $this->collector->sessionsStillErasable($erasure, $ids);
+            }
+
             $this->sessions->erase(
                 $erasure->tenant_id,
-                $ids,
+                $erasable,
                 fn (ErasedSessions $erased) => $this->recordSessions($erasure, $erased),
             );
+
+            if (count($erasable) < count($ids)) {
+                $this->addCounts($erasure, ['not_finished_skipped' => count($ids) - count($erasable)]);
+            }
 
             $this->saveCursor($erasure, $offset + count($ids));
         }
@@ -319,7 +348,11 @@ final class ErasureRunner
             $ids    = $this->targetIds($erasure, ErasureTargetKind::Flow, $offset, self::FLOW_BATCH);
 
             if ([] === $ids) {
-                $this->flows->eraseGroups($erasure->tenant_id, $erasure->owner_id);
+                if (ErasureOwnerType::Orphans === $erasure->owner_type) {
+                    $this->flows->eraseOrphanGroups($erasure->tenant_id);
+                } else {
+                    $this->flows->eraseGroups($erasure->tenant_id, $erasure->owner_id);
+                }
 
                 return true;
             }
@@ -329,6 +362,11 @@ final class ErasureRunner
             }
 
             $this->database->connection()->transaction(function () use ($erasure, $ids): void {
+                if (ErasureOwnerType::Orphans === $erasure->owner_type) {
+                    // A contactless root that appeared or woke up after the snapshot keeps its flow for the next sweep.
+                    $ids = $this->collector->withoutPendingRoots($erasure, $ids);
+                }
+
                 $erased = $this->flows->erase($erasure->tenant_id, $ids);
 
                 $this->addCounts($erasure, ['flows' => $erased->drafts, 'flow_versions' => $erased->definitions]);

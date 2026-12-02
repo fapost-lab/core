@@ -9,6 +9,7 @@ namespace App\Infrastructure\Erasure\Enums;
  */
 enum ErasureStep: string
 {
+    case Collect         = 'collect';
     case Messages        = 'messages';
     case Sessions        = 'sessions';
     case Flows           = 'flows';

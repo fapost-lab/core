@@ -108,6 +108,16 @@ interface FlowTriggerRepositoryInterface
     public function stopForAssistant(string $tenantId, string $assistantId): array;
 
     /**
+     * Switches off every trigger of the given flows (not active, no next slot), for flows whose assistant was deleted
+     * before the assistant's deletion took them out of service.
+     *
+     * @param  list<string>  $flowIds
+     *
+     * @return list<string> the ids of the triggers switched off, lowercased
+     */
+    public function stopForFlows(string $tenantId, array $flowIds): array;
+
+    /**
      * Deletes every trigger of the given flows (their run state goes by the foreign key), for an erased assistant.
      *
      * @param  list<string>  $flowIds

@@ -10,6 +10,7 @@ use App\Domains\Flow\Enums\FlowSessionStatus;
 use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Flow\Schedule\ScheduleRegistrySync;
+use Closure;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -54,23 +55,43 @@ final readonly class AssistantFlowEraser
 
         // First: the update waits for a schedule slot claim in flight, so its pending run is there to be cancelled.
         $triggerIds = $this->triggers->stopForAssistant($tenantId, $assistantId);
-        $this->schedules->syncAfterCommit($tenantId, $triggerIds);
-        $this->webhookEndpoints->deleteForFlows($tenantId, $flowIds);
 
-        // A scheduled run not started yet: the version bump makes a start job that read it lose its optimistic lock.
-        $connection->table('flow_sessions')
-            ->where('tenant_id', $tenantId)
-            ->where('assistant_id', $assistantId)
-            ->where('status', FlowSessionStatus::Pending->value)
-            ->whereNull('parent_session_id')
-            ->update([
-                'status'     => FlowSessionStatus::Cancelled->value,
-                'segment_id' => null,
-                'version'    => $connection->raw('version + 1'),
-                'updated_at' => now(),
-            ]);
+        $this->takeOutOfService(
+            $tenantId,
+            $triggerIds,
+            $flowIds,
+            static fn (QueryBuilder $sessions): QueryBuilder => $sessions->where('assistant_id', $assistantId),
+        );
 
         return $flowIds;
+    }
+
+    /**
+     * Takes the given flows out of service by their ids, for flows whose assistant was deleted before
+     * {@see self::stop()} ran at deletion: the same switch-off, applied to the flows' own triggers, webhook addresses
+     * and scheduled runs that have not started. Runs inside the caller's transaction.
+     *
+     * @param  list<string>  $flowIds
+     */
+    public function stopFlows(string $tenantId, array $flowIds): void
+    {
+        if ([] === $flowIds) {
+            return;
+        }
+
+        $triggerIds = $this->triggers->stopForFlows($tenantId, $flowIds);
+
+        $this->takeOutOfService(
+            $tenantId,
+            $triggerIds,
+            $flowIds,
+            // Only runs with no assistant: a living assistant's pending run on such a flow is its own and is not cancelled.
+            static fn (QueryBuilder $sessions): QueryBuilder => $sessions->whereNull('assistant_id')->whereIn('flow_definition_id', static fn (QueryBuilder $versions): QueryBuilder => $versions
+                ->select('id')
+                ->from('flow_definitions')
+                ->where('tenant_id', $tenantId)
+                ->whereIn('flow_id', $flowIds)),
+        );
     }
 
     /**
@@ -132,6 +153,26 @@ final readonly class AssistantFlowEraser
     }
 
     /**
+     * The flow groups whose assistant no longer exists (an anti-join on the assistants' primary key, in the tenant),
+     * once the drafts of deleted assistants are gone. A group of a living assistant is never touched.
+     */
+    public function eraseOrphanGroups(string $tenantId): int
+    {
+        return $this->connection()->table('flow_groups')
+            ->where('tenant_id', $tenantId)
+            ->whereNotExists(static fn (QueryBuilder $assistants): QueryBuilder => $assistants
+                ->selectRaw('1')
+                ->from('assistants')
+                ->whereColumn('assistants.id', 'flow_groups.assistant_id'))
+            // A draft that is still there (its flow waits for the next sweep) keeps its group.
+            ->whereNotExists(static fn (QueryBuilder $drafts): QueryBuilder => $drafts
+                ->selectRaw('1')
+                ->from('flow_drafts')
+                ->whereColumn('flow_drafts.flow_group_id', 'flow_groups.id'))
+            ->delete();
+    }
+
+    /**
      * The assistant's flow groups, once its drafts are gone.
      */
     public function eraseGroups(string $tenantId, string $assistantId): int
@@ -140,6 +181,35 @@ final readonly class AssistantFlowEraser
             ->where('tenant_id', $tenantId)
             ->where('assistant_id', $assistantId)
             ->delete();
+    }
+
+    /**
+     * What both stops share: the landlord registry forgets the schedules after the commit, the flows' webhook
+     * addresses go, and a scheduled run not started yet is cancelled (the version bump makes a start job that read it
+     * lose its optimistic lock). `$sessionScope` narrows `flow_sessions` to the runs of the stopped flows.
+     *
+     * @param  list<string>  $triggerIds
+     * @param  list<string>  $flowIds
+     * @param  Closure(QueryBuilder): QueryBuilder  $sessionScope
+     */
+    private function takeOutOfService(string $tenantId, array $triggerIds, array $flowIds, Closure $sessionScope): void
+    {
+        $this->schedules->syncAfterCommit($tenantId, $triggerIds);
+        $this->webhookEndpoints->deleteForFlows($tenantId, $flowIds);
+
+        $connection = $this->connection();
+
+        $sessionScope(
+            $connection->table('flow_sessions')
+                ->where('tenant_id', $tenantId)
+                ->where('status', FlowSessionStatus::Pending->value)
+                ->whereNull('parent_session_id'),
+        )->update([
+            'status'     => FlowSessionStatus::Cancelled->value,
+            'segment_id' => null,
+            'version'    => $connection->raw('version + 1'),
+            'updated_at' => now(),
+        ]);
     }
 
     /**

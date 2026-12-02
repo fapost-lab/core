@@ -8,11 +8,14 @@ use App\Domains\Conversation\Store\Postgres\ConversationPartitionManager;
 use App\Domains\Conversation\Store\Postgres\PostgresConversationEraser;
 use App\Domains\Flow\Retention\AssistantFlowEraser;
 use App\Domains\Flow\Retention\FlowSessionEraser;
+use App\Domains\Flow\Retention\OrphanedFlowFinder;
+use App\Domains\Flow\Retention\OrphanedSessionFinder;
 use App\Domains\Media\Contracts\MediaServiceInterface;
 use App\Infrastructure\Erasure\DataErasure;
 use App\Infrastructure\Erasure\Enums\ErasureStatus;
 use App\Infrastructure\Erasure\ErasureRunner;
 use App\Infrastructure\Erasure\ErasureTuning;
+use App\Infrastructure\Erasure\OrphanCollector;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Mockery;
@@ -169,14 +172,17 @@ final class ErasurePgsqlTest extends TestCase
 
     private function runToDone(DataErasure $erasure): void
     {
+        $conversations = new PostgresConversationEraser(app('db'), new ConversationPartitionManager(app('db')));
+
         $runner = new ErasureRunner(
             app('db'),
-            new PostgresConversationEraser(app('db')),
+            $conversations,
             new FlowSessionEraser(app('db')),
             app(AssistantFlowEraser::class),
             Mockery::mock(MediaServiceInterface::class),
             new NullLogger(),
             new ErasureTuning(40.0, 90, 2, 1, 1, 1, 1, 0, 15, 10),
+            new OrphanCollector(app('db'), $conversations, new OrphanedSessionFinder(app('db')), new OrphanedFlowFinder(app('db'))),
         );
 
         for ($segment = 0; $segment < 100; ++$segment) {

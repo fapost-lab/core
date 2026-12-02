@@ -232,6 +232,34 @@ final readonly class FlowTriggerRepository implements FlowTriggerRepositoryInter
         return array_values($ids);
     }
 
+    public function stopForFlows(string $tenantId, array $flowIds): array
+    {
+        $stopped = [];
+
+        foreach (array_chunk($flowIds, 500) as $chunk) {
+            $ids = FlowTrigger::query()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('flow_id', $chunk)
+                ->pluck('id')
+                ->map(static fn (mixed $id): string => mb_strtolower((string) $id))
+                ->all();
+
+            if ([] === $ids) {
+                continue;
+            }
+
+            FlowTrigger::query()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', $ids)
+                ->toBase()
+                ->update(['is_active' => false, 'next_run_at' => null, 'updated_at' => now()]);
+
+            $stopped = [...$stopped, ...$ids];
+        }
+
+        return $stopped;
+    }
+
     public function deleteForFlows(string $tenantId, array $flowIds): int
     {
         if ([] === $flowIds) {
