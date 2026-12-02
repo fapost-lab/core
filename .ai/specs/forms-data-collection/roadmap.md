@@ -37,7 +37,7 @@ answers saved.
   `MessageRouter`), using the same `(tenant, contact, assistant)` lock as inbound
   messages (after: `FormNodeHandler` v1 — there is nothing to resume from before a node
   sends the form)
-- [ ] Idempotency by submission id, so a repeat submission does not advance the session
+- [x] Idempotency by submission id, so a repeat submission does not advance the session
   twice (after: submission endpoint and resume path — idempotency guards that exact
   code path)
 - [x] `forms-timeout-sweeper` — Timeout sweeper modeled on `SubflowTimeoutSweeper`, moving the session down the
