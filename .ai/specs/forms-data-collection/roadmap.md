@@ -40,7 +40,7 @@ answers saved.
 - [ ] Idempotency by submission id, so a repeat submission does not advance the session
   twice (after: submission endpoint and resume path — idempotency guards that exact
   code path)
-- [ ] `forms-timeout-sweeper` — Timeout sweeper modeled on `SubflowTimeoutSweeper`, moving the session down the
+- [x] `forms-timeout-sweeper` — Timeout sweeper modeled on `SubflowTimeoutSweeper`, moving the session down the
   `timeout` handle once the token's TTL expires
 - [ ] The shared renderer for all 7 field types is done (`resources/js/shared/forms`,
   PR #593); the Mini App loads the real schema from the API instead of the hardcoded stub,
