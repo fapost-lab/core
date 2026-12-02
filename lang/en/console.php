@@ -1439,7 +1439,7 @@ return [
         'empty_hint'    => 'Create an assistant, then connect a channel to it in its console.',
         'delete_one'    => [
             'title'       => 'Delete this assistant?',
-            'description' => 'The assistant ":name" will be deleted with its channels, conversations, broadcasts and sessions. Its conversations, files, sessions and logs will be deleted permanently. This cannot be undone.',
+            'description' => 'The assistant ":name" will be deleted with its channels, conversations, broadcasts, flows and sessions. Its conversations, files, flows, sessions and logs will be deleted permanently. This cannot be undone.',
         ],
         'created'         => 'Assistant created.',
         'updated'         => 'Assistant saved.',

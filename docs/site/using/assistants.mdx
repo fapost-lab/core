@@ -49,8 +49,11 @@ Reach for it when a bot should stop talking but nothing should be lost — a
 seasonal campaign ending, or a flow that needs fixing before it keeps running.
 
 Deleting an assistant is different and cannot be undone: it permanently erases its
-channels, conversations and the files in them, its flow sessions, their history and
-logs. The erasure runs in the background after the assistant disappears from the list.
+channels, conversations and the files in them, its flows (drafts, published versions,
+triggers and flow groups), its flow sessions, their history and logs. Its triggers stop
+at once: no keyword, schedule, webhook or event of a deleted assistant starts anything
+again, and its webhook URLs answer not found. The rest of the erasure runs in the
+background after the assistant disappears from the list.
 
 ## More than one
 

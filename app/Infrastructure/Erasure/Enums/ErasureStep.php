@@ -11,6 +11,7 @@ enum ErasureStep: string
 {
     case Messages        = 'messages';
     case Sessions        = 'sessions';
+    case Flows           = 'flows';
     case ContactlessRuns = 'contactless_runs';
     case Notifications   = 'notifications';
     case Media           = 'media';

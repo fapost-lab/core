@@ -53,7 +53,9 @@ neither `Domains/Solution` nor `Infrastructure` (`SolutionBoundariesTest`), exce
 (`OwnerErasureInterface`, `ErasureOwner`). `app/Infrastructure/Erasure` is the seam that erases a deleted contact's,
 assistant's or channel's data from a snapshot taken in the deleting transaction (its own tenant tables
 `data_erasures`, `data_erasure_targets`; queue `data.erasure`); it links Conversation, Flow, Media and the owner
-domains, which depend only on its contract (`adr-20261130-erasure-from-a-snapshot`). `app/Infrastructure/Audit` tells the
+domains, which depend only on its contract (`adr-20261130-erasure-from-a-snapshot`). For a deleted assistant it also
+takes the assistant's flows out of service in the deleting transaction and erases them afterwards, through Flow's
+`AssistantFlowEraser`. `app/Infrastructure/Audit` tells the
 Audit domain who is acting (it knows Staff and the support session) and records sign-ins and Tenancy's workspace
 deletion events, so every domain may call the audit trail while Audit itself depends on none of them.
 

@@ -41,7 +41,8 @@ every open question).
   sweeper fails as `start_lost`.
 - **The landlord `flow_schedule_registry` is a derived index**, reached only through Tenancy's
   `FlowScheduleRegistryInterface`. It is written after the tenant's commit: by a publish and a flow deletion for the
-  triggers they touched, and by the minute's pass, which rewrites a visited tenant's rows from its triggers. An early or
+  triggers they touched (*amended by `adr-20261130-erasure-from-a-snapshot`, owner decision 2026-12-01: and by an
+  assistant's deletion, which forgets all its triggers*), and by the minute's pass, which rewrites a visited tenant's rows from its triggers. An early or
   left-over row costs one useless visit; a missing or late row is put right by `flow:rebuild-schedule-registry`, run
   hourly. Tenant decommission forgets the tenant's rows.
 - **`flow:fire-scheduled-triggers`, every minute, without overlapping,** asks the registry for the due tenants, skips a
@@ -79,7 +80,10 @@ every open question).
 ## Consequences
 
 - `flow_triggers` has a second writer: the firer writes the run state (`next_run_at`, `last_run_at`) and flow deletion
-  clears `next_run_at`; the definition columns are still written only by the publish sync.
+  clears `next_run_at`; the definition columns are still written only by the publish sync. *Amended by
+  `adr-20261130-erasure-from-a-snapshot` (owner decision 2026-12-01): deleting an assistant switches its triggers off
+  (`is_active = false`, `next_run_at = null`, `FlowTriggerRepositoryInterface::stopForAssistant`) and its erasure
+  deletes them (`deleteForFlows`).*
 - A schedule may stay silent for up to an hour after a registry write failed; a tenant visited for nothing costs one
   query.
 - A `pending` run blocks its trigger's next slots until it starts or the sweeper fails it (about three hours).

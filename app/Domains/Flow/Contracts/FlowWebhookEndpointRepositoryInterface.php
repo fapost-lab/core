@@ -32,4 +32,11 @@ interface FlowWebhookEndpointRepositoryInterface
      * Deletes every endpoint of the flow, with their secrets.
      */
     public function deleteForFlow(string $flowId): void;
+
+    /**
+     * Deletes every endpoint of the tenant's given flows, with their secrets (an erased assistant's flows).
+     *
+     * @param  list<string>  $flowIds
+     */
+    public function deleteForFlows(string $tenantId, array $flowIds): void;
 }

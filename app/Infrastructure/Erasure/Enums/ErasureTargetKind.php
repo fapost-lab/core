@@ -12,4 +12,5 @@ enum ErasureTargetKind: string
     case Conversation = 'conversation';
     case Session      = 'session';
     case MediaFile    = 'media_file';
+    case Flow         = 'flow';
 }

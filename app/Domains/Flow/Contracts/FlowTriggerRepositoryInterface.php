@@ -11,11 +11,18 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 
 /**
+ * Every trigger belongs to its flow's assistant (publish writes the draft's); there are no global triggers. A row whose
+ * assistant was deleted (`assistant_id` set null) is a leftover: deleting an assistant switches its triggers off at
+ * once and the erasure removes them, message routing never matches one, and schedules, webhooks and API triggers find
+ * its flow not live.
+ *
  * @phpstan-import-type Trigger from FlowTriggerComparison
  */
 interface FlowTriggerRepositoryInterface
 {
     /**
+     * The assistant's active triggers of one type, in routing order (priority, then id); none without an assistant.
+     *
      * @return iterable<FlowTrigger>
      */
     public function getActiveByType(string $tenantId, ?string $assistantId, string $type): iterable;
@@ -92,4 +99,20 @@ interface FlowTriggerRepositoryInterface
      * @return list<string> the ids of the flow's schedule triggers, empty when it has none
      */
     public function stopSchedules(string $flowId): array;
+
+    /**
+     * Switches off every trigger of a deleted assistant (not active, no next slot), in the transaction that deletes it.
+     *
+     * @return list<string> the ids of the triggers switched off, lowercased
+     */
+    public function stopForAssistant(string $tenantId, string $assistantId): array;
+
+    /**
+     * Deletes every trigger of the given flows (their run state goes by the foreign key), for an erased assistant.
+     *
+     * @param  list<string>  $flowIds
+     *
+     * @return int how many triggers were deleted
+     */
+    public function deleteForFlows(string $tenantId, array $flowIds): int;
 }

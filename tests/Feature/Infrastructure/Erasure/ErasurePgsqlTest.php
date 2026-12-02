@@ -6,6 +6,7 @@ namespace Tests\Feature\Infrastructure\Erasure;
 
 use App\Domains\Conversation\Store\Postgres\ConversationPartitionManager;
 use App\Domains\Conversation\Store\Postgres\PostgresConversationEraser;
+use App\Domains\Flow\Retention\AssistantFlowEraser;
 use App\Domains\Flow\Retention\FlowSessionEraser;
 use App\Domains\Media\Contracts\MediaServiceInterface;
 use App\Infrastructure\Erasure\DataErasure;
@@ -166,6 +167,7 @@ final class ErasurePgsqlTest extends TestCase
             app('db'),
             new PostgresConversationEraser(app('db')),
             new FlowSessionEraser(app('db')),
+            app(AssistantFlowEraser::class),
             Mockery::mock(MediaServiceInterface::class),
             new NullLogger(),
             new ErasureTuning(40.0, 90, 2, 1, 1, 1, 1, 0, 15, 10),

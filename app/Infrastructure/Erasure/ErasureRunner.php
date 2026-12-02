@@ -6,6 +6,8 @@ namespace App\Infrastructure\Erasure;
 
 use App\Domains\Conversation\Contracts\ConversationEraserInterface;
 use App\Domains\Conversation\DTO\ErasedMessages;
+use App\Domains\Flow\Retention\AssistantFlowEraser;
+use App\Domains\Flow\Retention\ErasedFlows;
 use App\Domains\Flow\Retention\ErasedSessions;
 use App\Domains\Flow\Retention\FlowSessionEraser;
 use App\Domains\Media\Contracts\MediaServiceInterface;
@@ -39,10 +41,14 @@ use Throwable;
  */
 final class ErasureRunner
 {
+    /** Flows a batch: each takes its versions, triggers and buttons with it. */
+    private const int FLOW_BATCH = 20;
+
     public function __construct(
         private readonly ConnectionResolverInterface $database,
         private readonly ConversationEraserInterface $conversations,
         private readonly FlowSessionEraser $sessions,
+        private readonly AssistantFlowEraser $flows,
         private readonly MediaServiceInterface $media,
         private readonly LoggerInterface $logger,
         private readonly ErasureTuning $tuning,
@@ -165,7 +171,7 @@ final class ErasureRunner
 
         return match ($erasure->owner_type) {
             ErasureOwnerType::Contact   => [ErasureStep::Messages, ErasureStep::ContactlessRuns, ErasureStep::Notifications, ErasureStep::Media, ErasureStep::Settle],
-            ErasureOwnerType::Assistant => [ErasureStep::Messages, ErasureStep::Sessions, ErasureStep::Notifications, ErasureStep::Media, ErasureStep::Settle],
+            ErasureOwnerType::Assistant => [ErasureStep::Messages, ErasureStep::Sessions, ErasureStep::Flows, ErasureStep::Notifications, ErasureStep::Media, ErasureStep::Settle],
             ErasureOwnerType::Channel   => [ErasureStep::Messages, ErasureStep::Notifications, ErasureStep::Media, ErasureStep::Settle],
         };
     }
@@ -196,6 +202,7 @@ final class ErasureRunner
         return match ($step) {
             ErasureStep::Messages        => $this->eraseMessages($erasure, $deadline, $batches),
             ErasureStep::Sessions        => $this->eraseSessions($erasure, $deadline, $batches),
+            ErasureStep::Flows           => $this->eraseFlows($erasure, $deadline, $batches),
             ErasureStep::ContactlessRuns => $this->eraseContactlessRuns($erasure, $deadline, $batches),
             ErasureStep::Notifications   => $this->eraseNotifications($erasure, $deadline, $batches),
             ErasureStep::Media           => $this->eraseMedia($erasure, $deadline, $batches),
@@ -299,6 +306,50 @@ final class ErasureRunner
 
             $this->saveCursor($erasure, $offset + count($ids));
         }
+    }
+
+    /**
+     * A deleted assistant's flows, after its sessions (a published version a session points at cannot go), and then
+     * its flow groups. A version some other session still holds stays and is logged by count.
+     */
+    private function eraseFlows(DataErasure $erasure, float $deadline, int &$batches): bool
+    {
+        while (true) {
+            $offset = $this->offset($erasure);
+            $ids    = $this->targetIds($erasure, ErasureTargetKind::Flow, $offset, self::FLOW_BATCH);
+
+            if ([] === $ids) {
+                $this->flows->eraseGroups($erasure->tenant_id, $erasure->owner_id);
+
+                return true;
+            }
+
+            if (! $this->mayStartBatch($deadline, $batches)) {
+                return false;
+            }
+
+            $this->database->connection()->transaction(function () use ($erasure, $ids): void {
+                $erased = $this->flows->erase($erasure->tenant_id, $ids);
+
+                $this->addCounts($erasure, ['flows' => $erased->drafts, 'flow_versions' => $erased->definitions]);
+                $this->logKeptVersions($erasure, $erased);
+            });
+
+            $this->saveCursor($erasure, $offset + count($ids));
+        }
+    }
+
+    private function logKeptVersions(DataErasure $erasure, ErasedFlows $erased): void
+    {
+        if (0 === $erased->definitionsKept) {
+            return;
+        }
+
+        $this->logger->warning('erasure.flow_versions_kept', [
+            'tenant_id'  => $erasure->tenant_id,
+            'erasure_id' => $erasure->getKey(),
+            'kept'       => $erased->definitionsKept,
+        ]);
     }
 
     private function eraseContactlessRuns(DataErasure $erasure, float $deadline, int &$batches): bool

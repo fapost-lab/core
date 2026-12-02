@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Erasure;
 
+use App\Domains\Flow\Retention\AssistantFlowEraser;
 use App\Domains\Flow\Retention\FlowSessionEraser;
 use App\Domains\Media\Support\MediaFileIdScanner;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
@@ -40,6 +41,7 @@ final readonly class OwnerErasure implements OwnerErasureInterface
         private ConnectionResolverInterface $database,
         private TenantContextInterface $tenantContext,
         private FlowSessionEraser $sessions,
+        private AssistantFlowEraser $flows,
         private LoggerInterface $logger,
     ) {
     }
@@ -71,7 +73,7 @@ final readonly class OwnerErasure implements OwnerErasureInterface
             'requested_by' => $staffUserId,
             'requested_at' => CarbonImmutable::now(),
             'status'       => ErasureStatus::Pending,
-            'counts'       => ['messages' => 0, 'media_files' => 0, 'sessions' => 0, 'history' => 0, 'logs' => 0, 'notifications' => 0],
+            'counts'       => ['messages' => 0, 'media_files' => 0, 'sessions' => 0, 'history' => 0, 'logs' => 0, 'notifications' => 0, 'flows' => 0, 'flow_versions' => 0],
             'attempts'     => 0,
         ]);
 
@@ -97,7 +99,8 @@ final readonly class OwnerErasure implements OwnerErasureInterface
      *   its sessions' state and history and in the contact's own attributes (a contact variable) — the sessions go with the contact, and with them the only mention of the files.
      *   Its messages are found by the contact's id, so they need no snapshot;
      * - an assistant: the ids of its threads and of all its sessions, contactless runs included (they would be left
-     *   with no assistant and be lost);
+     *   with no assistant and be lost), and the ids of its flows — which are taken out of service here, in the
+     *   deleting transaction ({@see AssistantFlowEraser::stop()}), so none of its triggers fires after the commit;
      * - a channel: the ids of its threads.
      *
      * @return array<string, list<string>>
@@ -120,8 +123,13 @@ final readonly class OwnerErasure implements OwnerErasureInterface
 
         $sessions = [];
         $media    = [];
+        $flows    = [];
 
         if (ErasureOwnerType::Assistant === $owner->type) {
+            // Triggers first: switching them off waits for a schedule claim in flight, so the run it created is
+            // committed before the sessions are read and is in the snapshot (as FlowDraftService::delete orders it).
+            $flows = $this->flows->stop($tenantId, $owner->id);
+
             /** @var list<string> $sessions */
             $sessions = $connection->table('flow_sessions')
                 ->where('tenant_id', $tenantId)
@@ -147,6 +155,7 @@ final readonly class OwnerErasure implements OwnerErasureInterface
             ErasureTargetKind::Conversation->value => $threads,
             ErasureTargetKind::Session->value      => $sessions,
             ErasureTargetKind::MediaFile->value    => $media,
+            ErasureTargetKind::Flow->value         => $flows,
         ] as $kind => $ids) {
             foreach (array_chunk($ids, 500) as $chunk) {
                 $connection->table('data_erasure_targets')->insertOrIgnore(array_map(
@@ -156,6 +165,6 @@ final readonly class OwnerErasure implements OwnerErasureInterface
             }
         }
 
-        return ['threads' => $threads, 'sessions' => $sessions, 'media_files' => $media];
+        return ['threads' => $threads, 'sessions' => $sessions, 'media_files' => $media, 'flows' => $flows];
     }
 }

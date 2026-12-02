@@ -13,7 +13,7 @@ description: "Every queue, what belongs on it, and why they stay separate."
 | `flow.automations` | Automation runs — flows started by a trigger rather than a message: their start and each of their execution segments |
 | `sync.external` | External synchronisations |
 | `messaging.logging` | Conversation capture, written outside the delivery path |
-| `data.erasure` | Erasing a deleted contact's, assistant's or channel's conversations, files and sessions, a batch at a time |
+| `data.erasure` | Erasing a deleted contact's, assistant's or channel's conversations, files and sessions (and an assistant's flows), a batch at a time |
 | `tenancy.decommission` | Removing a tenant completely (see below); one job at a time, on its own connection |
 | `solutions.migrate` | Preparing a Solution's tables in a tenant's schema when the Solution is used before they exist ([Tenant migrations](/extending/solutions#tenant-migrations)) |
 | `solution-jobs.<id>` | One per installed Solution: its own background jobs ([Background jobs](/extending/solutions#background-jobs)) |
