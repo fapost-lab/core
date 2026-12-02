@@ -29,7 +29,7 @@ when: a contact opens the form via the Telegram `web_app` button or a hosted-pag
 submits it, and the flow session resumes exactly once past the `form` node with the
 answers saved.
 
-- [ ] `FormNodeHandler` v1: `web_app` button for Telegram, plain link for other
+- [ ] `forms-node-handler` — `FormNodeHandler` v1: `web_app` button for Telegram, plain link for other
   channels; saves answers to a `json`-typed `save_to` variable; handles `submitted` /
   `timeout`; deleting a form that a flow or an open session uses is refused (deletion is
   allowed today because nothing references forms yet)
