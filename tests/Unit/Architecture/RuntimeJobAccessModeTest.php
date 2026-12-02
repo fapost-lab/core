@@ -22,6 +22,7 @@ use App\Domains\Webhook\Jobs\IncomingMessageJob;
 use App\Infrastructure\Erasure\Jobs\EraseOwnerDataJob;
 use App\Infrastructure\Solution\RunsSolutionJob;
 use App\Jobs\Flow\ContinueAfterFlowQuestionJob;
+use App\Jobs\Flow\ContinueAfterFormSubmissionJob;
 use App\Jobs\Flow\ContinueAfterOperatorRequestJob;
 use App\Jobs\Flow\ContinueAutomationRunJob;
 use App\Jobs\Flow\DispatchFlowTriggerEventJob;
@@ -79,6 +80,7 @@ final class RuntimeJobAccessModeTest extends TestCase
         ExpireOperatorRequestJob::class,
         ContinueAfterOperatorRequestJob::class,
         ContinueAfterFlowQuestionJob::class,
+        ContinueAfterFormSubmissionJob::class,
         NotifyOperatorRequestJob::class,
         RunBroadcastJob::class,
         SendBroadcastRecipientJob::class,
