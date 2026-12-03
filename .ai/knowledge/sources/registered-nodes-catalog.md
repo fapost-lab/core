@@ -8,8 +8,8 @@ paths:
   - app/Domains/Flow/Providers/FlowServiceProvider.php
 source: docs/platform/runtime/flow/10-registered-nodes-catalog.md
 summary: "Every registered node handler: type, version, class, purpose"
-source_hash: 8466f441d8e067803d03a0e591dbaa720b889d5b
-reviewed_at: 2026-11-26
+source_hash: 7948675b5c47d873c2b481c26c7655dce550411f
+reviewed_at: 2026-12-03
 ---
 # 10. Registered Nodes Catalog
 
