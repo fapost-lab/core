@@ -51,6 +51,10 @@ final readonly class FormDisplayService
     ): FormDisplayOutcome {
         $context = $this->resolver->resolve($token, $audience, $submitter);
 
+        if (FormSubmissionStatus::Expired === $context) {
+            return $this->expired($token, $audience);
+        }
+
         if ($context instanceof FormSubmissionStatus) {
             return FormDisplayOutcome::refused($context);
         }
@@ -71,6 +75,25 @@ final readonly class FormDisplayService
         }
 
         return $this->shown($snapshot, $language);
+    }
+
+    /**
+     * An expired link is refused as always, in the language of the contact it names when it names one of this tenant.
+     */
+    private function expired(
+        #[SensitiveParameter]
+        string $token,
+        FormLinkAudience $audience,
+    ): FormDisplayOutcome {
+        $context = $this->resolver->expiredContext($token, $audience);
+
+        if (null === $context) {
+            return FormDisplayOutcome::refused(FormSubmissionStatus::Expired);
+        }
+
+        $this->currentAssistant->set($context->assistant);
+
+        return FormDisplayOutcome::refused(FormSubmissionStatus::Expired, $this->languages->resolve($context->contact, $context->session));
     }
 
     private function shown(FormLinkSnapshot $snapshot, string $language): FormDisplayOutcome

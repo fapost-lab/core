@@ -177,6 +177,29 @@ final class HostedFormPageTest extends FeatureTestCase
         CarbonImmutable::setTestNow();
     }
 
+    public function test_an_expired_link_speaks_the_contacts_language_not_the_tenants(): void
+    {
+        $this->contact->forceFill(['language' => 'ru'])->save();
+        $token = $this->token(FormLinkAudience::Hosted, 60);
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinutes(2));
+        $this->open($token)->assertStatus(410)->assertSee('<html lang="ru">', false)->assertSee('Срок действия ссылки истёк');
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_an_expired_link_of_another_tenant_is_not_found(): void
+    {
+        $foreign = $this->app->make(FormLinkTokenService::class)->issue(
+            new FormLinkBinding('00000000-0000-0000-0000-000000000002', (string) $this->session->getKey(), self::NODE_ID, 1),
+            FormLinkAudience::Hosted,
+            60,
+        )->token;
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinutes(2));
+        $this->open($foreign)->assertNotFound()->assertSee('This link does not work');
+        CarbonImmutable::setTestNow();
+    }
+
     public function test_a_session_that_moved_on_is_closed_in_the_contacts_language(): void
     {
         $token = $this->token();

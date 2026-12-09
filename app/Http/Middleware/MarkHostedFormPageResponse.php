@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Domains\Flow\Services\HostedFormPage;
+use App\Http\Controllers\Forms\HostedFormPageController;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,7 +37,7 @@ final class MarkHostedFormPageResponse
 
         if (Response::HTTP_TOO_MANY_REQUESTS === $response->getStatusCode()) {
             $retryAfter = $response->headers->get('Retry-After');
-            $response   = response()->view('forms.hosted', ['data' => app(HostedFormPage::class)->throttled(), 'payload' => null], Response::HTTP_TOO_MANY_REQUESTS);
+            $response   = HostedFormPageController::render(app(HostedFormPage::class)->throttled());
 
             if (null !== $retryAfter) {
                 $response->headers->set('Retry-After', $retryAfter);

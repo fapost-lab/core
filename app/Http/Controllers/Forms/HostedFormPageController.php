@@ -25,14 +25,18 @@ final class HostedFormPageController extends Controller
             ? $page->notFound()
             : $page->open($token);
 
-        return $this->render($data, $token);
+        return self::render($data, $token);
     }
 
-    private function render(HostedFormPageData $data, string $token): Response
+    /**
+     * The one place the page's view and its variables are given: the controller's pages and the throttled page of
+     * {@see \App\Http\Middleware\MarkHostedFormPageResponse} are drawn the same way.
+     */
+    public static function render(HostedFormPageData $data, ?string $token = null): Response
     {
         return response()->view('forms.hosted', [
             'data'    => $data,
-            'payload' => $data->isForm() ? [
+            'payload' => $data->isForm() && null !== $token ? [
                 'token'     => $token,
                 'language'  => $data->language,
                 'fields'    => $data->fields,

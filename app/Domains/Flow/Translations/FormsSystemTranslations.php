@@ -52,9 +52,9 @@ final class FormsSystemTranslations
         return match ($text) {
             FormPageText::Title => [
                 [
-                    'en' => 'Hosted form page: the browser tab title.',
-                    'ru' => 'Страница формы по ссылке: заголовок вкладки браузера.',
-                    'uk' => 'Сторінка форми за посиланням: заголовок вкладки браузера.',
+                    'en' => 'Form page (hosted and Telegram Mini App): the browser tab title and the form\'s name for screen readers.',
+                    'ru' => 'Страница формы (по ссылке и в Mini App Telegram): заголовок вкладки браузера и название формы для экранных чтецов.',
+                    'uk' => 'Сторінка форми (за посиланням і в Mini App Telegram): заголовок вкладки браузера і назва форми для екранних зчитувачів.',
                 ],
                 ['en' => 'Form', 'ru' => 'Форма', 'uk' => 'Форма'],
             ],

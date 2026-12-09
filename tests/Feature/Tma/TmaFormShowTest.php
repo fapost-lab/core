@@ -133,6 +133,32 @@ final class TmaFormShowTest extends FeatureTestCase
         CarbonImmutable::setTestNow();
     }
 
+    public function test_an_expired_link_speaks_the_contacts_language_not_the_tenants(): void
+    {
+        $this->contact->forceFill(['language' => 'ru'])->save();
+        $token = $this->token(FormLinkAudience::Telegram, 60);
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinutes(2));
+        $this->open($token)
+            ->assertStatus(410)
+            ->assertJsonPath('language', 'ru')
+            ->assertJsonPath('texts.expired_title', 'Срок действия ссылки истёк');
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_an_expired_link_of_another_tenant_is_not_found(): void
+    {
+        $foreign = $this->app->make(FormLinkTokenService::class)->issue(
+            new FormLinkBinding('00000000-0000-0000-0000-000000000002', (string) $this->session->getKey(), self::NODE_ID, 1),
+            FormLinkAudience::Telegram,
+            60,
+        )->token;
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinutes(2));
+        $this->open($foreign)->assertNotFound();
+        CarbonImmutable::setTestNow();
+    }
+
     public function test_a_session_that_moved_on_or_a_link_already_answered_is_a_conflict(): void
     {
         $token = $this->token();

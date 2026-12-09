@@ -89,7 +89,7 @@ phase 2. `FormLinkUrls` builds the two addresses a link opens on the tenant's ho
 (`HostedFormPageController`, `Flow\Services\HostedFormPage`): plain HTML plus a small script that draws the form and
 posts to `POST f/submit`. It answers the version the session's marker recorded, in the contact's language, and the page
 that says why there is no form otherwise — `404` for a link that is not ours or not this tenant's, `410` expired, `409`
-closed (already answered or the session moved on). Opening never writes (a messenger's link preview is harmless) and the
+closed (already answered or the session moved on). An expired link whose signature still verifies names its session, so its page is in that contact's language (read only, a foreign tenant's expired link is `404`). Opening never writes (a messenger's link preview is harmless) and the
 single-use mark is spent only by the submission. The URL carries the credential, so `MarkHostedFormPageResponse` (after
 `tenant`) puts `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` on every
 answer, a throttle's `429` included, which it draws as the page's own page with its own text (`forms.page.throttled`). The route has no `web` group (no

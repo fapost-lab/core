@@ -12,7 +12,7 @@ use App\Domains\Flow\Enums\FormSubmissionStatus;
  * submission, so the pages that open and submit a form answer a refusal the same way.
  *
  * A refusal carries the contact's language once the link was read back to a session (a form already answered, a
- * version gone); a link that names no session of this tenant has no contact to speak to, so it carries none.
+ * version gone, a link that expired); a link that names no session of this tenant has no contact to speak to, so it carries none.
  */
 final readonly class FormDisplayOutcome
 {

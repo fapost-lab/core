@@ -136,6 +136,10 @@ final readonly class FormLinkTokenService
             return FormLinkVerification::refused($claims);
         }
 
+        if ($this->hasExpired($claims)) {
+            return FormLinkVerification::expired($claims);
+        }
+
         if ($claims->audience !== $audience) {
             return FormLinkVerification::refused(FormLinkCheck::Mismatch);
         }
@@ -167,6 +171,10 @@ final readonly class FormLinkTokenService
 
         if ($claims instanceof FormLinkCheck) {
             return FormLinkVerification::refused($claims);
+        }
+
+        if ($this->hasExpired($claims)) {
+            return FormLinkVerification::refused(FormLinkCheck::Expired);
         }
 
         if ($claims->audience !== $audience || ! $claims->binding->equals($expected)) {
@@ -221,7 +229,8 @@ final readonly class FormLinkTokenService
     }
 
     /**
-     * The token's claims once its signature verifies and it has not expired; otherwise why it was refused.
+     * The token's claims once its signature verifies and its shape is right, expired or not; otherwise why it was
+     * refused. Whether it expired is {@see hasExpired()}.
      */
     private function read(#[SensitiveParameter] string $token): FormLinkClaims|FormLinkCheck
     {
@@ -247,11 +256,12 @@ final readonly class FormLinkTokenService
             return FormLinkCheck::Invalid;
         }
 
-        if ($claims->expiresAt->lessThanOrEqualTo(CarbonImmutable::now())) {
-            return FormLinkCheck::Expired;
-        }
-
         return $claims;
+    }
+
+    private function hasExpired(FormLinkClaims $claims): bool
+    {
+        return $claims->expiresAt->lessThanOrEqualTo(CarbonImmutable::now());
     }
 
     /**
