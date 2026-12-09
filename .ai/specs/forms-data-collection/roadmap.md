@@ -42,10 +42,10 @@ answers saved.
   code path)
 - [x] `forms-timeout-sweeper` — Timeout sweeper modeled on `SubflowTimeoutSweeper`, moving the session down the
   `timeout` handle once the token's TTL expires
-- [ ] `forms-tma-real-schema` — The shared renderer for all 7 field types is done (`resources/js/shared/forms`,
+- [x] `forms-tma-real-schema` — The shared renderer for all 7 field types is done (`resources/js/shared/forms`,
   PR #593); the Mini App loads the real schema from the API instead of the hardcoded stub,
   and checks that the initData Telegram id matches the session's contact
-- [ ] Hosted form page for non-Telegram channels (WhatsApp)
+- [ ] `forms-hosted-page` — Hosted form page for non-Telegram channels (WhatsApp)
 - [x] `forms-text-translation` — Label / placeholder / error text through the content translator chain; `value`
   stays language-agnostic
 
@@ -57,10 +57,10 @@ rejects a `form` node that points at a form outside its own assistant.
 
 - [x] `forms-editor-screen` — Own editor as a builder page plus the forms list on the kit, plus `FormPolicy` and
   its `Permission` (after: ui-foundation phase 2 — the screen is built on the kit, not Filament)
-- [ ] `forms-builder-config` — Builder `FormConfig.vue` override (form picker, `save_to`, field mapping), palette
+- [x] `forms-builder-config` — Builder `FormConfig.vue` override (form picker, `save_to`, field mapping), palette
   entry and `NodeIcon` (after: the form authoring screen — there is nothing to pick in the
   builder before a form can be authored)
-- [ ] Publish-time validation that a `form` node references an existing form belonging
+- [ ] `forms-publish-validation` — Publish-time validation that a `form` node references an existing form belonging
   to the same assistant (after: builder `FormConfig.vue` override — the check applies to
   the config that override produces)
 
