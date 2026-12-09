@@ -62,6 +62,7 @@ final class BuilderFlowController extends Controller
                 'availableCountries'  => $dto->availableCountries,
                 'kind'                => $dto->kind,
                 'availableTemplates'  => $dto->availableTemplates,
+                'availableForms'      => $dto->availableForms,
                 'usedBy'              => $dto->usedBy,
                 'webhookEndpoints'    => (object) $dto->webhookEndpoints,
                 'triggerStates'       => (object) $dto->triggerStates,

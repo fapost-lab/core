@@ -21,6 +21,7 @@ use App\Domains\Forms\Enums\FormLinkAudience;
 use App\Domains\Forms\Repositories\FormRepository;
 use App\Domains\Forms\Services\FormLinkTokenService;
 use App\Domains\Forms\Services\FormLinkUrls;
+use App\Domains\Forms\Validation\FormField;
 use Carbon\CarbonImmutable;
 use Fapost\Foundation\DTO\NodeExecutionContext;
 use Fapost\Foundation\DTO\NodeExecutionResult;
@@ -59,12 +60,19 @@ use Throwable;
  * path before it runs the node — is saved to the `save_to` variable (type `json`, session storage) and leaves by
  * `submitted`. Without one, a message from the contact after the link expired leaves by `timeout`; before that the node
  * keeps waiting and sends nothing again. A contact who stays silent is moved on by the timeout sweeper.
+ *
+ * `contact_mapping` — optional: an object `{"<form field id>": "contact.<key>" | "contact.<group>.<key>"}` naming the
+ * profile field each answer is copied to. Absent or empty means no mapping. It is stored and validated here and applied
+ * by a later version of the node; execute() does not read it yet. The builder's own panel renders it, so it has no
+ * default and no schema section.
  */
 final class FormNodeHandler extends AbstractVersionedHandler implements DeclaresContextRequirementInterface, NodeConfigValidatorInterface
 {
     final public const string TYPE = 'form';
 
     final public const string CONFIG_FORM_ID = 'form_id';
+
+    final public const string CONFIG_CONTACT_MAPPING = 'contact_mapping';
 
     final public const string SUBMITTED = 'submitted';
 
@@ -77,6 +85,11 @@ final class FormNodeHandler extends AbstractVersionedHandler implements Declares
     final public const int MAX_TTL_SECONDS = FormLinkTokenService::MAX_TTL_SECONDS;
 
     final public const int DEFAULT_TTL_SECONDS = FormLinkTokenService::DEFAULT_TTL_SECONDS;
+
+    /**
+     * The profile field a mapped answer is written to: `contact.<key>` or `contact.<group>.<key>`.
+     */
+    private const string CONTACT_TARGET_PATTERN = '/^contact\.[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)?$/';
 
     public function __construct(
         private readonly FormRepository $forms,
@@ -237,7 +250,7 @@ final class FormNodeHandler extends AbstractVersionedHandler implements Declares
             }
         }
 
-        return $issues;
+        return [...$issues, ...$this->contactMappingIssues($config[self::CONFIG_CONTACT_MAPPING] ?? null)];
     }
 
     public function execute(array $nodeConfig, array $state, NodeExecutionContext $context): NodeExecutionResult
@@ -267,6 +280,43 @@ final class FormNodeHandler extends AbstractVersionedHandler implements Declares
 
         // Still open: the contact wrote instead of filling the form in. Nothing is sent again.
         return NodeExecutionResult::waiting();
+    }
+
+    /**
+     * The mapping, when set, must be an object from form field ids to profile field paths.
+     *
+     * @return list<NodeConfigIssue>
+     */
+    private function contactMappingIssues(mixed $mapping): array
+    {
+        if (null === $mapping || [] === $mapping) {
+            return [];
+        }
+
+        if (! is_array($mapping) || array_is_list($mapping)) {
+            return [NodeConfigIssue::error(
+                'contact_mapping_invalid',
+                'The profile field mapping must be an object from form field ids to profile fields.',
+                self::CONFIG_CONTACT_MAPPING,
+            )];
+        }
+
+        $issues = [];
+
+        foreach ($mapping as $fieldId => $target) {
+            $fieldId = (string) $fieldId;
+
+            if (1 !== preg_match(FormField::ID_PATTERN, $fieldId) || ! is_string($target) || 1 !== preg_match(self::CONTACT_TARGET_PATTERN, $target)) {
+                $issues[] = NodeConfigIssue::error(
+                    'contact_mapping_target_invalid',
+                    "The profile field for form field '{$fieldId}' is not valid.",
+                    self::CONFIG_CONTACT_MAPPING . ".{$fieldId}",
+                    ['field' => $fieldId],
+                );
+            }
+        }
+
+        return $issues;
     }
 
     /**

@@ -226,6 +226,15 @@ export function useFlowVariables() {
                 continue
             }
 
+            // Form — the answers go to the `save_to` variable, always a json session variable.
+            if (node.type === 'form') {
+                const v = cfg.save_to as Record<string, unknown> | undefined
+                if (v && typeof v === 'object' && typeof v.name === 'string') {
+                    push(fromVariable({name: v.name, type: 'json', storage: 'session', group: null}, nodeLabel, node.id))
+                }
+                continue
+            }
+
             // Call — whole-response `save_to_variable` AND each `result_mapping[].to`
             // contribute downstream variables; legacy `save_response_to` path is a
             // fallback only when no structured variable is present.

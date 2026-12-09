@@ -14,6 +14,7 @@ import {useRegistryStore} from '@builder/store/registryStore'
 import {saveBuilderMode} from '@builder/api/builderApi'
 import type {
   ActiveTab,
+  AvailableForm,
   AvailableTemplate,
   BuilderMode,
   TemplateParameterDeclaration,
@@ -125,6 +126,7 @@ export const useBuilderStore = defineStore('builder', () => {
     // 'template' flows have no trigger and no auto-appended End, and use template_output nodes.
     const kind               = ref<FlowKind>('flow')
     const availableTemplates = ref<AvailableTemplate[]>([])
+    const availableForms = ref<AvailableForm[]>([])
     const usedBy             = ref<Array<{id: string; name: string}>>([])
     const isTemplate         = computed(() => kind.value === 'template')
     const availableActions   = ref<string[]>([])
@@ -345,6 +347,7 @@ export const useBuilderStore = defineStore('builder', () => {
         builderMode.value = flow.builderMode === 'graph' ? 'graph' : 'tree'
         kind.value = flow.kind === 'template' ? 'template' : 'flow'
         availableTemplates.value = Array.isArray(flow.availableTemplates) ? flow.availableTemplates : []
+        availableForms.value = Array.isArray(flow.availableForms) ? flow.availableForms : []
         usedBy.value = Array.isArray(flow.usedBy) ? flow.usedBy : []
         definition.value = normalizeDefinition(flow.definition)
         // Template nodes follow their published template; flags dirty only on a real change.
@@ -1264,6 +1267,7 @@ export const useBuilderStore = defineStore('builder', () => {
         kind,
         isTemplate,
         availableTemplates,
+        availableForms,
         usedBy,
         availableActions,
         availableCountries,

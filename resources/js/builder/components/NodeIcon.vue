@@ -60,6 +60,13 @@ const SHAPES: Record<string, string> = {
         <path d="M9 11.5h6M9 14.5h6" />
     `,
 
+    // ── form — sheet with a checkbox and lines ──
+    form: `
+        <rect x="5" y="3.5" width="14" height="17" rx="1.5" />
+        <path d="M8.5 8.5l1 1 2-2" />
+        <path d="M8.5 14h7M8.5 17h4.5" />
+    `,
+
     // ── call — outgoing arrow with planet ring ──
     call: `
         <circle cx="12" cy="12" r="7.5" />

@@ -22,6 +22,7 @@ import AskPersonConfig from './config/overrides/AskPersonConfig.vue'
 import SetTagConfig from './config/overrides/SetTagConfig.vue'
 import LoopConfig from './config/overrides/LoopConfig.vue'
 import LoopEndConfig from './config/overrides/LoopEndConfig.vue'
+import FormConfig from './config/overrides/FormConfig.vue'
 import TemplateConfig from './config/overrides/TemplateConfig.vue'
 import TemplateParameterDeclarations from './config/TemplateParameterDeclarations.vue'
 import TriggerConfig from './config/overrides/TriggerConfig.vue'
@@ -42,6 +43,7 @@ const OVERRIDES: Record<string, object> = {
     loop: LoopConfig,
     loop_end: LoopEndConfig,
     template: TemplateConfig,
+    form: FormConfig,
 }
 
 const selectionStore = useSelectionStore()

@@ -68,6 +68,14 @@ final class BuilderFlowDto extends Data
          */
         public readonly array $availableTemplates = [],
         /**
+         * The assistant's forms for the `form` node's picker and profile field mapping, ordered by name. `fields` are
+         * read from the form's current schema; empty when the schema does not parse. A label is kept as stored: a
+         * string or a map of language code to text.
+         *
+         * @var list<array{id: string, name: string, version: int, fields: list<array{id: string, type: string, label: string|array<array-key, mixed>}>}>
+         */
+        public readonly array $availableForms = [],
+        /**
          * For a template: the flows that use it (published or in their draft), which publishing it republishes.
          *
          * @var list<array{id: string, name: string}>
@@ -98,6 +106,7 @@ final class BuilderFlowDto extends Data
      * @param  list<string>                                $availableActions
      * @param  list<array{value: string, label: string}>  $availableCountries
      * @param  list<array{id: string, name: string, version: int, outputs: list<array{name: string, label: string|null}>, parameters: list<array{key: string, label: string|null, node_type: string, node_version: int, field: string, default: mixed}>}>  $availableTemplates
+     * @param  list<array{id: string, name: string, version: int, fields: list<array{id: string, type: string, label: string|array<array-key, mixed>}>}>  $availableForms
      * @param  list<array{id: string, name: string}>      $usedBy
      * @param  array<string, array{url: string, has_secret: bool, secret_rotated_at: string|null}>  $webhookEndpoints
      * @param  array<string, array{paused_at: string|null, paused_reason: string|null, refused_count: int, last_refused_at: string|null, last_refusal_reason: string|null}>  $triggerStates
@@ -113,6 +122,7 @@ final class BuilderFlowDto extends Data
         array $availableActions = [],
         array $availableCountries = [],
         array $availableTemplates = [],
+        array $availableForms = [],
         array $usedBy = [],
         array $webhookEndpoints = [],
         array $triggerStates = [],
@@ -137,6 +147,7 @@ final class BuilderFlowDto extends Data
             availableCountries: $availableCountries,
             kind: $draft->kind->value,
             availableTemplates: $availableTemplates,
+            availableForms: $availableForms,
             usedBy: $usedBy,
             webhookEndpoints: $webhookEndpoints,
             triggerStates: $triggerStates,
