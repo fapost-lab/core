@@ -12,6 +12,7 @@ paths:
   - "app/Domains/Forms/**"
   - "database/migrations/tenant/*forms*"
   - "database/migrations/tenant/*form_link_token*"
+  - "database/migrations/tenant/*form_submissions*"
 reviewed_at: 2026-12-02
 ---
 # Forms rules
@@ -62,6 +63,16 @@ reviewed_at: 2026-12-02
 - **A form that a flow sends or a live session may wait for is never deleted.** `FormAuthoringService::delete()` asks
   `FormUsageInterface` inside its transaction and throws `FormInUseException`. Why: the flow would fail when it sends
   the form, and the session could never receive its answers. Enforced: `FlowFormUsageTest`, `FormsConsoleTest`.
+
+- **An accepted submission is stored once, in the transaction that marks its link used, and goes with its contact
+  and its form.** `form_submissions` is keyed by the submission id (`insertOrIgnore`) and has foreign keys
+  `cascadeOnDelete` to `contacts` and `forms`, and none to the runtime's tables. Why: a repeat must not store twice,
+  a rollback must store nothing, and contact erasure must remove the answers without a step of its own. Enforced:
+  `FormSubmissionEndpointsTest`, `FormAnswersExportTest`.
+- **Exported answers are read within the current tenant, through the form's assistant, and only by staff who may
+  see contacts.** `FormPolicy::exportAnswers` adds `ViewContacts` to the form's own access; the CSV is written inside
+  the tenant scope although it streams after the request; a text cell that a spreadsheet would read as a formula is
+  prefixed with `'`. Enforced: `FormAnswersExportTest`.
 
 ## Rules
 

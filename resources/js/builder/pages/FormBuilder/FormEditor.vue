@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch } from 'vue'
 import { Head, useForm, usePage, type InertiaForm } from '@inertiajs/vue3'
-import { ArrowLeft } from '@lucide/vue'
+import { ArrowLeft, Download } from '@lucide/vue'
 import { Badge } from '@fapost/ui/components/badge'
 import { Button } from '@fapost/ui/components/button'
 import { Input } from '@fapost/ui/components/input'
@@ -144,6 +144,12 @@ useFlashToasts()
 
                     <div class="flex items-center gap-3">
                         <Badge variant="neutral">{{ fill(t.version, { version: form.version }) }}</Badge>
+                        <Button v-if="can.exportAnswers" as-child variant="outline" size="sm">
+                            <a :href="urls.answers" download>
+                                <Download aria-hidden="true" />
+                                {{ t.download_answers }}
+                            </a>
+                        </Button>
                         <Button v-if="!readOnly" type="button" :disabled="form.processing" @click="save">
                             {{ form.processing ? t.saving : t.save }}
                         </Button>

@@ -270,6 +270,26 @@ final readonly class FormRepository
     }
 
     /**
+     * Every snapshot of a form, newest version first, read within the current tenant and only if the form belongs to
+     * the assistant the given form record names.
+     *
+     * @return Collection<int, FormVersion>
+     */
+    public function versionsOf(Form $form): Collection
+    {
+        $tenantId = $this->tenantId();
+
+        return FormVersion::query()
+            ->where('tenant_id', $tenantId)
+            ->where('form_id', $form->getKey())
+            ->whereHas('form', function (Builder $owner) use ($tenantId, $form): void {
+                $owner->where('tenant_id', $tenantId)->where('assistant_id', $form->assistant_id);
+            })
+            ->orderByDesc('version')
+            ->get();
+    }
+
+    /**
      * @param  array<array-key, mixed>  $value
      *
      * @return array<array-key, mixed>

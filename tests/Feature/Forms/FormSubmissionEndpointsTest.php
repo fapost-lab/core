@@ -29,6 +29,7 @@ use App\Domains\Forms\DTOs\FormLinkBinding;
 use App\Domains\Forms\Enums\FormLinkAudience;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Models\FormLinkTokenUse;
+use App\Domains\Forms\Models\FormSubmission;
 use App\Domains\Forms\Repositories\FormRepository;
 use App\Domains\Forms\Services\FormLinkTokenService;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
@@ -424,6 +425,45 @@ final class FormSubmissionEndpointsTest extends FeatureTestCase
 
         $this->assertSame([], $this->logged);
         $this->assertSame(0, FormLinkTokenUse::query()->count());
+    }
+
+    public function test_an_accepted_submission_stores_its_answers_once_and_an_invalid_or_repeated_one_stores_nothing(): void
+    {
+        Queue::fake();
+        $this->park(FormLinkAudience::Hosted);
+        $token = $this->token(FormLinkAudience::Hosted);
+
+        $this->hosted($token, ['f_age' => 'not a number'])->assertUnprocessable();
+        $this->assertSame(0, FormSubmission::query()->count());
+
+        $this->hosted($token, ['f_name' => 'Jane', 'f_age' => '31', 'extra' => 'dropped'])->assertOk();
+        $this->hosted($token, ['f_name' => 'Mallory'])->assertOk();
+
+        $row = FormSubmission::query()->sole();
+        $this->assertSame($this->tokenId($token, FormLinkAudience::Hosted), $row->submission_id);
+        $this->assertSame(self::TENANT_ID, $row->tenant_id);
+        $this->assertSame((string) $this->form->getKey(), $row->form_id);
+        $this->assertSame(1, $row->form_version);
+        $this->assertSame((string) $this->contact->getKey(), $row->contact_id);
+        $this->assertEquals(['f_name' => 'Jane', 'f_age' => 31], $row->answers);
+    }
+
+    public function test_a_lost_optimistic_lock_stores_no_answers(): void
+    {
+        Queue::fake();
+        $this->park(FormLinkAudience::Hosted);
+        $token = $this->token(FormLinkAudience::Hosted);
+
+        $this->app->instance(FormSubmissionContinuationSchedulerInterface::class, new class () implements FormSubmissionContinuationSchedulerInterface {
+            public function schedule(string $tenantId, string $sessionId, string $nodeId, string $submissionId): void
+            {
+                throw new OptimisticLockConflictException('conflict');
+            }
+        });
+
+        $this->hosted($token, ['f_name' => 'Jane'])->assertStatus(503);
+
+        $this->assertSame(0, FormSubmission::query()->count());
     }
 
     /**

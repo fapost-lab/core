@@ -20,8 +20,10 @@ use App\Domains\Flow\Orchestration\FormSubmissionResumer;
 use App\Domains\Flow\Translations\FormTextTranslator;
 use App\Domains\Forms\Enums\FormLinkAudience;
 use App\Domains\Forms\Enums\FormLinkCheck;
+use App\Domains\Forms\Repositories\FormSubmissionRepository;
 use App\Domains\Forms\Services\FormLinkTokenService;
 use App\Domains\Forms\Validation\FormAnswerValidator;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionResolverInterface;
 use SensitiveParameter;
 
@@ -36,7 +38,8 @@ use SensitiveParameter;
  * Everything that decides happens under the session's lock ({@see LockScope::ofSession()}, the one inbound messages
  * take): the session must still wait at the form's node for this link; the answers are checked against the version
  * the link was sent under, in the session's language, before anything is written, so an invalid submission burns no
- * link. Then one short transaction marks the token used (the submission id is the token's own id) and writes
+ * link. Then one short transaction marks the token used (the submission id is the token's own id), stores the answers
+ * as a `form_submissions` row for the operator's export ({@see FormSubmissionRepository}), and writes
  * `system.form.{node}.submission` = {id, answers}; the run itself goes on in a job queued after the commit
  * ({@see FormSubmissionResumer}) and, on the same commit, one entry in the conversation transcript
  * ({@see FormSubmissionTranscript}). A repeat of an accepted submission is answered as accepted and moves nothing: a
@@ -54,6 +57,7 @@ final readonly class FormSubmissionService
         private FormTextTranslator $texts,
         private FormSubmissionContinuationSchedulerInterface $continuation,
         private FormSubmissionTranscript $transcript,
+        private FormSubmissionRepository $submissions,
         private ConnectionResolverInterface $db,
     ) {
     }
@@ -156,6 +160,17 @@ final readonly class FormSubmissionService
                 ]);
 
                 $session->saveWithOptimisticLock(['state' => $state]);
+
+                // In the transaction, so a lost optimistic lock takes the row back with the token's mark.
+                $this->submissions->record(
+                    $tenantId,
+                    $submissionId,
+                    (string) $version->form_id,
+                    (int) $version->version,
+                    (string) $session->contact_id,
+                    $result->answers(),
+                    CarbonImmutable::now(),
+                );
 
                 // Registered ahead of the continuation, so the entry is queued before anything the run says next. A
                 // rollback drops it with the rest, and a repeat never reaches this branch: one entry per submission.

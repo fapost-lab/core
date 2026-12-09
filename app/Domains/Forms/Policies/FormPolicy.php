@@ -13,7 +13,8 @@ use Illuminate\Foundation\Auth\User as AuthUser;
 /**
  * Authorization policy for {@see Form}.
  *
- * Every ability requires {@see Permission::ManageForms}. Abilities on a concrete form additionally require access to
+ * Every ability requires {@see Permission::ManageForms}; exporting a form's answers also requires
+ * {@see Permission::ViewContacts}, because the answers are data of contacts. Abilities on a concrete form additionally require access to
  * the form's assistant ({@see User::hasAssistantAccess()}): a form is data the assistant owns, like its broadcasts.
  */
 final class FormPolicy
@@ -43,6 +44,12 @@ final class FormPolicy
     public function delete(AuthUser $authUser, Form $form): bool
     {
         return $this->canManageFor($authUser, $form);
+    }
+
+    public function exportAnswers(AuthUser $authUser, Form $form): bool
+    {
+        return $this->canManageFor($authUser, $form)
+               && $authUser->can(Permission::ViewContacts->value);
     }
 
     private function canManage(AuthUser $authUser): bool

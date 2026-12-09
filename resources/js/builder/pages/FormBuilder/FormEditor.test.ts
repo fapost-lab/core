@@ -59,7 +59,7 @@ import FormEditor from './FormEditor.vue'
 
 const strings: FormsTranslations = {
     title: 'Form', back: 'Back', name: 'Form name', version: 'Version :version', save: 'Save', saving: 'Saving…',
-    saved: 'Saved', close: 'Close', read_only: 'Read only', stale: 'Stale',
+    saved: 'Saved', close: 'Close', read_only: 'Read only', download_answers: 'Download answers (CSV)', stale: 'Stale',
     tabs: { fields: 'Fields', translations: 'Translations' },
     fields: { title: 'Fields', add: 'Add field', empty: 'No fields', empty_hint: 'Add one', untitled: 'Untitled field', required: 'Required', move_up: 'Move up', move_down: 'Move down', remove: 'Remove field', has_error: 'Needs attention', limit: 'Limit' },
     settings: { title: 'Field settings', pick: 'Pick', type: 'Type', label: 'Label', placeholder: 'Placeholder', required: 'Required', options: 'Options', option: 'Option :n', add_option: 'Add option', remove_option: 'Remove option :n', options_limit: 'Limit' },
@@ -90,7 +90,8 @@ function propsFor(languages: Array<{ code: string; isBase: boolean }>): FormEdit
         languages,
         schemaErrors: { fields_missing: 'Add a field', constraint_invalid: 'Not valid here' },
         readOnly: false,
-        urls: { save: '/builder/forms/form-1', back: '/console/forms' },
+        can: { exportAnswers: true },
+        urls: { save: '/builder/forms/form-1', back: '/console/forms', answers: '/builder/forms/form-1/answers.csv' },
     }
 }
 
@@ -117,6 +118,18 @@ describe('FormEditor', () => {
         expect(wrapper.find('#field-placeholder').exists()).toBe(true)
         expect(wrapper.find('#field-constraint-min_length').attributes('type')).toBe('number')
         expect(wrapper.find('#preview-f_name').exists()).toBe(true)
+    })
+
+    it('offers the answers download as a plain link, only when the person may export', async () => {
+        const wrapper = mountEditor()
+        const link = wrapper.find('a[download]')
+
+        expect(link.attributes('href')).toBe('/builder/forms/form-1/answers.csv')
+        expect(link.text()).toContain('Download answers (CSV)')
+
+        await wrapper.setProps({ can: { exportAnswers: false } })
+
+        expect(wrapper.find('a[download]').exists()).toBe(false)
     })
 
     it('shows the Translations tab only when the tenant has more than one language', () => {
