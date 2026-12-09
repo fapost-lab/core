@@ -45,7 +45,7 @@ answers saved.
 - [x] `forms-tma-real-schema` — The shared renderer for all 7 field types is done (`resources/js/shared/forms`,
   PR #593); the Mini App loads the real schema from the API instead of the hardcoded stub,
   and checks that the initData Telegram id matches the session's contact
-- [ ] `forms-hosted-page` — Hosted form page for non-Telegram channels (WhatsApp)
+- [x] `forms-hosted-page` — Hosted form page for non-Telegram channels (WhatsApp)
 - [x] `forms-text-translation` — Label / placeholder / error text through the content translator chain; `value`
   stays language-agnostic
 
@@ -70,9 +70,9 @@ Goal: a submitted form becomes part of the contact record and the operator-visib
 history, not just a flow variable. Done when: a submitted answer updates the mapped
 contact field, appears in the transcript, and can be exported.
 
-- [ ] `forms-contact-mapping` — Field → `contact.*` mapping applied through `ContactWriterInterface`
+- [x] `forms-contact-mapping` — Field → `contact.*` mapping applied through `ContactWriterInterface`
 - [ ] File answers ingested through `MediaIngestor`
-- [ ] Submission recorded in the transcript as a system message
+- [ ] `forms-transcript-record` — Submission recorded in the transcript as a system message
 - [ ] `forms-answers-export` — Export of form answers
 - [ ] Form builder improvement epic filed: the owner's review notes on the first editor (#593) collected into a spec with its own roadmap, and that spec started as an epic (owner, 2026-12-02: the current editor is the base for phases 2–4; improving it is a separate epic) (after: the rest of this spec — the notes cover the editor as phases 2–4 leave it)
 
