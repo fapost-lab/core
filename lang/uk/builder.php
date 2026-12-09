@@ -475,6 +475,7 @@ return [
         'subflow_invalid_timeout_value'                 => 'timeout \':timeout\' не є коректною тривалістю ISO 8601.',
         'start_flow_template_in_flow_id'                => 'flow_id має бути літеральним значенням, а не шаблонним виразом.',
         'start_flow_target_unknown'                     => 'Ціль start_flow \':target\' не є флоу асистента цього флоу.',
+        'form_unknown'                                  => 'Форма \':form\' не є формою асистента цього флоу. Оберіть іншу форму.',
         'subflow_target_is_template'                    => 'Ціль підфлоу \':target\' — шаблон: шаблони розміщують вузлом шаблону, а не викликають як підфлоу.',
         'subflow_pinned_version_missing'                => 'У цілі підфлоу \':target\' немає опублікованої версії :version.',
         'end_node_has_outgoing_edge'                    => 'Вузол end має бути кінцевим — вихідні зв’язки не допускаються.',
