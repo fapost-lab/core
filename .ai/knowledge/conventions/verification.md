@@ -3,11 +3,12 @@ id: convention-verification
 type: convention
 status: active
 domains: []
-paths: []
+paths:
+  - tools/container-node-bindings.mjs
 stages:
   - verify
 summary: Which composer/make commands run the PHPUnit and PHPat suites, and why php artisan test tests/Architecture verifies nothing
-reviewed_at: 2026-11-10
+reviewed_at: 2026-12-09
 ---
 # Verification commands
 
@@ -38,6 +39,13 @@ reviewed_at: 2026-11-10
 - `make` lists the wrapped commands (`make test`, `make test-arch`/`make stan`,
   `make test-filter FILTER=...`); `CONTAINER` in `.make.local` routes them into a
   container.
+- `jig verify` runs Vitest in that container too, from the `node_modules` npm installed on the host,
+  which holds only the host's native bindings (rolldown, lightningcss, Tailwind oxide).
+  `tools/container-node-bindings.mjs` unpacks the container's bindings from the lock file's own
+  entries; `make worktree-setup` runs it for every task worktree, `make node-container-bindings`
+  after an `npm ci` on the host. Never add them with `npm install --no-save`: the next such install
+  prunes the earlier one's packages, and any `npm install` in Core replaces the `@fapost/ui` link and
+  prunes the linked checkout's `node_modules`.
 
 ## Example
 
