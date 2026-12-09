@@ -81,7 +81,7 @@ final class TmaFormController extends Controller
      */
     public function upload(UploadFormFileRequest $request, FormUploadService $uploads, string $formId): JsonResponse
     {
-        return FormUploadResponse::from($uploads->upload(
+        return FormUploadResponse::from($uploads->receive(
             $request->token(),
             FormLinkAudience::Telegram,
             $request->field(),

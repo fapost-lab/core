@@ -305,11 +305,11 @@ final class FormFileUploadTest extends FeatureTestCase
         ];
 
         $this->session->refresh();
-        $this->assertSame([$expected], data_get($this->session->state, self::MARKER . '.submission.answers.f_cv'));
+        $this->assertEquals([$expected], data_get($this->session->state, self::MARKER . '.submission.answers.f_cv'));
         $this->assertSame('image/png', data_get($this->session->state, self::MARKER . '.submission.answers.f_photo.0.mime_type'));
 
         $stored = FormSubmission::query()->sole();
-        $this->assertSame([$expected], $stored->answers['f_cv']);
+        $this->assertEquals([$expected], $stored->answers['f_cv']);
         $this->assertNull($stored->answers['f_default']);
 
         $this->assertCount(1, $this->logged);

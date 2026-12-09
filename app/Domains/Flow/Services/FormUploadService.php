@@ -61,7 +61,7 @@ final readonly class FormUploadService
      * @param  string|null  $formId  the form the client says it shows (the Mini App's route); null when it names none
      * @param  FormSubmitter|null  $submitter  who uploads, as a messenger vouched for it; required for a Telegram link
      */
-    public function upload(
+    public function receive(
         #[SensitiveParameter]
         string $token,
         FormLinkAudience $audience,

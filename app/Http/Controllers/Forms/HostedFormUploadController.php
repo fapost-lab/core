@@ -19,7 +19,7 @@ final class HostedFormUploadController extends Controller
     public function __invoke(UploadFormFileRequest $request, FormUploadService $uploads): JsonResponse
     {
         return FormUploadResponse::from(
-            $uploads->upload($request->token(), FormLinkAudience::Hosted, $request->field(), $request->uploadedFile()),
+            $uploads->receive($request->token(), FormLinkAudience::Hosted, $request->field(), $request->uploadedFile()),
         );
     }
 }
