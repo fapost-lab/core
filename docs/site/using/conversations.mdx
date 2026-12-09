@@ -16,6 +16,11 @@ narrows the list: **Waiting for operator**, **Mine**, **With operators** or **As
 current on their own: live when the install has a websocket broadcaster, otherwise
 by refreshing every few seconds.
 
+Messages the assistant sent carry a delivery mark next to the time: one tick for sent, two
+ticks for delivered, two coloured ticks for read, and a cross for failed. The mark shows what
+the channel reports, so on a channel that sends no receipts (Telegram, for one) a message stays
+at sent. In an open conversation the marks update without a reload.
+
 <Note>
   A contact is identified by the id the messaging platform gave them until the
   assistant learns something better — a name collected in a flow, for instance.

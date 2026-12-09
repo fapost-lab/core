@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayKey, deliveryGlyph, groupByDay, isToday } from './transcript'
+import { dayKey, deliveryGlyph, deliveryTone, groupByDay, isToday } from './transcript'
 import type { Message } from './types'
 
 function message(id: string, createdAt: string): Message {
@@ -52,5 +52,14 @@ describe('deliveryGlyph', () => {
     expect(deliveryGlyph('delivered')).toBe('✓✓')
     expect(deliveryGlyph('read')).toBe('✓✓')
     expect(deliveryGlyph('failed')).toBe('✕')
+  })
+})
+
+describe('deliveryTone', () => {
+  it('tints read, flags failed and leaves the rest plain', () => {
+    expect(deliveryTone('read')).toBe('text-info-dot')
+    expect(deliveryTone('failed')).toBe('text-destructive')
+    expect(deliveryTone('delivered')).toBe('')
+    expect(deliveryTone(null)).toBe('')
   })
 })

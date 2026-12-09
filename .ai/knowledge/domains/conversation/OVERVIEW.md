@@ -12,7 +12,7 @@ paths:
   - config/conversation.php
   - "database/migrations/tenant/*conversation*"
   - "tests/*/Domains/Conversation/**"
-reviewed_at: 2026-12-02
+reviewed_at: 2026-12-09
 ---
 # Conversation
 
@@ -122,5 +122,8 @@ ones (`ConversationInbox::queuedCount`).
   `Services/ConversationInbox.php` (list and unread count shared with the shell badge, transcript,
   take over / finish / transfer / seize, a reply sent once per `request_id`); live updates through
   `Live/ConversationActivityNotifier` on the private channel
-  `tenant.{tenant}.assistant.{assistant}.conversations`, announced from `PersistConversationMessageJob`
-  and inbox writes.
+  `tenant.{tenant}.assistant.{assistant}.conversations`, announced from `PersistConversationMessageJob`,
+  inbox writes and `UpdateConversationDeliveryStatusJob` (only when a receipt moved a status: `updateStatus` returns
+  the moved message's assistant id, from the same guarded UPDATE with `RETURNING`). The thread page reloads the whole
+  message window, so polling picks up a moved status as well; the client's trailing reload outlasts the notifier's
+  throttle, so a receipt right after the message's own announcement is not lost.
