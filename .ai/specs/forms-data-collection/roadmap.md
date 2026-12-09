@@ -45,7 +45,7 @@ answers saved.
 - [x] `forms-tma-real-schema` — The shared renderer for all 7 field types is done (`resources/js/shared/forms`,
   PR #593); the Mini App loads the real schema from the API instead of the hardcoded stub,
   and checks that the initData Telegram id matches the session's contact
-- [ ] Hosted form page for non-Telegram channels (WhatsApp)
+- [ ] `forms-hosted-page` — Hosted form page for non-Telegram channels (WhatsApp)
 - [x] `forms-text-translation` — Label / placeholder / error text through the content translator chain; `value`
   stays language-agnostic
 
