@@ -3,18 +3,26 @@ import type { FormAnswers, FormFieldSchema } from '@shared/forms/schema'
 export type { FormAnswers }
 
 /**
- * A form as the mini app's API returns it: the schema of the version the contact was sent, with a title. Its texts
- * come already in the contact's language (`FormTextLocalizer` on the server), which `language` names.
+ * A form as the mini app's API returns it: the schema of the version the contact was sent. Its texts come already in
+ * the contact's language (`FormTextLocalizer` on the server), which `language` names. The form's internal name is not
+ * sent: the contact is not shown it.
  */
 export interface FormDefinition {
     id: string
-    title?: string
     /** The contact's language, chosen by the server; the mini app picks none of its own. */
-    language?: string
+    language: string
     fields: FormFieldSchema[]
+    title?: string
 }
 
 export interface FormSubmitResponse {
-    success: boolean
+    status: 'accepted'
+    submission_id: string
+}
+
+/** The body of a refused request: the status the server names, and the messages per field id for a 422. */
+export interface ApiErrorBody {
+    status?: string
     message?: string
+    errors?: Record<string, string[]>
 }

@@ -1,10 +1,12 @@
-import type { FormAnswers, FormDefinition, FormSubmitResponse } from '@tma/dto/types'
+import type { ApiErrorBody, FormAnswers, FormDefinition, FormSubmitResponse } from '@tma/dto/types'
 import { useTelegram } from '@tma/composables/useTelegram'
 
 const BASE = '/tma/api'
 
-interface ApiError extends Error {
+/** A refused request: the HTTP status and the body the server answered with (`errors` for a 422). */
+export interface ApiError extends Error {
     status: number
+    body: ApiErrorBody
 }
 
 async function request<T>(method: string, url: string, body: unknown = null): Promise<T> {
@@ -13,6 +15,7 @@ async function request<T>(method: string, url: string, body: unknown = null): Pr
     const options: RequestInit & { headers: Record<string, string> } = {
         method,
         headers: {
+            Accept: 'application/json',
             'Content-Type': 'application/json',
             'X-Telegram-Init-Data': initData,
         },
@@ -25,9 +28,10 @@ async function request<T>(method: string, url: string, body: unknown = null): Pr
     const response = await fetch(`${BASE}${url}`, options)
 
     if (!response.ok) {
-        const err = await response.json().catch(() => ({})) as { message?: string }
-        const error = Object.assign(new Error(err.message ?? 'Request failed'), {
+        const parsed = await response.json().catch(() => ({})) as ApiErrorBody
+        const error = Object.assign(new Error(parsed.message ?? parsed.status ?? 'Request failed'), {
             status: response.status,
+            body: parsed,
         }) as ApiError
 
         throw error
@@ -36,8 +40,9 @@ async function request<T>(method: string, url: string, body: unknown = null): Pr
     return response.json() as Promise<T>
 }
 
-export const fetchFormDefinition = (formId: string): Promise<FormDefinition> =>
-    request<FormDefinition>('GET', `/forms/${formId}`)
+/** The form of the link `token` names, as the contact's session was sent it. */
+export const fetchFormDefinition = (formId: string, token: string): Promise<FormDefinition> =>
+    request<FormDefinition>('GET', `/forms/${encodeURIComponent(formId)}?token=${encodeURIComponent(token)}`)
 
-export const submitForm = (formId: string, answers: FormAnswers): Promise<FormSubmitResponse> =>
-    request<FormSubmitResponse>('POST', `/forms/${formId}/submit`, { answers })
+export const submitForm = (formId: string, token: string, answers: FormAnswers): Promise<FormSubmitResponse> =>
+    request<FormSubmitResponse>('POST', `/forms/${encodeURIComponent(formId)}/submit`, { token, answers })
