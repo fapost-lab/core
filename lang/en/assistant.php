@@ -65,19 +65,6 @@ return [
             'unknown'  => 'Trigger configured',
         ],
     ],
-    'flow_groups' => [
-        'label'        => 'Group',
-        'plural_label' => 'Groups',
-        'fields'       => [
-            'name'        => 'Name',
-            'flows_count' => 'Flows',
-        ],
-        'delete_guard' => [
-            'title'   => 'Cannot delete',
-            'body'    => 'This group has flows. Move or delete them first.',
-            'skipped' => 'Skipped because they still have flows: :count.',
-        ],
-    ],
     'pages' => [
         'overview' => [
             'title'    => 'Assistant overview',

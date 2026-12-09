@@ -475,6 +475,7 @@ return [
         'subflow_invalid_timeout_value'                 => 'timeout \':timeout\' is not a valid ISO 8601 duration.',
         'start_flow_template_in_flow_id'                => 'flow_id must be a literal value, not a template expression.',
         'start_flow_target_unknown'                     => 'start_flow target \':target\' is not a flow of this flow\'s assistant.',
+        'form_unknown'                                  => 'Form \':form\' is not a form of this flow\'s assistant. Pick another form.',
         'subflow_target_is_template'                    => 'Subflow target \':target\' is a template: templates are placed with a template node, not called as a subflow.',
         'subflow_pinned_version_missing'                => 'Subflow target \':target\' has no published version :version.',
         'end_node_has_outgoing_edge'                    => 'end node must be terminal — outgoing edges are not allowed.',

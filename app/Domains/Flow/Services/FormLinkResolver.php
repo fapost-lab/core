@@ -25,8 +25,10 @@ use SensitiveParameter;
 
 /**
  * Reads a form link back to the session that sent it, for the two paths that take a link: opening the form
- * ({@see FormDisplayService}) and submitting it ({@see FormSubmissionService}). Both refuse in the same order and
- * with the same status, because the checks are these.
+ * ({@see FormDisplayService}) and submitting it ({@see FormSubmissionService}). Both run these checks in the same
+ * order. The one difference is a link that was already used: opening it is refused 409 closed
+ * ({@see FormDisplayService} checks `isUsed`), while submitting it again is answered as an accepted repeat
+ * ({@see FormSubmissionService}).
  *
  * It writes nothing and takes no lock. {@see resolve()} is the part that needs only the token and the person opening
  * it; {@see snapshot()} is the part that reads the marker of the context's session, as fresh as the caller left

@@ -15,7 +15,7 @@ use Throwable;
 /**
  * Finds the data that deleting a contact, an assistant or a channel left behind before its erasure existed — messages
  * of threads that are gone, operator notifications about them, sessions of deleted assistants, and the flows,
- * triggers and flow groups of deleted assistants — and, with `--execute`, erases it in the background.
+ * triggers and content groups of deleted assistants — and, with `--execute`, erases it in the background.
  *
  * By default it only counts, per tenant, and writes nothing. `--execute` records one `orphans` erasure per tenant
  * (or returns the one already under way), first taking the flows of deleted assistants out of service, and queues its

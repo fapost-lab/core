@@ -61,7 +61,7 @@ describe('the Mini App form screen after the main button sends the answers', () 
         language: 'ru',
         fields: [{ id: 'a', type: 'text', label: 'Имя', required: false }],
         title: 'Анкета',
-        texts: { submit: 'Отправить', error: 'Ошибка' },
+        texts: { submit: 'Отправить', error: 'Ошибка', closed_title: 'Форма закрыта', closed_body: 'Эта форма больше не принимает ответы.' },
     }
 
     async function openAndPress() {
@@ -87,6 +87,17 @@ describe('the Mini App form screen after the main button sends the answers', () 
         expect(mainButton.hide).toHaveBeenCalledTimes(2)
         expect(wrapper.find('form, input').exists()).toBe(false)
         expect(wrapper.find('[role="alert"]').text()).toBe('Откройте форму заново из чата')
+    })
+
+    it('replaces the form by the closed page and keeps the Mini App open when the submission is refused as closed', async () => {
+        submitMock.mockRejectedValue(Object.assign(new Error('409'), { status: 409, body: {} }))
+
+        const { wrapper, mainButton } = await openAndPress()
+
+        expect(mainButton.hide).toHaveBeenCalled()
+        expect(window.Telegram!.WebApp.close).not.toHaveBeenCalled()
+        expect(wrapper.find('form, input').exists()).toBe(false)
+        expect(wrapper.text()).toContain('Форма закрыта')
     })
 
     it('names the form for assistive technology', async () => {

@@ -100,6 +100,36 @@ final readonly class FormRepository
     }
 
     /**
+     * Which of the given ids are forms of the assistant in the current tenant, in one query: their ids, lowercased. A
+     * form of another assistant or tenant, a missing one and an id that is not a UUID are left out alike, so the caller
+     * cannot tell another assistant's form from no form at all.
+     *
+     * @param  list<string>  $formIds
+     *
+     * @return list<string>
+     */
+    public function idsForAssistant(array $formIds, string $assistantId): array
+    {
+        $ids = array_values(array_unique(array_map(
+            static fn (string $id): string => mb_strtolower($id),
+            array_filter($formIds, static fn (string $id): bool => Str::isUuid($id)),
+        )));
+
+        if ([] === $ids) {
+            return [];
+        }
+
+        return Form::query()
+            ->where('tenant_id', $this->tenantId())
+            ->where('assistant_id', $assistantId)
+            ->whereIn('id', $ids)
+            ->pluck('id')
+            ->map(static fn (mixed $id): string => mb_strtolower((string) $id))
+            ->values()
+            ->all();
+    }
+
+    /**
      * The forms of an assistant in the current tenant, as a query a list screen narrows and pages.
      *
      * @return Builder<Form>

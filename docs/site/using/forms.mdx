@@ -33,6 +33,10 @@ version of it. A form that a flow sends — in its draft or its published versio
 running conversation still waits for cannot be deleted: the console says how many flows and
 conversations use it. Remove it from those flows first.
 
+Publishing a flow is refused when its **Form** node points at a form that no longer exists or
+belongs to another assistant. The builder marks the node; pick a form of this assistant and
+publish again. A flow that is already published keeps running until its next publish.
+
 ## The editor
 
 The form editor opens in the builder, like a flow. The **Fields** tab has three parts:

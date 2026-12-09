@@ -564,7 +564,7 @@ final class ContactSegmentsConsoleTest extends FeatureTestCase
     {
         $segment = $this->segment('Hidden', []);
 
-        $this->actingAs($this->userWith(Permission::ManageFlowGroups));
+        $this->actingAs($this->userWith(Permission::ManageContentGroups));
 
         $this->get($this->listUrl())->assertForbidden();
         $this->get($this->listUrl('/create'))->assertForbidden();

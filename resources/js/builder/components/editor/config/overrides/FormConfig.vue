@@ -146,7 +146,10 @@ function emitMapping(next: Record<string, unknown>) {
 }
 
 function setTarget(fieldId: string, raw: string) {
-    const target = raw.trim()
+    let target = raw.trim()
+    if (target.startsWith(CONTACT_PREFIX) && target.length > CONTACT_PREFIX.length) {
+        target = target.slice(CONTACT_PREFIX.length)
+    }
     const next = {...mapping.value}
     if (target === '') {
         delete next[fieldId]

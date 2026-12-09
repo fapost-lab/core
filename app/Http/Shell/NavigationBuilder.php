@@ -15,10 +15,10 @@ use App\Domains\Conversation\Models\Conversation;
 use App\Domains\Conversation\Services\ConversationInbox;
 use App\Domains\Credentials\Models\Credential;
 use App\Domains\Flow\Models\FlowDraft;
-use App\Domains\Flow\Models\FlowGroup;
 use App\Domains\Flow\Models\FlowLog;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Forms\Models\Form;
+use App\Domains\Grouping\Models\ContentGroup;
 use App\Domains\Staff\Enums\Permission;
 use App\Domains\Staff\Models\Role;
 use App\Domains\Staff\Models\SupportAccessEntry;
@@ -66,9 +66,9 @@ final readonly class NavigationBuilder
         $entries = [
             $this->entry($overview, 'console.dashboard', __('console.navigation.dashboard'), 'layout-grid', -100, Gate::forUser($user)->allows('view', $assistant)),
             $this->entry($channels, 'console.channels.index', __('staff.channels.plural_label'), 'signal', 10, $this->canViewAny($user, Channel::class)),
+            $this->entry($flow, 'console.content-groups.index', __('console.content_groups.navigation'), 'folder-open', 35, $this->canViewAny($user, ContentGroup::class)),
             $this->entry($flow, 'console.flows.index', __('assistant.flows.plural_label'), 'arrow-left-right', 40, $this->canViewAny($user, FlowDraft::class)),
             $this->entry($flow, 'console.flow-templates.index', __('console.flow_templates.navigation'), 'layout-template', 45, $this->canViewAny($user, FlowDraft::class)),
-            $this->entry($flow, 'console.flow-groups.index', __('assistant.flow_groups.plural_label'), 'folder-open', 50, $this->canViewAny($user, FlowGroup::class)),
             $this->entry($flow, 'console.forms.index', __('console.forms.navigation'), 'clipboard-list', 55, $this->canViewAny($user, Form::class)),
             $this->entry($operations, 'console.flow-sessions.index', __('assistant.flow_sessions.plural_label'), 'list', 60, $this->canViewAny($user, FlowSession::class)),
             $this->entry($operations, 'console.flow-logs.index', __('assistant.flow_logs.plural_label'), 'file-text', 70, $this->canViewAny($user, FlowLog::class)),

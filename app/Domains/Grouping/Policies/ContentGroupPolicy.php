@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Domains\Flow\Policies;
+namespace App\Domains\Grouping\Policies;
 
-use App\Domains\Flow\Models\FlowGroup;
+use App\Domains\Grouping\Models\ContentGroup;
 use App\Domains\Staff\Enums\Permission;
 use App\Domains\Staff\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 /**
- * Authorization policy for {@see FlowGroup}.
+ * Authorization policy for {@see ContentGroup}.
  *
- * Full CRUD requires {@see Permission::ManageFlowGroups}.
+ * Full CRUD requires {@see Permission::ManageContentGroups}.
  */
-final class FlowGroupPolicy
+final class ContentGroupPolicy
 {
     use HandlesAuthorization;
 
@@ -24,7 +24,7 @@ final class FlowGroupPolicy
         return $this->canManage($authUser);
     }
 
-    public function view(AuthUser $authUser, FlowGroup $group): bool
+    public function view(AuthUser $authUser, ContentGroup $group): bool
     {
         return $this->canManage($authUser);
     }
@@ -34,12 +34,12 @@ final class FlowGroupPolicy
         return $this->canManage($authUser);
     }
 
-    public function update(AuthUser $authUser, FlowGroup $group): bool
+    public function update(AuthUser $authUser, ContentGroup $group): bool
     {
         return $this->canManage($authUser);
     }
 
-    public function delete(AuthUser $authUser, FlowGroup $group): bool
+    public function delete(AuthUser $authUser, ContentGroup $group): bool
     {
         return $this->canManage($authUser);
     }
@@ -52,6 +52,6 @@ final class FlowGroupPolicy
     private function canManage(AuthUser $authUser): bool
     {
         return $authUser instanceof User
-               && $authUser->can(Permission::ManageFlowGroups->value);
+               && $authUser->can(Permission::ManageContentGroups->value);
     }
 }

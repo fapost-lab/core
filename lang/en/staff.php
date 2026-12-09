@@ -81,7 +81,7 @@ return [
             'manage_flow_definitions'   => 'Create / edit flow drafts',
             'publish_flow'              => 'Publish flow to live',
             'view_flow_sessions'        => 'View flow sessions & logs',
-            'manage_flow_groups'        => 'Manage flow groups',
+            'manage_flow_groups'        => 'Manage groups',
             'manage_translations'       => 'Edit translations',
             'manage_broadcast'          => 'Manage broadcasts',
             'manage_rag'                => 'Manage RAG / knowledge',

@@ -16,7 +16,7 @@ paths:
   - app/Http/Controllers/Admin/UserController.php
   - app/Http/Controllers/Admin/RoleController.php
   - "app/Http/Requests/Admin/**"
-reviewed_at: 2026-11-23
+reviewed_at: 2026-12-09
 ---
 # Staff rules
 
@@ -130,8 +130,8 @@ broken.
   every domain; tenant API token surfaces are the exception (see the token rule below). Review only.
   The enum has 33 cases in eight groups (assistants, content, users, contacts, conversations,
   analytics, system, automations), the deprecated `ManageFlow` included; the policies are `AssistantPolicy`, `ChannelPolicy`, `ContactPolicy`,
-  `ContactGroupPolicy`, `ConversationPolicy`, `CredentialPolicy`, `FormPolicy`, the Flow policies (`FlowDraftPolicy`,
-  `FlowGroupPolicy`, `FlowLogPolicy`, `FlowSessionPolicy`), `MediaFilePolicy`, `MediaFolderPolicy`,
+  `ContactGroupPolicy`, `ContentGroupPolicy` (Grouping), `ConversationPolicy`, `CredentialPolicy`, `FormPolicy`, the Flow
+  policies (`FlowDraftPolicy`, `FlowLogPolicy`, `FlowSessionPolicy`), `MediaFilePolicy`, `MediaFolderPolicy`,
   `RolePolicy` and `UserPolicy`.
 - **The sensitive permission set lives in `Permission::isSensitive()`** (`RotateChannelToken`,
   `PublishFlow`, `ManageRoles`, `ViewConversations`, `ReplyConversations`, `ViewOperatorScreens`,
@@ -173,8 +173,8 @@ broken.
   before expiry (`api-tokens:notify-expiring`, daily; the conditional update of `expiry_notified_at` is the guard).
   Enforced: `ApiTokenLifecycleTest`.
 - **`Permission::ManageFlow` is `@deprecated`** and kept for backward compatibility; use the granular
-  flow permissions (`ManageFlowDefinitions`, `PublishFlow`, `ViewFlowSessions`, `ManageFlowGroups`,
-  `ManageTranslations`) for new checks.
+  flow permissions (`ManageFlowDefinitions`, `PublishFlow`, `ViewFlowSessions`, `ManageContentGroups` (its
+  stored value stays `manage_flow_groups`), `ManageTranslations`) for new checks.
 - **Role priority decides who may assign which role** (`CreatePendingUserService`). New role
   flows must use it.
 - **A change to a system role's permissions in `RoleEnum` needs a tenant migration.** `RoleSeeder`

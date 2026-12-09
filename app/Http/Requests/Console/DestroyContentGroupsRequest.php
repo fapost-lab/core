@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Console;
 
-use App\Domains\Flow\Models\FlowGroup;
+use App\Domains\Grouping\Models\ContentGroup;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The ids of the flow groups to delete in one go.
+ * The ids of the content groups to delete in one go.
  */
-final class DestroyFlowGroupsRequest extends FormRequest
+final class DestroyContentGroupsRequest extends FormRequest
 {
     public const int MAX_IDS = 100;
 
     public function authorize(): bool
     {
-        return $this->user()?->can('deleteAny', FlowGroup::class) ?? false;
+        return $this->user()?->can('deleteAny', ContentGroup::class) ?? false;
     }
 
     /**
