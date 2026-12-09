@@ -6,6 +6,7 @@ namespace App\Domains\Forms\Validation;
 
 use App\Domains\Forms\Contracts\FormTextsInterface;
 use Closure;
+use Illuminate\Support\Str;
 
 /**
  * One field of a form schema, read from its stored shape and turned into the Laravel rules its answer must pass.
@@ -154,6 +155,7 @@ final readonly class FormField
             FormFieldType::Phone  => ['string', $this->phoneRule($texts->message(FormValidationMessage::Phone))],
             FormFieldType::Date   => ['string', 'date_format:Y-m-d'],
             FormFieldType::Select => ['string', $this->optionRule($texts->message(FormValidationMessage::Option))],
+            FormFieldType::File   => $this->fileRules($texts->message(FormValidationMessage::Invalid)),
         }];
     }
 
@@ -187,8 +189,12 @@ final readonly class FormField
                 'min'     => $message(FormValidationMessage::NumberMin),
                 'max'     => $message(FormValidationMessage::NumberMax),
             ],
-            FormFieldType::Email                                                 => ['email' => $message(FormValidationMessage::Email)],
-            FormFieldType::Date                                                  => ['date_format' => $message(FormValidationMessage::Date)],
+            FormFieldType::Email => ['email' => $message(FormValidationMessage::Email)],
+            FormFieldType::Date  => ['date_format' => $message(FormValidationMessage::Date)],
+            FormFieldType::File  => [
+                'array' => $message(FormValidationMessage::Invalid),
+                'max'   => $message(FormValidationMessage::FileTooMany),
+            ],
             FormFieldType::Phone, FormFieldType::Select, FormFieldType::Checkbox => [],
         }];
     }
@@ -211,6 +217,7 @@ final readonly class FormField
         return match ($this->type) {
             FormFieldType::Number => true === ($this->validation['integer_only'] ?? false) ? (int)$value : (float)$value,
             FormFieldType::Phone  => PhoneAnswer::toE164((string)$value, $this->country()),
+            FormFieldType::File   => is_array($value) && [] !== $value ? array_values($value) : null,
             default               => $value,
         };
     }
@@ -329,6 +336,41 @@ final readonly class FormField
         }
 
         return $rules;
+    }
+
+    /**
+     * A file field's answer is the list of handles the uploads returned, never a file: this checks its shape only (a
+     * list of distinct ids, at most the field's limit, one at least when required). Whether each handle is an upload
+     * of this link and this field is the submission path's, which knows the link.
+     *
+     * @return list<mixed>
+     */
+    private function fileRules(string $notHandles): array
+    {
+        return [
+            'array',
+            'max:' . FormUploadLimits::fromConfig()->maxFiles($this->validation),
+            static function (string $attribute, mixed $value, Closure $fail) use ($notHandles): void {
+                $list = is_array($value) ? $value : [];
+
+                // Handles are read case-insensitively by the claim, so two spellings of one handle are a repeat.
+                $folded = array_map(static fn (mixed $handle): mixed => is_string($handle) ? mb_strtolower($handle) : $handle, $list);
+
+                if (!array_is_list($list) || count($folded) !== count(array_unique($folded, SORT_REGULAR))) {
+                    $fail($notHandles);
+
+                    return;
+                }
+
+                foreach ($list as $handle) {
+                    if (!is_string($handle) || !Str::isUuid($handle)) {
+                        $fail($notHandles);
+
+                        return;
+                    }
+                }
+            },
+        ];
     }
 
     /**

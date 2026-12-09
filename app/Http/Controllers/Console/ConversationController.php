@@ -22,6 +22,7 @@ use App\Domains\Conversation\Models\ConversationMessage;
 use App\Domains\Conversation\Services\ConversationInbox;
 use App\Domains\Media\Exceptions\StorageLimitReachedException;
 use App\Domains\Media\Services\StorageLimitMessage;
+use App\Domains\Staff\Enums\Permission;
 use App\Domains\Staff\Models\User;
 use App\Http\Controllers\Controller;
 use App\Http\DataTable\DataTable;
@@ -145,7 +146,7 @@ final class ConversationController extends Controller
                 'queuedAt'     => ConversationOwner::Queued === $owner ? $conversation->queued_at?->toIso8601String() : null,
                 'messageCount' => (int) $conversation->message_count,
             ],
-            'messages' => $this->messages($conversation, $messages),
+            'messages' => $this->messages($conversation, $messages, $user instanceof User && $user->can(Permission::ViewContacts->value)),
             // The side list for switching threads; it is part of the page's live reloads, so it stays current beside the transcript.
             'threads' => $this->inbox->query($assistant)
                 ->with('contact')
@@ -318,12 +319,14 @@ final class ConversationController extends Controller
 
     /**
      * The transcript as the page shows it. Media are named by signed links only, built for files of this tenant.
+     * The files a contact attached to a form are answers, contact data: their links are built only for an operator who
+     * may view contacts (`$canDownloadAnswers`), the right the answers export needs, and never stored anywhere.
      *
      * @param  iterable<int, ConversationMessage>  $messages
      *
      * @return list<array<string, mixed>>
      */
-    private function messages(Conversation $conversation, iterable $messages): array
+    private function messages(Conversation $conversation, iterable $messages, bool $canDownloadAnswers): array
     {
         $rows      = [];
         $staffIds  = [];
@@ -341,7 +344,8 @@ final class ConversationController extends Controller
         foreach ($messages as $message) {
             $media = [];
 
-            foreach (is_array($message->media) ? $message->media : [] as $item) {
+            // A form entry's files are drawn inside its card, beside the answer they belong to.
+            foreach (MessageContentType::Form === $message->content_type ? [] : (is_array($message->media) ? $message->media : []) as $item) {
                 if (! is_array($item)) {
                     continue;
                 }
@@ -374,7 +378,7 @@ final class ConversationController extends Controller
                 },
                 'contentType' => $message->content_type->value,
                 'text'        => MessageContentType::Form === $message->content_type ? null : $this->text($message),
-                'form'        => $this->form($message),
+                'form'        => $this->form($message, $canDownloadAnswers),
                 'media'       => $media,
                 'buttons'     => $this->buttons($message),
                 'delivery'    => MessageDirection::Outbound === $message->direction ? $message->status->value : null,
@@ -400,11 +404,13 @@ final class ConversationController extends Controller
 
     /**
      * The card of a form submission entry: the form's name and each answer as a label and a value already written out
-     * for the operator, so the page prints strings and knows nothing of field types. Null for any other message.
+     * for the operator, so the page prints strings and knows nothing of field types. A file answer also lists its files
+     * (`files`): each with its name, size and a short-lived signed download link, the link null unless the operator may
+     * download answers. Null for any other message.
      *
-     * @return array{name: string, fields: list<array{label: string, value: string}>}|null
+     * @return array{name: string, fields: list<array{label: string, value: string, files?: list<array{name: string, size: int, url: string|null}>}>}|null
      */
-    private function form(ConversationMessage $message): ?array
+    private function form(ConversationMessage $message, bool $canDownloadAnswers): ?array
     {
         if (MessageContentType::Form !== $message->content_type || ! is_array($message->payload)) {
             return null;
@@ -421,6 +427,18 @@ final class ConversationController extends Controller
 
             $label = $field['label'] ?? $field['id'] ?? null;
 
+            if ('file' === ($field['type'] ?? null)) {
+                $files = $this->formFiles($field['value'] ?? null, $canDownloadAnswers);
+
+                $fields[] = [
+                    'label' => is_string($label) ? $label : '',
+                    'value' => [] === $files ? trans('conversation.form.empty') : implode(', ', array_column($files, 'name')),
+                    'files' => $files,
+                ];
+
+                continue;
+            }
+
             $fields[] = [
                 'label' => is_string($label) ? $label : '',
                 'value' => $this->formValue($field['value'] ?? null),
@@ -428,6 +446,28 @@ final class ConversationController extends Controller
         }
 
         return ['name' => $name, 'fields' => $fields];
+    }
+
+    /**
+     * @return list<array{name: string, size: int, url: string|null}>
+     */
+    private function formFiles(mixed $value, bool $canDownloadAnswers): array
+    {
+        $files = [];
+
+        foreach (is_array($value) ? $value : [] as $file) {
+            if (! is_array($file) || ! is_string($file['media_file_id'] ?? null)) {
+                continue;
+            }
+
+            $files[] = [
+                'name' => is_string($file['name'] ?? null) ? $file['name'] : '',
+                'size' => is_int($file['size'] ?? null) ? $file['size'] : 0,
+                'url'  => $canDownloadAnswers ? $this->inbox->mediaUrl($file['media_file_id']) : null,
+            ];
+        }
+
+        return $files;
     }
 
     private function formValue(mixed $value): string

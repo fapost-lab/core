@@ -139,6 +139,7 @@ final class ConversationCaptureFactory
      * (the contact did it, so it counts as unread), keyed by the submission so a second write is dropped.
      *
      * @param  array<string, mixed>  $payload  {form, submission_id, fields}
+     * @param  list<array<string, mixed>>  $media  the files the contact attached, as ready media descriptors
      */
     public function forFormSubmission(
         string $tenantId,
@@ -151,6 +152,7 @@ final class ConversationCaptureFactory
         string $flowSessionId,
         string $nodeId,
         string $submissionId,
+        array $media = [],
     ): MessageLogEntry {
         return new MessageLogEntry(
             tenantId: $tenantId,
@@ -163,7 +165,7 @@ final class ConversationCaptureFactory
             contentType: MessageContentType::Form,
             text: $formName,
             payload: $payload,
-            media: [],
+            media: $media,
             providerMessageId: null,
             replyToProviderMessageId: null,
             origin: MessageOrigin::Flow,

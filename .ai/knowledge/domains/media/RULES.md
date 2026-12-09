@@ -2,7 +2,7 @@
 id: rule-media
 type: rule
 status: active
-summary: One blob per hash, re-upload on expired refs, protected referenced files, honour alreadyDelivered
+summary: One blob per hash, re-upload on expired refs, protected referenced files, honour alreadyDelivered; the staff library hides contact and conversation files (MediaFile::inLibrary) and form files are downloaded, never rendered
 domains:
   - media
 topics: []
@@ -22,7 +22,7 @@ paths:
   - "app/Http/Requests/Admin/*Media*"
   - "resources/js/pages/Console/Media/**"
   - routes/media-public.php
-reviewed_at: 2026-11-23
+reviewed_at: 2026-12-10
 ---
 # Media rules
 
@@ -57,7 +57,10 @@ own storage — so a later per-blob router and a move command can tell where a b
   (self-hosting docs). Why not per-blob routing yet: owner decision 2026-10-19, demo first; per-tenant
   storage and blob-routed reads are spec `tenant-own-storage`.
 - **Hard upload limits are in `UploadFileRequest`** (size and MIME allowlist); per-channel limits
-  are advisory warnings only (`ChannelLimitInspector`).
+  are advisory warnings only (`ChannelLimitInspector`). A contact's file for a form's file field has its own, stricter
+  path: `UploadFormFileRequest` holds the 32 MB request-body ceiling, and `FormUploadLimits` (Forms) the platform's
+  per-file, per-field and per-link limits and the type groups — a subset of `media.allowed_mime_types`, judged from the
+  content (`adr-20261210-forms-file-answers`).
 - **A referenced file is protected:** force-delete requires `force=true`, and the cleanup job
   skips referenced files.
 - **Policies:** reading needs `ViewMedia` or `ManageMedia`; writing needs `ManageMedia`.
@@ -106,6 +109,22 @@ own storage — so a later per-blob router and a move command can tell where a b
 - **A channel type with an uploader uploads; one with a link policy gets a link; one with neither fails.** The
   uploader wins when both exist, so Telegram never changes path; a link writes nothing to `media_channel_refs`;
   neither throws `ChannelMediaUploaderNotRegisteredException`. Enforced: `MediaDispatcherTest`.
+
+- **The staff media library never shows a file a contact or a conversation brought in.** Every library entry point
+  filters with `MediaFile::inLibrary()`, which leaves out sources `conversation` and `form`: the admin list and show
+  (`MediaLibraryService::query`, `find`, `findMany`), the picker (`PickerController`, folder counts included), the
+  references screen, the admin search (`AdminSearch`) and the REST CRUD (`FilesController` index, show, update,
+  destroy, restore, force). A new entry point that lists or opens library files uses the scope too. The one
+  deliberate exception is the signed raw download (`FilesController::raw`): it must reach a form file for the
+  operator's thread card, and the link is minted only by that card, for `ViewContacts`. Why: a form file is a contact's
+  answer, readable only with the right to see contacts; a library listing would show it to anyone with `ViewMedia` and
+  let `ManageMedia` delete a file a submission still names (review finding F1 of `forms-file-field`). Enforced:
+  `MediaApiTest` (REST list, show, references, update, delete, force, picker), `AdminMediaConsoleTest` (admin list
+  and show); the admin search and any new entry point: review only.
+- **A `form` file is downloaded, never rendered.** `FilesController::raw` serves it with
+  `Content-Disposition: attachment` and `nosniff`; only a raster image of a fixed allowlist (jpeg, png, gif, webp) goes
+  inline, for the card's preview. Why: its bytes come from whoever held a form link and are served from the panel's
+  origin. Enforced: `MediaApiTest`.
 
 ## Rules
 

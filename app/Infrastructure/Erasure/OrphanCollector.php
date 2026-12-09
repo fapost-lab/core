@@ -8,8 +8,10 @@ use App\Domains\Conversation\Contracts\ConversationEraserInterface;
 use App\Domains\Flow\Retention\OrphanedFlowFinder;
 use App\Domains\Flow\Retention\OrphanedSessionFinder;
 use App\Domains\Flow\Retention\OrphanedSessionRule;
+use App\Domains\Media\Enums\MediaSource;
 use App\Infrastructure\Erasure\Enums\ErasureStatus;
 use App\Infrastructure\Erasure\Enums\ErasureTargetKind;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\ConnectionResolverInterface;
 
@@ -17,7 +19,7 @@ use Illuminate\Database\ConnectionResolverInterface;
  * Takes the snapshot of an orphan sweep: what earlier deletions left behind, found a batch at a time and written to
  * `data_erasure_targets` as the snapshot of an owner's erasure is, so the steps that follow erase it like any other.
  *
- * The phases run in a fixed order — threads, notifications' threads, the sessions of each rule, flows — and the
+ * The phases run in a fixed order — threads, notifications' threads, the sessions of each rule, flows, the files of forms — and the
  * erasure's `cursor` holds `{phase, cursor}`: the batch found is written and the cursor moved in one transaction, so a
  * repeated or crashed batch only repeats an `insertOrIgnore` on the snapshot's primary key. Every id comes from a
  * finder that selects by equality or an anti-join on a primary key; an id another unfinished erasure already holds
@@ -32,6 +34,8 @@ final readonly class OrphanCollector
 
     private const string FLOWS = 'flows';
 
+    private const string FORM_FILES = 'form_files';
+
     private const string DONE = 'done';
 
     private const string SESSIONS = 'sessions:';
@@ -42,6 +46,14 @@ final readonly class OrphanCollector
     private const int SESSION_BATCH = 200;
 
     private const int FLOW_BATCH = 200;
+
+    private const int FORM_FILE_BATCH = 200;
+
+    /**
+     * A form file is stored before the `form_uploads` row that anchors it is written; only a file older than this is
+     * taken for one nothing anchors, so an upload in flight is never swept.
+     */
+    private const int FORM_FILE_GRACE_SECONDS = 3600;
 
     public function __construct(
         private ConnectionResolverInterface $database,
@@ -160,6 +172,7 @@ final readonly class OrphanCollector
             self::NOTIFICATIONS,
             ...array_map(static fn (OrphanedSessionRule $rule): string => self::SESSIONS . $rule->value, OrphanedSessionRule::cases()),
             self::FLOWS,
+            self::FORM_FILES,
         ];
     }
 
@@ -200,6 +213,12 @@ final readonly class OrphanCollector
             return [ErasureTargetKind::Conversation, $page->ids, $page->cursor];
         }
 
+        if (self::FORM_FILES === $phase) {
+            $ids = $this->formFileIds($tenantId, $after);
+
+            return [ErasureTargetKind::MediaFile, $ids, count($ids) < self::FORM_FILE_BATCH ? null : (string) end($ids)];
+        }
+
         if (self::FLOWS === $phase) {
             $ids = $this->flows->nextFlowIds($tenantId, $after, self::FLOW_BATCH);
 
@@ -209,6 +228,34 @@ final readonly class OrphanCollector
         $batch = $this->sessions->nextIds($tenantId, OrphanedSessionRule::from(mb_substr($phase, mb_strlen(self::SESSIONS))), $after, self::SESSION_BATCH);
 
         return [ErasureTargetKind::Session, $batch->ids, $batch->cursor];
+    }
+
+    /**
+     * The next media files of source `form` that no `form_uploads` row points to: what a deleted form, a pruned or
+     * erased upload whose file delete failed left behind. An anti-join on the row's `media_file_id`, by file id; a
+     * file younger than {@see FORM_FILE_GRACE_SECONDS} is left (its row may be about to be written).
+     *
+     * @return list<string>
+     */
+    private function formFileIds(string $tenantId, ?string $after): array
+    {
+        /** @var list<string> $ids */
+        $ids = $this->connection()->table('media_files as f')
+            ->where('f.tenant_id', $tenantId)
+            ->where('f.source', MediaSource::Form->value)
+            ->where('f.created_at', '<', CarbonImmutable::now()->subSeconds(self::FORM_FILE_GRACE_SECONDS))
+            ->when(null !== $after, static fn ($query) => $query->where('f.id', '>', $after))
+            ->whereNotExists(static fn ($uploads) => $uploads
+                ->selectRaw('1')
+                ->from('form_uploads as u')
+                ->whereColumn('u.media_file_id', 'f.id'))
+            ->orderBy('f.id')
+            ->limit(self::FORM_FILE_BATCH)
+            ->pluck('f.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
+
+        return $ids;
     }
 
     /**

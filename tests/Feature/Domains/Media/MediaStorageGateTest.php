@@ -170,7 +170,7 @@ final class MediaStorageGateTest extends FeatureTestCase
                 $reported = 'operator is down' === $e->getMessage();
             });
 
-        foreach ([MediaSource::Conversation, MediaSource::InputNode] as $index => $source) {
+        foreach ([MediaSource::Conversation, MediaSource::InputNode, MediaSource::Form] as $index => $source) {
             $this->app->make(MediaUploaderInterface::class)->storeFromStream(
                 stream: Utils::streamFor('inbound-' . $index),
                 mimeType: 'text/plain',
@@ -180,7 +180,7 @@ final class MediaStorageGateTest extends FeatureTestCase
             );
         }
 
-        $this->assertSame(2, MediaBlob::query()->count());
+        $this->assertSame(3, MediaBlob::query()->count());
         $this->assertTrue($reported);
     }
 

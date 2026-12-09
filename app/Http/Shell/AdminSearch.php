@@ -150,7 +150,7 @@ final readonly class AdminSearch
     private function mediaHits(string $text): array
     {
         $query = $this->matching(
-            MediaFile::query()->where('tenant_id', $this->tenants->get()->getId()),
+            MediaFile::query()->inLibrary()->where('tenant_id', $this->tenants->get()->getId()),
             ['name'],
             $text,
         )->orderBy('name');

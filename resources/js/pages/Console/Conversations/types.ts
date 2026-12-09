@@ -81,7 +81,7 @@ export interface MessageMedia {
 
 export interface MessageForm {
   name: string
-  fields: { label: string; value: string }[]
+  fields: { label: string; value: string; files?: { name: string; size: number; url: string | null }[] }[]
 }
 
 export interface Message {

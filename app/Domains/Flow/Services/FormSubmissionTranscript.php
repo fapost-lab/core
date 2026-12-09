@@ -106,6 +106,7 @@ final readonly class FormSubmissionTranscript
             flowSessionId: (string) $session->getKey(),
             nodeId: $nodeId,
             submissionId: $submissionId,
+            media: $this->files($version, $answers),
         );
     }
 
@@ -153,10 +154,72 @@ final readonly class FormSubmissionTranscript
                 $value = $this->optionLabel($raw[$index] ?? null, $value, $texts);
             }
 
+            if (FormFieldType::File === $field->type) {
+                $value = $this->fileValue($value);
+            }
+
             $fields[] = ['id' => $field->id, 'type' => $field->type->value, 'label' => $field->attribute($texts), 'value' => $value];
         }
 
         return $fields;
+    }
+
+    /**
+     * A file answer as the entry shows it: the id, name and size of each file, never a link (a signed URL expires, and
+     * one stored here would outlive the viewer's access).
+     *
+     * @return list<array{media_file_id: string, name: string, size: int}>
+     */
+    private function fileValue(mixed $value): array
+    {
+        $files = [];
+
+        foreach (is_array($value) ? $value : [] as $descriptor) {
+            if (is_array($descriptor) && is_string($descriptor['media_file_id'] ?? null)) {
+                $files[] = [
+                    'media_file_id' => $descriptor['media_file_id'],
+                    'name'          => is_string($descriptor['name'] ?? null) ? $descriptor['name'] : '',
+                    'size'          => is_int($descriptor['size'] ?? null) ? $descriptor['size'] : 0,
+                ];
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * The same files as the entry's media descriptors, the shape the thread's attachments and the message eraser read.
+     *
+     * @param  array<string, mixed>  $answers
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function files(FormVersion $version, array $answers): array
+    {
+        $media = [];
+
+        foreach (FormSchemaRules::fromSchema($version->schema)->fields as $field) {
+            if (FormFieldType::File !== $field->type) {
+                continue;
+            }
+
+            foreach (is_array($answers[$field->id] ?? null) ? $answers[$field->id] : [] as $descriptor) {
+                if (! is_array($descriptor) || ! is_string($descriptor['media_file_id'] ?? null)) {
+                    continue;
+                }
+
+                $media[] = [
+                    'media_file_id' => $descriptor['media_file_id'],
+                    'kind'          => is_string($descriptor['kind'] ?? null) ? $descriptor['kind'] : 'document',
+                    'mime'          => is_string($descriptor['mime_type'] ?? null) ? $descriptor['mime_type'] : null,
+                    'file_name'     => is_string($descriptor['name'] ?? null) ? $descriptor['name'] : null,
+                    'size'          => is_int($descriptor['size'] ?? null) ? $descriptor['size'] : null,
+                    'status'        => 'ready',
+                ];
+            }
+        }
+
+        return $media;
     }
 
     private function optionLabel(mixed $field, string $value, FormTextsInterface $texts): string

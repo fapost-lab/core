@@ -60,10 +60,52 @@ type:
 | **Date** | — |
 | **Choice** | Placeholder, the options to choose from |
 | **Checkbox** | — |
+| **File** | Maximum files, maximum file size (MB), accepted file types |
 
-A form needs at least one field, and a choice at least one option. The editor marks what
+A form needs at least one field, and a choice at least one option. A file field is described in
+[File fields](#file-fields). The editor marks what
 it would refuse as you type; the server checks the form again when you save, and a refused
 setting is shown next to its field.
+
+## File fields
+
+A **File** field lets a contact attach files to the form: in the Telegram Mini App and on the form
+page in the browser. A file is uploaded as soon as the contact picks it, before the form is sent, and
+the form is submitted with the uploaded files. A contact can remove a file and pick another before
+sending.
+
+The platform sets the limits, and the field can only narrow them:
+
+- **Maximum file size:** 10 MB per file by default. Set a smaller number in the field's
+  **Maximum file size (MB)**.
+- **Maximum files:** 5 files per field by default, and never more than 10. Set a smaller number in
+  **Maximum files**.
+- **Accepted file types:** pick any of **Images**, **Documents**, **Audio** and **Video**. A field that
+  picks none accepts images and documents. The type is checked from the file's content, not from its
+  name, so renaming a file does not get it past the check. Archives, SVG and HTML files are never
+  accepted.
+- **Per link:** the files uploaded through one form link may total 50 MB, including files the contact
+  removed again.
+
+A file field cannot be copied to a contact's profile: the builder marks a **Form** node that maps one
+and refuses to publish it.
+
+The platform does not scan uploaded files for malware. Treat a file from a contact as untrusted and
+open it as you would an email attachment.
+
+### Where operators see the files
+
+A submission's files appear on the **Form submitted** entry in the conversation: each file with its
+name and size, and raster images with a preview. The links to the files are shown only to staff with the
+**View contacts** permission, and a file is downloaded as an attachment, never opened in the panel. The
+files are not part of the media library. The CSV download has the file names only, joined with commas, not
+the files.
+
+### How long the files are kept
+
+A file lives as long as the submission, the contact and the form do. A file that was uploaded but never
+submitted is removed about an hour after its link expires. Deleting a contact deletes the files that
+contact uploaded, and deleting the form deletes the files uploaded to it.
 
 ## Saving answers to the contact's profile
 
@@ -75,7 +117,7 @@ version keeps ignoring the mapping, and the panel says so. Add the node again to
 
 - An empty answer is skipped, so a field the contact left blank never erases what the profile
   already holds.
-- File answers are not copied yet.
+- File answers are never copied: a file field cannot be mapped.
 - A profile field the platform owns is refused: the contact's identity, `meta.*`,
   `is_authenticated` and `language`. The builder marks `is_authenticated` and `language` before
   you publish. Any other refusal is logged and the remaining answers are still saved.
@@ -90,8 +132,8 @@ field order. The labels and choice texts are the ones the contact saw, so the en
 after you edit or delete the form. A submission is recorded once: opening the link again or
 sending it twice adds nothing, and a submission refused as invalid is not recorded. The entry is
 erased with the conversation or the contact, like any other transcript entry, and everyone who
-can read the conversation sees the answers. Forms have no file fields yet, so there are no
-files to show.
+can read the conversation sees the answers. For a file field the entry shows the file names, and the
+files themselves are available as described in [File fields](#file-fields).
 
 ## Downloading the answers
 

@@ -12,8 +12,10 @@ use App\Domains\Audit\Enums\AuditAction;
 use App\Domains\Forms\Contracts\FormUsageInterface;
 use App\Domains\Forms\Exceptions\FormInUseException;
 use App\Domains\Forms\Exceptions\StaleFormVersionException;
+use App\Domains\Forms\Jobs\DeleteFormFilesJob;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Repositories\FormRepository;
+use App\Domains\Forms\Repositories\FormUploadRepository;
 use App\Domains\Forms\Validation\FormFieldType;
 use App\Domains\Forms\Validation\FormSchemaRules;
 use App\Domains\Forms\Validation\InvalidFormSchemaException;
@@ -41,6 +43,7 @@ final readonly class FormAuthoringService
         private AuditTrailInterface $audit,
         private ConnectionResolverInterface $db,
         private FormUsageInterface $usage,
+        private FormUploadRepository $uploads,
     ) {
     }
 
@@ -164,23 +167,33 @@ final readonly class FormAuthoringService
     }
 
     /**
-     * Deletes the form and its snapshots, unless a flow sends it or a live session waits for it.
+     * Deletes the form and its snapshots, unless a flow sends it or a live session waits for it. The files contacts
+     * uploaded for its file fields go with it: their rows are removed with the form, so the transaction collects the
+     * media files first and a job deletes them once it has committed.
      *
      * @throws FormInUseException
      */
     public function delete(Form $form): void
     {
-        $this->db->connection()->transaction(function () use ($form): void {
+        $mediaFileIds = $this->db->connection()->transaction(function () use ($form): array {
             $usage = $this->usage->usageOf($form);
 
             if ($usage->isUsed()) {
                 throw new FormInUseException((string) $form->getKey(), $usage);
             }
 
+            $mediaFileIds = $this->uploads->mediaFileIdsOfForm((string) $form->getKey());
+
             $this->forms->delete($form);
 
             $this->record(AuditAction::FormDeleted, $form);
+
+            return $mediaFileIds;
         });
+
+        if ([] !== $mediaFileIds) {
+            DeleteFormFilesJob::dispatch((string) $form->tenant_id, $mediaFileIds);
+        }
     }
 
     private function record(AuditAction $action, Form $form, ?AuditChanges $changes = null): void

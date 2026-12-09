@@ -13,6 +13,7 @@ use App\Domains\Media\Exceptions\MediaIngestException;
 use App\Domains\Media\Models\MediaFile;
 use App\Domains\Media\Models\MediaFolder;
 use App\Domains\Media\Registries\ChannelMediaDownloaderRegistry;
+use Illuminate\Http\UploadedFile;
 use Throwable;
 
 /**
@@ -67,5 +68,27 @@ final readonly class MediaIngestor implements MediaIngestorInterface
         );
 
         return $media;
+    }
+
+    public function ingestUpload(UploadedFile $file, MediaSource $source, ?MediaFolder $folder = null): MediaFile
+    {
+        // The blob's own file name decides its stored object's extension, so it is the one the content earns, not the
+        // one the sender chose: an `.php` name on a PDF must not name the object.
+        $sanitised = new UploadedFile($file->getPathname(), 'upload.' . ($file->guessExtension() ?? 'bin'), $file->getMimeType(), null, true);
+
+        return $this->uploader->uploadFromUploadedFile($sanitised, $folder, self::cleanName($file->getClientOriginalName()), $source);
+    }
+
+    /**
+     * A client file name is only a label (the MediaFile's name): the last path segment, without control characters, at most 255 characters,
+     * and never empty. The stored path is built from the content hash, so the name cannot steer it.
+     */
+    private static function cleanName(string $name): string
+    {
+        $name = basename(str_replace('\\', '/', $name));
+        $name = (string) preg_replace('/[\x00-\x1F\x7F]/u', '', $name);
+        $name = mb_trim(mb_substr($name, 0, 255));
+
+        return '' === $name || '.' === $name || '..' === $name ? 'file' : $name;
     }
 }

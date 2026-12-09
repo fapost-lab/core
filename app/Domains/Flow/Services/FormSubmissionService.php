@@ -13,6 +13,7 @@ use App\Domains\Flow\DTOs\FormLinkContext;
 use App\Domains\Flow\DTOs\FormSubmissionOutcome;
 use App\Domains\Flow\DTOs\FormSubmitter;
 use App\Domains\Flow\Enums\FormSubmissionStatus;
+use App\Domains\Flow\Exceptions\FormUploadClaimException;
 use App\Domains\Flow\Exceptions\OptimisticLockConflictException;
 use App\Domains\Flow\Handlers\FormNodeHandler;
 use App\Domains\Flow\Models\FlowSession;
@@ -58,6 +59,7 @@ final readonly class FormSubmissionService
         private FormSubmissionContinuationSchedulerInterface $continuation,
         private FormSubmissionTranscript $transcript,
         private FormSubmissionRepository $submissions,
+        private FormUploadClaimer $claimer,
         private ConnectionResolverInterface $db,
     ) {
     }
@@ -141,6 +143,14 @@ final readonly class FormSubmissionService
             return FormSubmissionOutcome::invalid($result->errors());
         }
 
+        // A file answer lists handles: each must be an unclaimed upload of this link for this field. Checked before
+        // anything is written, so a wrong handle is a 422 on its field and burns no link.
+        $uploadProblems = $this->claimer->problems($submissionId, $version, $result->answers(), $texts);
+
+        if ([] !== $uploadProblems) {
+            return FormSubmissionOutcome::invalid($uploadProblems);
+        }
+
         try {
             return $this->db->connection()->transaction(function () use ($session, $token, $expected, $audience, $nodeId, $submissionId, $tenantId, $result, $version, $submitter, $texts): FormSubmissionOutcome {
                 $use = $this->tokens->consume($token, $expected, $audience);
@@ -153,10 +163,15 @@ final readonly class FormSubmissionService
                     return FormSubmissionOutcome::refused(FormLinkCheck::Expired === $use ? FormSubmissionStatus::Expired : FormSubmissionStatus::NotFound);
                 }
 
+                // Handles to descriptors before anything is stored: the state, the submission row and the transcript hold files.
+                // The rows are read FOR UPDATE here, so a handle claimed or deleted since the check above is found out now;
+                // the exception rolls the token's mark back with the rest.
+                $answers = $this->claimer->claim($submissionId, $version, $result->answers(), $texts, CarbonImmutable::now());
+
                 $state = $session->state ?? [];
                 data_set($state, FormNodeHandler::markerKey($nodeId) . '.submission', [
                     'id'      => $submissionId,
-                    'answers' => $result->answers(),
+                    'answers' => $answers,
                 ]);
 
                 $session->saveWithOptimisticLock(['state' => $state]);
@@ -168,20 +183,23 @@ final readonly class FormSubmissionService
                     (string) $version->form_id,
                     (int) $version->version,
                     (string) $session->contact_id,
-                    $result->answers(),
+                    $answers,
                     CarbonImmutable::now(),
                 );
 
                 // Registered ahead of the continuation, so the entry is queued before anything the run says next. A
                 // rollback drops it with the rest, and a repeat never reaches this branch: one entry per submission.
                 $this->db->connection()->afterCommit(
-                    fn () => $this->transcript->record($session, $version, $nodeId, $submissionId, $result->answers(), $submitter, $texts),
+                    fn () => $this->transcript->record($session, $version, $nodeId, $submissionId, $answers, $submitter, $texts),
                 );
 
                 $this->continuation->schedule($tenantId, (string) $session->getKey(), $nodeId, $submissionId);
 
                 return FormSubmissionOutcome::accepted($submissionId);
             });
+        } catch (FormUploadClaimException $exception) {
+            // An upload was claimed or removed between the check and the transaction; the rollback took the mark back.
+            return FormSubmissionOutcome::invalid($exception->errors);
         } catch (OptimisticLockConflictException) {
             // Another worker wrote the session in between: the rollback took the token's mark back with it.
             return FormSubmissionOutcome::refused(FormSubmissionStatus::Busy);

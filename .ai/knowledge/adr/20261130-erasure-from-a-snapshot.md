@@ -16,6 +16,7 @@ paths:
   - app/Domains/Flow/Retention/AssistantFlowEraser.php
   - app/Domains/Flow/Repositories/FlowTriggerRepository.php
 summary: Owner deletion stays immediate; the same transaction snapshots what the cascade loses and a segmented, leased, idempotent job on data.erasure erases messages, sessions, logs and media by equality with the snapshot; an assistant's sessions, contactless runs included, are erased (amends adr-20261118)
+reviewed_at: 2026-12-10
 ---
 # Deleting a contact, assistant or channel deletes it at once and erases its data asynchronously from a snapshot taken in the same transaction
 
@@ -99,3 +100,28 @@ asynchronous work could read them, and message volume rules out a synchronous de
   including event and registered-type triggers such deletions left; schedules, webhooks and API triggers of a flow with
   no assistant already find it not live.
 - A tenant that an operator package reports as stopped postpones its erasure until it is active again.
+
+## Amendment 2026-12-10: form files
+
+Task `forms-file-field` (spec `forms-data-collection`, phase 4; approved by the owner at its design gate, "Одобряю",
+2026-12-09) adds files a contact attaches to a form's file field: media files of the new source `form`, each anchored
+only by its `form_uploads` row (`adr-20261210-forms-file-answers`). Amended here: the Decision line "files through
+`MediaService::forceDelete`, only for `source` conversation or input_node" now reads **conversation, input_node or
+form**, under the same conditions (not referenced by a flow definition, not named in a surviving contact's
+`attributes`), and one more:
+
+- **The snapshot reads `form_uploads` before the cascade.** `form_uploads` rows go with their contact and their form
+  by foreign key, so `OwnerErasure::snapshot()` takes the `media_file_id` of every row of a deleted contact (claimed or
+  not) and, for a deleted assistant, of every row of the assistant's forms (`forms.assistant_id`), into the media
+  targets, by equality, before `delete()`. A deleted channel adds nothing: its threads' form entries already list the
+  files in their `media` column.
+- **A form file still anchored is kept.** `ErasureRunner::eraseMedia` leaves a file a surviving `form_uploads` row
+  points at (`anchoredByFormUploads`, as `namedByContacts` does for contact attributes). A channel's or an orphan
+  thread's erasure finds a form file through the transcript entry, but the file belongs to its submission, contact and
+  form, which survive; a contact's or an assistant's erasure has removed the rows by then, so it deletes the files.
+- **The orphan sweep has a `form_files` phase, last.** `erasures:sweep-orphans` (`OrphanCollector`, the cleanup of
+  what earlier deletions left) takes `form` files that no `form_uploads` row points at (an anti-join on
+  `media_file_id`, by file id), older than one hour so an upload whose row is about to be written is never taken. It is
+  a safety net behind the primary paths — the prune of unclaimed uploads, a deleted form's `DeleteFormFilesJob`, the
+  owner erasure — for a file whose delete failed after its row went, not the periodic orphan sweeper rejected above.
+

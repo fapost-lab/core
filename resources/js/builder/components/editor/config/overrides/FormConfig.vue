@@ -51,6 +51,9 @@ const forms = computed(() => builderStore.availableForms)
 const selectedId = computed(() => (typeof config.value.form_id === 'string' ? config.value.form_id : ''))
 const selectedForm = computed(() => forms.value.find((form) => form.id === selectedId.value) ?? null)
 // A stored id that is not one of the assistant's forms is flagged and kept: only the author's pick replaces it.
+// A file field never maps to a contact attribute (the publish check refuses it), so it is not offered.
+const mappableFields = computed(() => (selectedForm.value?.fields ?? []).filter((field) => field.type !== 'file'))
+
 const isMissing = computed(() => selectedId.value !== '' && selectedForm.value === null)
 
 function onPickForm(event: Event) {
@@ -140,7 +143,7 @@ function isInvalidTarget(fieldId: string): boolean {
 }
 
 const staleKeys = computed(() => {
-    const known = new Set((selectedForm.value?.fields ?? []).map((field) => field.id))
+    const known = new Set(mappableFields.value.map((field) => field.id))
     return Object.keys(mapping.value).filter((key) => !known.has(key))
 })
 
@@ -265,7 +268,7 @@ function removeKey(fieldId: string) {
             <p v-if="selectedForm === null" class="field-help" data-test="profile-pick-first">{{ t('nodes.form.profile_pick_first') }}</p>
 
             <template v-else>
-                <div v-for="field in selectedForm.fields" :key="field.id" class="config-field" data-test="profile-row">
+                <div v-for="field in mappableFields" :key="field.id" class="config-field" data-test="profile-row">
                     <div class="field-label">
                         {{ labelOf(field) }}
                         <code class="form-config-id">{{ field.id }}</code>

@@ -29,6 +29,7 @@ final class ReferencesController extends Controller
 
         $file = MediaFile::query()
             ->withTrashed()
+            ->inLibrary()
             ->where('tenant_id', $tenantId)
             ->whereKey($fileId)
             ->first();

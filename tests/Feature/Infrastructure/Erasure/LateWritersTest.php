@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * A writer that was queued before its owner was deleted must leave nothing behind when it runs after the erasure:
@@ -169,6 +170,11 @@ final class LateWritersTest extends ErasureTestCase
     private function ingestor(callable $ingest): MediaIngestorInterface
     {
         return new class ($ingest) implements MediaIngestorInterface {
+            public function ingestUpload(\Illuminate\Http\UploadedFile $file, MediaSource $source, ?MediaFolder $folder = null): MediaFile
+            {
+                throw new LogicException('Not used here.');
+            }
+
             /** @param callable(): MediaFile $ingest */
             public function __construct(private $ingest)
             {

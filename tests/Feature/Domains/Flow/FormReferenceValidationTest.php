@@ -59,6 +59,20 @@ final class FormReferenceValidationTest extends FeatureTestCase
         $this->assertContains('form_unknown@nodes.form.config.form_id', $codes);
     }
 
+    public function test_a_foreign_forms_file_field_is_not_revealed_through_a_contact_mapping(): void
+    {
+        $foreign = $this->forms->create((string) $this->other->getKey(), 'Foreign', ['fields' => [
+            ['id' => 'f_cv', 'type' => 'file', 'label' => ['en' => 'CV']],
+        ]]);
+        $node                              = $this->formNode((string) $foreign->getKey());
+        $node['config']['contact_mapping'] = ['f_cv' => 'contact.cv'];
+
+        $codes = $this->codes($node, flowId: $this->draft()->flow_id);
+
+        $this->assertContains('form_unknown@nodes.form.config.form_id', $codes);
+        $this->assertSame([], array_values(array_filter($codes, static fn (string $code): bool => str_starts_with($code, 'contact_mapping_file_field'))));
+    }
+
     public function test_the_given_assistant_decides_without_a_flow(): void
     {
         $foreign = $this->forms->create((string) $this->other->getKey(), 'Foreign', ['fields' => []]);

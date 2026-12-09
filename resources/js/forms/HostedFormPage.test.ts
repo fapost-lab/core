@@ -15,6 +15,7 @@ const submitMock = vi.mocked(submitHostedForm)
 const payload: HostedFormPayload = {
     token: 'v1.a.b',
     submitUrl: '/f/submit',
+    uploadUrl: '/f/upload',
     language: 'en',
     fields: [{ id: 'f_name', type: 'text', label: 'Name', required: true }],
     texts: {

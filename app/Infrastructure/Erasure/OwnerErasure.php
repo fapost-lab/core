@@ -100,10 +100,11 @@ final readonly class OwnerErasure implements OwnerErasureInterface
      * What the job needs that the deletion is about to remove:
      *
      * - a contact: the ids of its threads (their operator notifications) and the files its input-node answers named in
-     *   its sessions' state and history and in the contact's own attributes (a contact variable) — the sessions go with the contact, and with them the only mention of the files.
+     *   its sessions' state and history and in the contact's own attributes (a contact variable) — the sessions go with the contact, and with them the only mention of the files — and
+     *   the files it uploaded for form file fields, from its `form_uploads` rows (claimed or not), which go with the contact too.
      *   Its messages are found by the contact's id, so they need no snapshot;
      * - an assistant: the ids of its threads and of all its sessions, contactless runs included (they would be left
-     *   with no assistant and be lost), and the ids of its flows — which are taken out of service here, in the
+     *   with no assistant and be lost), the files uploaded for its forms (`form_uploads`), and the ids of its flows — which are taken out of service here, in the
      *   deleting transaction ({@see AssistantFlowEraser::stop()}), so none of its triggers fires after the commit;
      * - a channel: the ids of its threads.
      *
@@ -144,15 +145,36 @@ final readonly class OwnerErasure implements OwnerErasureInterface
                 ->all();
         }
 
+        if (ErasureOwnerType::Assistant === $owner->type) {
+            // The files contacts uploaded for the assistant's forms: the forms (and their `form_uploads` rows) go with the
+            // assistant, and these rows are the only anchor of the files, so they are read before the deletion.
+            $media = $connection->table('form_uploads')
+                ->where('tenant_id', $tenantId)
+                ->whereIn('form_id', $connection->table('forms')->where('tenant_id', $tenantId)->where('assistant_id', $owner->id)->select('id'))
+                ->pluck('media_file_id')
+                ->map(static fn (mixed $id): string => (string) $id)
+                ->all();
+        }
+
         if (ErasureOwnerType::Contact === $owner->type) {
             $attributes = $connection->table('contacts')
                 ->where('tenant_id', $tenantId)
                 ->where('id', $owner->id)
                 ->value('attributes');
 
+            // The files the contact uploaded for a form's file field, claimed or not: the contact's deletion removes their
+            // `form_uploads` rows (foreign key), the only anchor of the files, and this runs before it.
+            $formFiles = $connection->table('form_uploads')
+                ->where('tenant_id', $tenantId)
+                ->where('contact_id', $owner->id)
+                ->pluck('media_file_id')
+                ->map(static fn (mixed $id): string => (string) $id)
+                ->all();
+
             $media = array_values(array_unique([
                 ...$this->sessions->mediaFileIdsOfContact($tenantId, $owner->id),
                 ...MediaFileIdScanner::fromJson($attributes),
+                ...$formFiles,
             ]));
         }
 

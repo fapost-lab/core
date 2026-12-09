@@ -368,6 +368,8 @@ final class OrphanSweepPgsqlTest extends TestCase
         DB::statement('CREATE TABLE flow_webhook_endpoints (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, flow_id uuid NOT NULL)');
         DB::statement('CREATE TABLE persistent_inline_buttons (id uuid PRIMARY KEY, tenant_id varchar NOT NULL, flow_definition_id uuid NOT NULL)');
         DB::statement('CREATE TABLE media_file_references (id uuid PRIMARY KEY, media_file_id uuid NOT NULL, reference_type varchar NOT NULL, reference_id uuid NOT NULL)');
+        DB::statement('CREATE TABLE media_files (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, source varchar NOT NULL, created_at timestamp NULL)');
+        DB::statement('CREATE TABLE form_uploads (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, media_file_id uuid NOT NULL)');
 
         // The erasure's own tables come from their migration, so the statements run against the real columns.
         (require base_path('database/migrations/tenant/2026_11_30_300001_create_data_erasures_table.php'))->up();

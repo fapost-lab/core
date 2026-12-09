@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { rendererOf } from './fieldComponents'
 import { optionOf, textIn } from './localized'
 import type { FormAnswers, FormFieldSchema } from './schema'
+import type { FileUploader } from './upload'
 
 /**
  * A form as a contact fills it in, in one language: the mini app renders it for the contact, and the schema editor
@@ -19,11 +20,29 @@ const props = withDefaults(defineProps<{
     baseLanguage: string
     /** Shown in a select before an option is picked, when the field has no placeholder of its own. */
     selectPlaceholder?: string
+    /** The page's texts by slot (`FormPageText::slot()`), for the fields that have words of their own: a file field's buttons. */
+    texts?: Record<string, string>
+    /** Sends the files of file fields; without one a file field cannot be used (the editor's preview). */
+    uploader?: FileUploader
     /** Prefixes the ids of the inputs, so two renderers on one page do not share ids. */
     idPrefix?: string
-}>(), { selectPlaceholder: '', idPrefix: 'form-field' })
+}>(), { selectPlaceholder: '', texts: () => ({}), idPrefix: 'form-field' })
 
-const emit = defineEmits<{ 'update:answers': [value: FormAnswers] }>()
+const emit = defineEmits<{
+    'update:answers': [value: FormAnswers]
+    /** Whether a file is still being uploaded, so the page can hold the submit back. */
+    'update:busy': [busy: boolean]
+}>()
+
+const busyFields = ref<Set<string>>(new Set())
+
+function setBusy(fieldId: string, busy: boolean): void {
+    const next = new Set(busyFields.value)
+
+    busy ? next.add(fieldId) : next.delete(fieldId)
+    busyFields.value = next
+    emit('update:busy', next.size > 0)
+}
 
 interface ShownField {
     field: FormFieldSchema
@@ -45,8 +64,26 @@ const shown = computed<ShownField[]>(() => props.fields.map((field) => ({
     }),
 })))
 
-function update(fieldId: string, value: string | boolean): void {
+function update(fieldId: string, value: string | boolean | string[]): void {
     emit('update:answers', { ...props.answers, [fieldId]: value })
+}
+
+function listAnswer(fieldId: string): string[] {
+    const answer = props.answers[fieldId]
+
+    return Array.isArray(answer) ? answer : []
+}
+
+function constraintCount(field: FormFieldSchema, name: string): number | undefined {
+    const value = field.validation?.[name]
+
+    return typeof value === 'number' ? value : undefined
+}
+
+function groupsOf(field: FormFieldSchema): string[] {
+    const value = field.validation?.accept
+
+    return Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []
 }
 
 function textAnswer(fieldId: string): string {
@@ -76,7 +113,21 @@ function textAnswer(fieldId: string): string {
                 </label>
                 <component
                     :is="rendererOf(item.field.type).component"
-                    v-if="rendererOf(item.field.type).kind === 'select'"
+                    v-if="rendererOf(item.field.type).kind === 'file'"
+                    :id="item.inputId"
+                    :field-id="item.field.id"
+                    :groups="groupsOf(item.field)"
+                    :max-files="constraintCount(item.field, 'max_files')"
+                    :max-size-mb="constraintCount(item.field, 'max_size_mb')"
+                    :uploader="uploader"
+                    :texts="texts"
+                    :value="listAnswer(item.field.id)"
+                    @update:value="update(item.field.id, $event)"
+                    @update:busy="setBusy(item.field.id, $event)"
+                />
+                <component
+                    :is="rendererOf(item.field.type).component"
+                    v-else-if="rendererOf(item.field.type).kind === 'select'"
                     :id="item.inputId"
                     :options="item.options"
                     :placeholder="item.placeholder || selectPlaceholder"

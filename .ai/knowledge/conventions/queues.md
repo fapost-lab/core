@@ -9,8 +9,9 @@ paths:
   - config/queue.php
   - "app/Domains/Broadcasting/**"
   - "app/Domains/Messaging/**"
+  - "app/Domains/Forms/Jobs/**"
 summary: Queues are split by purpose (flow.execution, messaging.*, scheduled.triggers, sync.external); rate limits and backpressure are preventive, not reactive.
-reviewed_at: 2026-11-25
+reviewed_at: 2026-12-10
 ---
 # Messaging and queues
 
@@ -63,7 +64,10 @@ Queue assignment by purpose, as it exists in the codebase today:
   `app/Domains/Staff/Jobs/SendLimitNoticeJob.php`,
   `app/Jobs/Flow/NotifyTriggerPausedJob.php` (a trigger the run rate breaker paused),
   `app/Domains/Conversation/Jobs/NotifyOperatorRequestJob.php`,
-  `app/Jobs/Media/CleanupSoftDeletedMediaJob.php`, and the broadcast job of
+  `app/Jobs/Media/CleanupSoftDeletedMediaJob.php`,
+  `app/Domains/Forms/Jobs/PruneFormUploadsJob.php` (hourly, every active tenant: unclaimed form uploads whose link is
+  over) and `DeleteFormFilesJob.php` (a deleted form's files, after the commit; postponed while its tenant is
+  stopped), and the broadcast job of
   `app/Domains/Flow/Live/FlowActivityChanged.php` (live updates of the sessions and flow log screens). Its cost
   is bounded on purpose: none without a delivering broadcaster, none while no screen watches the assistant, and at
   most one job per assistant per 2 seconds otherwise (`FlowActivityNotifier`).

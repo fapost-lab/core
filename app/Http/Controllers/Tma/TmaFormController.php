@@ -10,10 +10,13 @@ use App\Domains\Flow\Exceptions\SessionLockTimeoutException;
 use App\Domains\Flow\Services\FormDisplayService;
 use App\Domains\Flow\Services\FormPageTexts;
 use App\Domains\Flow\Services\FormSubmissionService;
+use App\Domains\Flow\Services\FormUploadService;
 use App\Domains\Forms\Enums\FormLinkAudience;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Forms\FormSubmissionResponse;
+use App\Http\Controllers\Forms\FormUploadResponse;
 use App\Http\Requests\SubmitFormRequest;
+use App\Http\Requests\UploadFormFileRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -24,7 +27,7 @@ use Illuminate\Support\Facades\Validator;
  * `show` opens the link's form ({@see FormDisplayService}): the schema of the version the session was sent, in the
  * contact's language, without the form's internal name. Every answer of it, a refusal and a missing token included,
  * carries `language` and `texts`, the screen's own words ({@see FormPageTexts}). `submit` is the submission path
- * ({@see FormSubmissionService}). In both, the person the initData names must be the session's contact on a channel
+ * ({@see FormSubmissionService}) and `upload` takes the files its file fields name first. In both, the person the initData names must be the session's contact on a channel
  * of the session's assistant, and the link's token is the one the node sent.
  */
 final class TmaFormController extends Controller
@@ -70,6 +73,22 @@ final class TmaFormController extends Controller
         } catch (SessionLockTimeoutException) {
             return FormSubmissionResponse::busy();
         }
+    }
+
+    /**
+     * A file for one of the form's file fields, before the submission that names its handle
+     * ({@see FormUploadService}); the same checks of the person and the link as `submit`.
+     */
+    public function upload(UploadFormFileRequest $request, FormUploadService $uploads, string $formId): JsonResponse
+    {
+        return FormUploadResponse::from($uploads->receive(
+            $request->token(),
+            FormLinkAudience::Telegram,
+            $request->field(),
+            $request->uploadedFile(),
+            $formId,
+            $this->submitter($request),
+        ));
     }
 
     /**

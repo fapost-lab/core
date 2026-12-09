@@ -49,7 +49,7 @@ final class BuilderFormEditorTest extends FeatureTestCase
     {
         return [
             'repeated id'               => [['id' => 'f_a', 'type' => 'text', 'label' => ['en' => 'B']], 'schema.fields.1.id'],
-            'unknown type'              => [['id' => 'f_b', 'type' => 'file', 'label' => ['en' => 'B']], 'schema.fields.1.type'],
+            'unknown type'              => [['id' => 'f_b', 'type' => 'location', 'label' => ['en' => 'B']], 'schema.fields.1.type'],
             'select without options'    => [['id' => 'f_b', 'type' => 'select', 'label' => ['en' => 'B']], 'schema.fields.1.options'],
             'repeated option value'     => [['id' => 'f_b', 'type' => 'select', 'label' => ['en' => 'B'], 'options' => [['value' => 'o', 'label' => ['en' => 'X']], ['value' => 'o', 'label' => ['en' => 'Y']]]], 'schema.fields.1.options.1.value'],
             'invalid constraint'        => [['id' => 'f_b', 'type' => 'number', 'label' => ['en' => 'B'], 'validation' => ['min' => 'five']], 'schema.fields.1.validation.min'],
@@ -71,7 +71,7 @@ final class BuilderFormEditorTest extends FeatureTestCase
                 ->component('FormBuilder/FormEditor', false)
                 ->where('form.version', 1)
                 ->where('form.name', 'Signup')
-                ->has('fieldTypes', 7)
+                ->has('fieldTypes', 8)
                 ->where('fieldTypes.0.type', 'text')
                 ->where('fieldTypes.0.constraints.0', ['name' => 'min_length', 'kind' => 'count', 'label' => __('forms.constraints.min_length')])
                 ->where('rules.idPattern', '^(?!-?[0-9]+$)[A-Za-z0-9_-]+$')

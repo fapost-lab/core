@@ -16,6 +16,7 @@ use ArrayObject;
 use Fapost\Foundation\DTO\IncomingMedia;
 use Fapost\Foundation\DTO\IncomingMessageType;
 use Fapost\Foundation\Media\Enums\MediaKind;
+use LogicException;
 use RuntimeException;
 use Tests\Feature\FeatureTestCase;
 use Tests\Support\Flow\RunsInputNodeWithMedia;
@@ -71,6 +72,11 @@ final class InputNodeProviderKindTest extends FeatureTestCase
         try {
             $this->runInputWithMedia(
                 new class ($seen) implements MediaIngestorInterface {
+                    public function ingestUpload(\Illuminate\Http\UploadedFile $file, MediaSource $source, ?MediaFolder $folder = null): MediaFile
+                    {
+                        throw new LogicException('Not used here.');
+                    }
+
                     public function __construct(private readonly ArrayObject $seen)
                     {
                     }
