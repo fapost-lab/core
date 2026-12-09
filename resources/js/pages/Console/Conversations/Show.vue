@@ -23,7 +23,7 @@ import { interpolate } from '@console/shell'
 import { exceedsSize, formatSize, newRequestId } from './draft'
 import { SolutionActions } from '../../../console/solutions'
 import LiveHint from './LiveHint.vue'
-import { deliveryGlyph, groupByDay, isToday, timeLabel } from './transcript'
+import { deliveryGlyph, deliveryTone, groupByDay, isToday, timeLabel } from './transcript'
 import type { Abilities, ConversationDetails, ConversationRow, ConversationsPageProps, ConversationUrls, Message, Paging, TransferTarget } from './types'
 
 const props = defineProps<{
@@ -382,7 +382,7 @@ function seize(): void {
 
                 <p class="text-muted-foreground mt-1 flex items-center justify-end gap-1.5 text-[11px] tabular-nums">
                   <span>{{ timeLabel(message.createdAt, locale) }}</span>
-                  <span v-if="deliveryGlyph(message.delivery)" :title="t.delivery[message.delivery ?? ''] ?? message.delivery ?? undefined" :class="message.delivery === 'failed' ? 'text-destructive' : ''">{{ deliveryGlyph(message.delivery) }}</span>
+                  <span v-if="deliveryGlyph(message.delivery)" :title="t.delivery[message.delivery ?? ''] ?? message.delivery ?? undefined" role="img" :aria-label="t.delivery[message.delivery ?? ''] ?? message.delivery ?? undefined" :class="deliveryTone(message.delivery)">{{ deliveryGlyph(message.delivery) }}</span>
                 </p>
               </div>
             </div>

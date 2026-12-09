@@ -159,9 +159,10 @@ final class PostgresConversationStoreTest extends TestCase
     {
         $this->appendOutbound('pmid-9');
 
-        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Delivered);
+        $moved = $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Delivered);
 
         $this->assertSame('delivered', $this->statusOf('pmid-9'));
+        $this->assertSame($this->ref()->assistantId, $moved);
     }
 
     public function test_a_late_sent_receipt_does_not_move_a_read_message_back(): void
@@ -169,9 +170,10 @@ final class PostgresConversationStoreTest extends TestCase
         $this->appendOutbound('pmid-9');
         $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Read);
 
-        $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Sent);
+        $moved = $this->store->updateStatus($this->ref()->channelId, 'pmid-9', DeliveryStatus::Sent);
 
         $this->assertSame('read', $this->statusOf('pmid-9'));
+        $this->assertNull($moved);
     }
 
     public function test_failed_overrides_sent(): void
@@ -233,9 +235,10 @@ final class PostgresConversationStoreTest extends TestCase
     {
         $this->appendOutbound('pmid-9');
 
-        $this->store->updateStatus($this->ref()->channelId, 'unknown', DeliveryStatus::Delivered);
+        $moved = $this->store->updateStatus($this->ref()->channelId, 'unknown', DeliveryStatus::Delivered);
 
         $this->assertSame('sent', $this->statusOf('pmid-9'));
+        $this->assertNull($moved);
     }
 
     public function test_append_is_idempotent_even_when_occurred_at_drifts_on_retry(): void

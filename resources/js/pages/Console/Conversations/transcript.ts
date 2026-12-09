@@ -57,6 +57,18 @@ export function deliveryGlyph(status: string | null): string | null {
   }
 }
 
+/** The colour of the delivery glyph: read is tinted, failed is flagged, the rest keep the muted text colour. */
+export function deliveryTone(status: string | null): string {
+  switch (status) {
+    case 'read':
+      return 'text-info-dot'
+    case 'failed':
+      return 'text-destructive'
+    default:
+      return ''
+  }
+}
+
 /** The time of day of a timestamp, `HH:MM` in the viewer's locale. */
 export function timeLabel(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso))

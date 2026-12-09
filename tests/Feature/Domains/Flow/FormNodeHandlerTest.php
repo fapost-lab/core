@@ -291,6 +291,37 @@ final class FormNodeHandlerTest extends FeatureTestCase
         );
     }
 
+    public function test_the_profile_field_mapping_is_validated(): void
+    {
+        $handler = $this->handler();
+        $base    = [
+            FormNodeHandler::CONFIG_FORM_ID => (string) Str::uuid(),
+            'text'                          => 'Fill in',
+            'button_label'                  => 'Open',
+            'ttl_seconds'                   => 3600,
+            'save_to'                       => ['name' => 'signup', 'storage' => 'session', 'type' => 'json', 'group' => null],
+        ];
+        $issues = static fn (mixed $mapping): array => $handler->validate(['config' => [...$base, FormNodeHandler::CONFIG_CONTACT_MAPPING => $mapping]]);
+        $codes  = static fn (mixed $mapping): array => array_map(static fn ($issue): string => $issue->code, $issues($mapping));
+
+        $this->assertSame([], $codes(['email' => 'contact.email', 'city' => 'contact.address.city']));
+        $this->assertSame([], $codes([]));
+        $this->assertSame([], $codes(null));
+        $this->assertSame([], $handler->validate(['config' => $base]));
+
+        $this->assertSame(['contact_mapping_invalid'], $codes(['contact.email']));
+        $this->assertSame(['contact_mapping_invalid'], $codes('email'));
+        $this->assertSame(['contact_mapping_target_invalid'], $codes(['bad.key' => 'contact.email']));
+        $this->assertSame(['contact_mapping_target_invalid'], $codes(['email' => 'email']));
+        $this->assertSame(['contact_mapping_target_invalid'], $codes(['email' => 'contact.a.b.c']));
+        $this->assertSame(['contact_mapping_target_invalid'], $codes(['email' => 'contact.']));
+        $this->assertSame(['contact_mapping_target_invalid'], $codes(['email' => ['contact.email']]));
+
+        $issue = $issues(['email' => 'contact.a.b.c', 'name' => 'contact.name'])[0];
+        $this->assertSame('contact_mapping.email', $issue->field);
+        $this->assertSame(['field' => 'email'], $issue->params);
+    }
+
     /**
      * @param  array<string, mixed>  $config
      * @param  array<string, mixed>  $state

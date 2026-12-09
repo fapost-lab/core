@@ -47,6 +47,9 @@ package_links() {
     done
 }
 
+# What the container's node is, as tools/container-node-bindings.mjs takes it.
+node_target='process.platform + "-" + process.arch + "-" + (process.report.getReport().header.glibcVersionRuntime ? "glibc" : "musl")'
+
 run_php() {
     # shellcheck disable=SC2086 # the prefix is words, by design
     $exec_prefix "$@"
@@ -99,5 +102,11 @@ fi
 
 run_php php artisan package:discover --ansi
 run_php php artisan view:clear --ansi
+
+# node_modules comes from this machine, but the checks run where PHP is: give that
+# container the native bindings vitest needs (tools/container-node-bindings.mjs).
+if [ -n "$exec_prefix" ]; then
+    node tools/container-node-bindings.mjs "$(run_php node -p "$node_target")"
+fi
 
 say "done"

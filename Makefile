@@ -56,7 +56,7 @@ TUNNEL_HOST ?=
 .DEFAULT_GOAL := help
 
 .PHONY: help setup dev test test-filter test-arch stan lint fix \
-        hooks-install dev-link worktree-setup ngrok tunnel docs-build docs-dev artisan shell \
+        hooks-install dev-link node-container-bindings worktree-setup ngrok tunnel docs-build docs-dev artisan shell \
         horizon queue-restart fresh \
         loadtest loadtest-stub-start loadtest-stub-stop loadtest-workers-start loadtest-workers-stop
 
@@ -95,6 +95,12 @@ dev-link: ## Symlink packages/* over vendor/ and node_modules/ for local package
 	$(EXEC) php tools/dev-link-packages.php
 	# On the host, like npm itself (node_modules is installed there); needs Node on the host.
 	node tools/dev-link-npm.mjs
+
+# After an `npm ci` or `npm install` on the host: the container's own native
+# bindings, unpacked from the lock (tools/container-node-bindings.mjs).
+node-container-bindings: ## Add the container's native bindings (rolldown, lightningcss, oxide) to node_modules
+	@if [ -z "$(CONTAINER)" ]; then printf 'No CONTAINER set: node runs on this machine, nothing to add.\n'; else \
+		node tools/container-node-bindings.mjs "$$($(EXEC) node -p 'process.platform + "-" + process.arch + "-" + (process.report.getReport().header.glibcVersionRuntime ? "glibc" : "musl")')"; fi
 
 # Jig runs this in every new task worktree (worktree.setup in .ai/config.yaml);
 # the script says what it does with and without packages/.

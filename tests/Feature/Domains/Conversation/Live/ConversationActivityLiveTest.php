@@ -14,6 +14,7 @@ use App\Domains\Conversation\Enums\MessageDirection;
 use App\Domains\Conversation\Enums\MessageOrigin;
 use App\Domains\Conversation\Enums\MessageSenderType;
 use App\Domains\Conversation\Jobs\PersistConversationMessageJob;
+use App\Domains\Conversation\Jobs\UpdateConversationDeliveryStatusJob;
 use App\Domains\Conversation\Live\ConversationActivityChanged;
 use App\Domains\Conversation\Live\ConversationActivityChannel;
 use App\Domains\Conversation\Live\ConversationActivityNotifier;
@@ -75,6 +76,36 @@ final class ConversationActivityLiveTest extends FeatureTestCase
                 && (string) $this->assistant->getKey() === $event->assistantId
                 && [] === $event->broadcastWith(),
         );
+    }
+
+    public function test_a_receipt_that_moves_a_status_is_announced_and_one_that_moves_nothing_is_not(): void
+    {
+        config(['broadcasting.default' => 'pusher']);
+        $this->app->make(ConversationActivityWatchers::class)->watch(self::TENANT_ID, (string) $this->assistant->getKey());
+
+        $entry = $this->outboundEntry('pmid-1');
+        $this->app->call([new PersistConversationMessageJob($entry), 'handle']);
+
+        // The persist announced too; the receipt is what is asserted on.
+        Event::fake([ConversationActivityChanged::class]);
+        $throttleKey = 'conversation-activity:' . self::TENANT_ID . ':' . $this->assistant->getKey();
+        $this->app->make(Cache::class)->forget($throttleKey);
+
+        $this->receipt($entry, 'pmid-1', DeliveryStatus::Delivered);
+
+        Event::assertDispatchedTimes(ConversationActivityChanged::class, 1);
+        Event::assertDispatched(
+            ConversationActivityChanged::class,
+            fn (ConversationActivityChanged $event): bool => self::TENANT_ID === $event->tenantId
+                && (string) $this->assistant->getKey() === $event->assistantId,
+        );
+
+        // A backward receipt and an unknown message id move nothing.
+        $this->app->make(Cache::class)->forget($throttleKey);
+        $this->receipt($entry, 'pmid-1', DeliveryStatus::Sent);
+        $this->receipt($entry, 'unknown', DeliveryStatus::Read);
+
+        Event::assertDispatchedTimes(ConversationActivityChanged::class, 1);
     }
 
     public function test_nothing_is_announced_without_a_broadcaster_or_a_watcher(): void
@@ -157,6 +188,37 @@ final class ConversationActivityLiveTest extends FeatureTestCase
         $this->assertFalse($channel->join($admin, '00000000-0000-0000-0000-0000000000ff', $assistant), 'another tenant');
         $this->assertFalse($channel->join($admin, self::TENANT_ID, 'not-a-uuid'));
         $this->assertFalse($channel->join($admin, self::TENANT_ID, (string) Str::uuid()));
+    }
+
+    private function receipt(MessageLogEntry $entry, string $providerMessageId, DeliveryStatus $status): void
+    {
+        $this->app->call([new UpdateConversationDeliveryStatusJob(self::TENANT_ID, $entry->channelId, $providerMessageId, $status), 'handle']);
+    }
+
+    private function outboundEntry(string $providerMessageId): MessageLogEntry
+    {
+        $inbound = $this->entry();
+
+        return new MessageLogEntry(
+            tenantId: $inbound->tenantId,
+            assistantId: $inbound->assistantId,
+            contactId: $inbound->contactId,
+            channelId: $inbound->channelId,
+            platform: $inbound->platform,
+            direction: MessageDirection::Outbound,
+            senderType: MessageSenderType::Assistant,
+            contentType: MessageContentType::Text,
+            text: 'hi',
+            payload: [],
+            media: [],
+            providerMessageId: $providerMessageId,
+            replyToProviderMessageId: null,
+            origin: MessageOrigin::Flow,
+            originRef: [],
+            idempotencyKey: 'out:' . Str::ulid(),
+            status: DeliveryStatus::Sent,
+            occurredAt: Carbon::now()->toImmutable(),
+        );
     }
 
     private function entry(): MessageLogEntry

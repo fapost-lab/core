@@ -49,6 +49,9 @@ interface ConversationStoreInterface
      * Move an outbound message of the channel, found by provider message id, forward
      * to the given delivery status. Never moves a status backwards; an unknown id is
      * a no-op.
+     *
+     * @return string|null the assistant id of the message whose status moved; null when nothing moved
+     *                     (unknown id, an early or backward receipt, an inbound row)
      */
-    public function updateStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void;
+    public function updateStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): ?string;
 }

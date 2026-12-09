@@ -25,6 +25,7 @@ export const NODE_TYPE_COLORS: Record<string, NodeColorScheme> = {
     // Input / data capture / mutation
     input:         { bg: 'var(--sage-bg)',   color: 'var(--sage)',   icon: '❓' },
     assign:        { bg: 'var(--sage-bg)',   color: 'var(--sage)',   icon: '📝' },
+    form:          { bg: 'var(--sage-bg)',   color: 'var(--sage)',   icon: '📋' },
     set_tag:       { bg: 'var(--sage-bg)',   color: 'var(--sage)',   icon: '🏷️' },
 
     // Control flow / branching

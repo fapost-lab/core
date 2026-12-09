@@ -26,17 +26,14 @@ final class TmaRoutesTest extends FeatureTestCase
         $response->assertSee('telegram-web-app.js');
     }
 
-    public function test_tma_api_show_returns_stub_form_definition(): void
+    public function test_tma_api_show_asks_for_the_link_token(): void
     {
         $this->createChannel(['token' => self::BOT_TOKEN]);
 
-        $response = $this->getJson('/tma/api/forms/form-123', $this->signedHeaders());
-
-        $response->assertOk();
-        $response->assertJsonPath('form_id', 'form-123');
-        $response->assertJsonPath('fields.0.type', 'text');
-        $response->assertJsonPath('fields.1.type', 'select');
-        $response->assertJsonPath('fields.2.type', 'checkbox');
+        // The opening of a form is covered by TmaFormShowTest; a signed request without the link's token is a 422.
+        $this->getJson('/tma/api/forms/form-123', $this->signedHeaders())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['token']);
     }
 
     public function test_tma_api_routes_skip_the_request_forgery_check(): void
@@ -86,7 +83,8 @@ final class TmaRoutesTest extends FeatureTestCase
         $this->app->instance('env', 'production');
 
         $this->getJson('/tma/api/forms/form-123', ['X-Telegram-Init-Data' => 'garbage'])->assertUnauthorized();
-        $this->getJson('/tma/api/forms/form-123', $this->signedHeaders())->assertOk();
+        // Past the middleware: the missing link token is the controller's 422, not the 401 of unverified data.
+        $this->getJson('/tma/api/forms/form-123', $this->signedHeaders())->assertUnprocessable();
     }
 
     public function test_tma_api_refuses_init_data_signed_by_another_tenants_bot(): void

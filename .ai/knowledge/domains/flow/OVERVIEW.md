@@ -141,7 +141,11 @@ Authoring — drafts, validation, publishing and the visual editor — is descri
   it and the answers under `LockScope::ofSession()`, marks the token used and writes `system.form.{node}.submission`
   in one transaction, and queues `ContinueAfterFormSubmissionJob` (`flow.execution`) → `Orchestration/FormSubmissionResumer`,
   which runs the session (`runSession()`, never `MessageRouter`) while it still waits at the node with that
-  submission (`adr-20261202-forms-submission-path`).
+  submission (`adr-20261202-forms-submission-path`). Opening a Mini App link (`GET tma/api/forms/{form}?token=`) is
+  `Services/FormDisplayService`: it writes nothing and takes no lock, and shows the version the marker recorded — never
+  the form's current one — localized for the contact. Both paths check the link through `Services/FormLinkResolver`
+  (`403` when the initData person is not the session's contact). One difference: a link already answered is refused
+  `409 closed` when opened, while submitting it again is answered as an accepted repeat.
 - Flow templates: a `FlowDraft` with `kind = template` is never started (the definition repository's
   `runnable()`); publishing a host expands each `template` node into a copy that runs in the host's
   session, and publishing a template republishes every host from its active definition in the same
