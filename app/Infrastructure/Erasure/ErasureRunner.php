@@ -10,6 +10,7 @@ use App\Domains\Flow\Retention\AssistantFlowEraser;
 use App\Domains\Flow\Retention\ErasedFlows;
 use App\Domains\Flow\Retention\ErasedSessions;
 use App\Domains\Flow\Retention\FlowSessionEraser;
+use App\Domains\Grouping\Retention\ContentGroupEraser;
 use App\Domains\Media\Contracts\MediaServiceInterface;
 use App\Domains\Media\Enums\MediaSource;
 use App\Domains\Media\Models\MediaFile;
@@ -50,6 +51,7 @@ final class ErasureRunner
         private readonly ConversationEraserInterface $conversations,
         private readonly FlowSessionEraser $sessions,
         private readonly AssistantFlowEraser $flows,
+        private readonly ContentGroupEraser $groups,
         private readonly MediaServiceInterface $media,
         private readonly LoggerInterface $logger,
         private readonly ErasureTuning $tuning,
@@ -339,7 +341,7 @@ final class ErasureRunner
 
     /**
      * A deleted assistant's flows, after its sessions (a published version a session points at cannot go), and then
-     * its flow groups. A version some other session still holds stays and is logged by count.
+     * its content groups (Grouping). A version some other session still holds stays and is logged by count.
      */
     private function eraseFlows(DataErasure $erasure, float $deadline, int &$batches): bool
     {
@@ -349,9 +351,9 @@ final class ErasureRunner
 
             if ([] === $ids) {
                 if (ErasureOwnerType::Orphans === $erasure->owner_type) {
-                    $this->flows->eraseOrphanGroups($erasure->tenant_id);
+                    $this->groups->eraseOrphans($erasure->tenant_id);
                 } else {
-                    $this->flows->eraseGroups($erasure->tenant_id, $erasure->owner_id);
+                    $this->groups->eraseForAssistant($erasure->tenant_id, $erasure->owner_id);
                 }
 
                 return true;

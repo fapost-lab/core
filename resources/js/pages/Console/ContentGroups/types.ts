@@ -1,12 +1,16 @@
 import type { ShellPageProps } from '@console/shell'
 
-export interface FlowGroupsTranslations {
+export interface ContentGroupsTranslations {
   title: string
   description: string
   new: string
+  navigation: string
+  inline_title: string
+  inline_name: string
+  inline_save: string
   create_title: string
   edit_title: string
-  columns: { name: string; flows: string }
+  columns: { name: string; flows: string; templates: string }
   sections: { general: { title: string; description: string } }
   fields: { name: string }
   search_label: string
@@ -17,16 +21,17 @@ export interface FlowGroupsTranslations {
   delete_many: { title: string; description: string }
 }
 
-export type FlowGroupsPageProps = ShellPageProps & {
+export type ContentGroupsPageProps = ShellPageProps & {
   translations: ShellPageProps['translations'] & {
-    console: ShellPageProps['translations']['console'] & { flow_groups: FlowGroupsTranslations }
+    console: ShellPageProps['translations']['console'] & { content_groups: ContentGroupsTranslations }
   }
 }
 
-export interface FlowGroupRow extends Record<string, unknown> {
+export interface ContentGroupRow extends Record<string, unknown> {
   id: string
   name: string
   flowsCount: number
+  templatesCount: number
   editUrl: string
   deleteUrl: string
 }

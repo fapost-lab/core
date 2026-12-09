@@ -81,7 +81,7 @@ return [
             'manage_flow_definitions'   => 'Создание / редактирование черновиков сценариев',
             'publish_flow'              => 'Публикация сценария',
             'view_flow_sessions'        => 'Просмотр сессий и логов сценариев',
-            'manage_flow_groups'        => 'Управление группами сценариев',
+            'manage_flow_groups'        => 'Управление группами',
             'manage_translations'       => 'Редактирование переводов',
             'manage_broadcast'          => 'Управление рассылками',
             'manage_rag'                => 'Управление RAG / базой знаний',

@@ -27,7 +27,7 @@ final class CreateFlowActionTest extends TestCase
             $table->uuid('flow_id')->unique();
             $table->string('kind', 16)->default('flow');
             $table->uuid('assistant_id');
-            $table->uuid('flow_group_id')->nullable();
+            $table->uuid('content_group_id')->nullable();
             $table->integer('draft_version')->default(1);
             $table->string('name');
             $table->text('description')->nullable();
@@ -41,7 +41,7 @@ final class CreateFlowActionTest extends TestCase
         });
     }
 
-    public function test_it_creates_flow_draft_with_flow_group_id(): void
+    public function test_it_creates_flow_draft_with_content_group_id(): void
     {
         $tenantId = '00000000-0000-0000-0000-000000000001';
         $groupId  = '00000000-0000-0000-0000-000000000002';
@@ -106,21 +106,21 @@ final class CreateFlowActionTest extends TestCase
         );
 
         $draft = app(CreateFlowAction::class)->execute([
-            'assistant_id'    => '00000000-0000-0000-0000-000000000003',
-            'flow_group_id'   => $groupId,
-            'name'            => 'Reset session',
-            'description'     => 'Reset session in any place',
-            'is_public'       => true,
-            'logging_enabled' => true,
+            'assistant_id'     => '00000000-0000-0000-0000-000000000003',
+            'content_group_id' => $groupId,
+            'name'             => 'Reset session',
+            'description'      => 'Reset session in any place',
+            'is_public'        => true,
+            'logging_enabled'  => true,
         ]);
 
         $this->assertSame($tenantId, $draft->tenant_id);
         $this->assertTrue($draft->logging_enabled, 'The flag the form sends is kept, not dropped.');
-        $this->assertSame($groupId, $draft->flow_group_id);
+        $this->assertSame($groupId, $draft->content_group_id);
         $this->assertSame('Reset session', $draft->name);
         $this->assertDatabaseHas('flow_drafts', [
-            'id'            => $draft->id,
-            'flow_group_id' => $groupId,
+            'id'               => $draft->id,
+            'content_group_id' => $groupId,
         ]);
 
         $nodes = $draft->nodes;

@@ -9,11 +9,11 @@ use App\Domains\Flow\Exceptions\FlowHasLiveSessionsException;
 use App\Domains\Flow\Expression\Engines\TemplateEngine;
 use App\Domains\Flow\Expression\ExpressionEngineRegistry;
 use App\Domains\Flow\Models\FlowDraft;
-use App\Domains\Flow\Models\FlowGroup;
 use App\Domains\Flow\Registry\TriggerTypeRegistry;
 use App\Domains\Flow\Services\FlowDraftService;
-use App\Domains\Flow\Services\FlowGroupService;
 use App\Domains\Flow\Services\FlowTriggerHint;
+use App\Domains\Grouping\Models\ContentGroup;
+use App\Domains\Grouping\Services\ContentGroupService;
 use App\Http\Controllers\Controller;
 use App\Http\DataTable\DataTable;
 use App\Http\Requests\Console\DestroyFlowsRequest;
@@ -39,7 +39,7 @@ final class FlowController extends Controller
 {
     public function __construct(
         private readonly FlowDraftService $flows,
-        private readonly FlowGroupService $groups,
+        private readonly ContentGroupService $groups,
         private readonly CurrentAssistantInterface $assistant,
         private readonly ExpressionEngineRegistry $expressionEngines,
         private readonly TriggerTypeRegistry $triggerTypes,
@@ -75,7 +75,7 @@ final class FlowController extends Controller
                     'isActive' => $flow->is_active,
                     'isPublic' => $flow->is_public,
                     // `group_name` is null when the group is gone, and such a flow has no group.
-                    'groupId'          => null === $flow->getAttribute('group_name') ? null : $flow->flow_group_id,
+                    'groupId'          => null === $flow->getAttribute('group_name') ? null : $flow->content_group_id,
                     'groupName'        => $flow->getAttribute('group_name'),
                     'publishedVersion' => null === $flow->getAttribute('published_version') ? null : (int) $flow->getAttribute('published_version'),
                     // The live triggers: the first one's summary and how many more the flow has.
@@ -121,7 +121,7 @@ final class FlowController extends Controller
             'groups'            => $this->groups->options(),
             'expressionEngines' => $this->expressionEngines->ids(),
             'defaultEngine'     => TemplateEngine::ID,
-            'can'               => ['createGroup' => Gate::allows('create', FlowGroup::class)],
+            'can'               => ['createGroup' => Gate::allows('create', ContentGroup::class)],
             'urls'              => [
                 'index'      => $this->url('index'),
                 'submit'     => $this->url('store'),
@@ -156,13 +156,13 @@ final class FlowController extends Controller
 
         $groups = $this->groups->options();
         // A group that no longer exists is no group, so saving the form does not trip over it.
-        $groupId = in_array($flow->flow_group_id, array_column($groups, 'id'), true) ? $flow->flow_group_id : null;
+        $groupId = in_array($flow->content_group_id, array_column($groups, 'id'), true) ? $flow->content_group_id : null;
 
         return Inertia::render('Console/Flows/Edit', [
             'flow' => [
                 'id'               => (string) $flow->getKey(),
                 'name'             => $flow->name,
-                'flowGroupId'      => $groupId,
+                'groupId'          => $groupId,
                 'description'      => $flow->description,
                 'isPublic'         => $flow->is_public,
                 'loggingEnabled'   => $flow->logging_enabled,
@@ -170,7 +170,7 @@ final class FlowController extends Controller
             ],
             'groups'            => $groups,
             'expressionEngines' => $this->expressionEngines->ids(),
-            'can'               => ['createGroup' => Gate::allows('create', FlowGroup::class)],
+            'can'               => ['createGroup' => Gate::allows('create', ContentGroup::class)],
             'urls'              => [
                 'index'      => $this->url('index'),
                 'submit'     => $this->url('update', ['record' => $flow->getKey()]),
@@ -267,6 +267,6 @@ final class FlowController extends Controller
 
     private function groupUrl(string $action): string
     {
-        return route('console.flow-groups.' . $action, ['assistant' => (string) $this->assistant->get()->getKey()], false);
+        return route('console.content-groups.' . $action, ['assistant' => (string) $this->assistant->get()->getKey()], false);
     }
 }

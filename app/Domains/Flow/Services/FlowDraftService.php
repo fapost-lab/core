@@ -22,12 +22,12 @@ use App\Domains\Flow\Exceptions\FlowTemplateInUseException;
 use App\Domains\Flow\Exceptions\OptimisticLockConflictException;
 use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Models\FlowDraft;
-use App\Domains\Flow\Models\FlowGroup;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Flow\Models\FlowTriggerState;
 use App\Domains\Flow\Schedule\ScheduleRegistrySync;
 use App\Domains\Flow\Templates\TemplateUsageFinder;
 use App\Domains\Flow\Templates\TemplateUsageRepository;
+use App\Domains\Grouping\Models\ContentGroup;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use Fapost\Foundation\Quota\Contracts\RecordQuotaInterface;
 use Fapost\Foundation\Quota\Exceptions\RecordLimitReachedException;
@@ -100,9 +100,9 @@ final readonly class FlowDraftService
                     ->selectRaw('MAX(version)')
                     ->whereColumn('flow_id', 'flow_drafts.flow_id')
                     ->where('is_active', true),
-                'group_name' => FlowGroup::query()
+                'group_name' => ContentGroup::query()
                     ->select('name')
-                    ->whereColumn('flow_groups.id', 'flow_drafts.flow_group_id'),
+                    ->whereColumn('content_groups.id', 'flow_drafts.content_group_id'),
                 // 1 when a live trigger of the flow is paused by the run rate breaker, null otherwise. A message trigger
                 // never asks admission: a pause left on a trigger a publish turned into one is not shown.
                 'has_paused_trigger' => FlowTriggerState::query()
@@ -170,7 +170,7 @@ final readonly class FlowDraftService
             return false;
         }
 
-        $query->where('flow_drafts.flow_group_id', $groupId);
+        $query->where('flow_drafts.content_group_id', $groupId);
 
         return true;
     }
@@ -203,11 +203,11 @@ final readonly class FlowDraftService
     {
         // A flow whose group is gone (the column has no foreign key) counts as having none. An explicit CASE: where
         // NULLs sort differs between Postgres and SQLite.
-        $exists = 'EXISTS (SELECT 1 FROM flow_groups WHERE flow_groups.id = flow_drafts.flow_group_id)';
+        $exists = 'EXISTS (SELECT 1 FROM content_groups WHERE content_groups.id = flow_drafts.content_group_id)';
 
         $query->orderByRaw("CASE WHEN {$exists} THEN 0 ELSE 1 END")
             ->orderBy('group_name')
-            ->orderByRaw("CASE WHEN {$exists} THEN flow_drafts.flow_group_id END");
+            ->orderByRaw("CASE WHEN {$exists} THEN flow_drafts.content_group_id END");
     }
 
     /**
@@ -228,7 +228,7 @@ final readonly class FlowDraftService
      * Creates a flow seeded with an `end` node (or a template seeded with one output), for the current assistant.
      * Templates count under the same flow limit.
      *
-     * @param  array{name: string, flow_group_id?: string|null, description?: string|null, is_public?: bool, logging_enabled?: bool, expression_engine?: string}  $data
+     * @param  array{name: string, content_group_id?: string|null, description?: string|null, is_public?: bool, logging_enabled?: bool, expression_engine?: string}  $data
      *
      * @throws RecordLimitReachedException when the tenant is at its flow limit
      */
@@ -259,17 +259,17 @@ final readonly class FlowDraftService
      * Without `expression_engine` the flow keeps its engine; a new one applies from the next publish, and the versions
      * published before keep theirs.
      *
-     * @param  array{name: string, flow_group_id?: string|null, description?: string|null, is_public: bool, logging_enabled: bool, expression_engine?: string}  $data
+     * @param  array{name: string, content_group_id?: string|null, description?: string|null, is_public: bool, logging_enabled: bool, expression_engine?: string}  $data
      */
     public function update(FlowDraft $flow, array $data): FlowDraft
     {
         $this->db->connection()->transaction(function () use ($flow, $data): void {
             $attributes = [
-                'name'            => $data['name'],
-                'flow_group_id'   => $data['flow_group_id'] ?? null,
-                'description'     => $data['description'] ?? null,
-                'is_public'       => $data['is_public'],
-                'logging_enabled' => $data['logging_enabled'],
+                'name'             => $data['name'],
+                'content_group_id' => $data['content_group_id'] ?? null,
+                'description'      => $data['description'] ?? null,
+                'is_public'        => $data['is_public'],
+                'logging_enabled'  => $data['logging_enabled'],
             ];
 
             if (array_key_exists('expression_engine', $data)) {
@@ -401,9 +401,9 @@ final readonly class FlowDraftService
     private static function auditValues(FlowDraft $flow): array
     {
         return [
-            'name'          => $flow->name,
-            'flow_group_id' => $flow->flow_group_id,
-            'is_public'     => $flow->is_public,
+            'name'             => $flow->name,
+            'content_group_id' => $flow->content_group_id,
+            'is_public'        => $flow->is_public,
         ];
     }
 
@@ -450,7 +450,7 @@ final readonly class FlowDraftService
     {
         $changes = AuditChanges::ofSavedModel(
             $flow,
-            ['name', 'flow_group_id', 'is_public', 'is_active', 'logging_enabled', 'expression_engine'],
+            ['name', 'content_group_id', 'is_public', 'is_active', 'logging_enabled', 'expression_engine'],
             ['description'],
         );
 

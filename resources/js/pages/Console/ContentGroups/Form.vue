@@ -5,9 +5,9 @@ import { Button } from '@fapost/ui/components/button'
 import { FormField } from '@fapost/ui/components/form-field'
 import { FormSection } from '@fapost/ui/components/form-section'
 import { Input } from '@fapost/ui/components/input'
-import type { FlowGroupsPageProps } from './types'
+import type { ContentGroupsPageProps } from './types'
 
-/** The fields of a flow group, shared by the create and the edit screen. The server validates; its errors show under the fields. */
+/** The fields of a group, shared by the create and the edit screen. The server validates; its errors show under the fields. */
 const props = defineProps<{
   initial: { name: string }
   method: 'post' | 'put'
@@ -15,8 +15,8 @@ const props = defineProps<{
   cancelUrl: string
 }>()
 
-const page = usePage<FlowGroupsPageProps>()
-const t = computed(() => page.props.translations.console.flow_groups)
+const page = usePage<ContentGroupsPageProps>()
+const t = computed(() => page.props.translations.console.content_groups)
 const common = computed(() => page.props.translations.console.form)
 
 const form = useForm({
