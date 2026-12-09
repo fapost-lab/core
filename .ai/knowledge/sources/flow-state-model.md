@@ -8,8 +8,8 @@ paths:
   - "app/Domains/Flow/State/**"
 source: docs/reference/specs/flow-engine/01-state-model.md
 summary: State namespace ownership, contact addressing, reserved keys and depth limits
-source_hash: f6f1eb3903ed100962873afe6b614575c711a27f
-reviewed_at: 2026-11-25
+source_hash: 4dbfb9ab0dc3aaf91cebd794102ab1933536c661
+reviewed_at: 2026-12-03
 ---
 # 01. State Model
 
