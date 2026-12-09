@@ -13,7 +13,7 @@ paths:
   - app/Http/Middleware/HandleInertiaRequests.php
   - app/Domains/Forms/Validation/FormText.php
 summary: "Admin UI language (per person: SetLocale, the locale cookie, users.locale, shared Inertia translations) and content language stay separate; content resolves via LanguageResolverInterface, and a button/select value is never translated"
-reviewed_at: 2026-12-02
+reviewed_at: 2026-12-09
 ---
 # Multilingual layers
 
@@ -44,6 +44,15 @@ key order `jsonb` happens to return — so the mini app, the editor's preview an
 messages always name a field alike. The server's validation messages to a contact are system
 translation keys (`forms.validation.*`, `FormValidationMessage`) read through the content
 translator chain, never the application's own validation messages, which are staff's.
+
+The screens a contact fills a form in on — the hosted page and the Telegram Mini App — are content too: neither has
+words of its own in a language. Their texts are the `forms.page.*` system translations (`FormPageText`, read by
+`FormPageTexts` through the content translator chain), sent by the server in the contact's language, or in the
+tenant's `content_base_language` when no contact is known (an unreadable hosted link, a throttled page). One client
+exception remains: the Mini App's 401 and 429 notices and its retry button's accessible name are a tiny constant in
+`resources/js/tma/composables/useForm.ts` (en, ru, uk) picked by Telegram's `language_code`, because the server
+cannot send texts on those statuses (no verified contact, or no request let through). Nothing else on those screens
+may be a literal.
 
 A tenant's content base language is always one of its available languages: flows are
 written in it, so a list of languages that leaves it out offers a choice nobody can use.

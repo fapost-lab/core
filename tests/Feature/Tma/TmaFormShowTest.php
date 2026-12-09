@@ -19,8 +19,11 @@ use App\Domains\Forms\Repositories\FormRepository;
 use App\Domains\Forms\Services\FormLinkTokenService;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use App\Domains\Tenancy\Models\Tenant;
+use App\Domains\Tenancy\Settings\TenantSettings;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\FeatureTestCase;
@@ -154,6 +157,77 @@ final class TmaFormShowTest extends FeatureTestCase
         $this->open($token)->assertConflict();
     }
 
+    public function test_a_shown_form_carries_the_screens_texts_in_the_contacts_language(): void
+    {
+        $this->open($this->token())
+            ->assertOk()
+            ->assertJsonPath('language', 'en')
+            ->assertJsonPath('texts.submit', 'Send')
+            ->assertJsonPath('texts.required_missing', 'Fill in all required fields to send the form.')
+            ->assertJsonPath('texts.forbidden_body', 'This form was sent to someone else.');
+
+        $this->contact->forceFill(['language' => 'ru'])->save();
+
+        $this->open($this->token())
+            ->assertOk()
+            ->assertJsonPath('language', 'ru')
+            ->assertJsonPath('texts.submit', 'Отправить')
+            ->assertJsonPath('texts.incomplete_body', 'Откройте форму из сообщения ещё раз.');
+    }
+
+    public function test_a_refusal_after_the_link_is_read_carries_the_texts_in_the_contacts_language(): void
+    {
+        $token = $this->token();
+        $this->contact->forceFill(['language' => 'uk'])->save();
+        $this->session->forceFill(['status' => FlowSessionStatus::Completed])->save();
+
+        $this->open($token)
+            ->assertConflict()
+            ->assertJsonPath('status', 'closed')
+            ->assertJsonPath('language', 'uk')
+            ->assertJsonPath('texts.closed_title', 'Ця форма закрита');
+    }
+
+    public function test_a_refusal_before_the_contact_is_known_speaks_the_tenants_base_language(): void
+    {
+        $this->contentBaseLanguage('ru');
+
+        $this->open('v1.garbage.token')
+            ->assertNotFound()
+            ->assertJsonPath('language', 'ru')
+            ->assertJsonPath('texts.not_found_title', 'Эта ссылка не работает');
+
+        $this->contact->forceFill(['external_id' => '777'])->save();
+        $this->open($this->token())
+            ->assertForbidden()
+            ->assertJsonPath('status', 'forbidden')
+            ->assertJsonPath('language', 'ru')
+            ->assertJsonPath('texts.forbidden_title', 'Эта форма не для вас');
+    }
+
+    public function test_a_missing_token_is_refused_with_the_texts_in_the_base_language(): void
+    {
+        $this->getJson('/tma/api/forms/' . $this->form->getKey(), $this->headers())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['token'])
+            ->assertJsonPath('language', 'en')
+            ->assertJsonPath('texts.incomplete_title', 'This link is incomplete')
+            ->assertJsonPath('texts.incomplete_body', 'Open the form from the message again.');
+
+        $this->contentBaseLanguage('uk');
+
+        $this->getJson('/tma/api/forms/' . $this->form->getKey(), $this->headers())
+            ->assertUnprocessable()
+            ->assertJsonPath('texts.incomplete_body', 'Відкрийте форму з повідомлення ще раз.');
+    }
+
+    public function test_the_open_route_is_throttled(): void
+    {
+        $route = Route::getRoutes()->match(Request::create('/tma/api/forms/x', 'GET'));
+
+        $this->assertContains('throttle:60,1,forms-open', $route->gatherMiddleware());
+    }
+
     public function test_it_asks_for_the_token(): void
     {
         $this->getJson('/tma/api/forms/' . $this->form->getKey(), $this->headers())
@@ -187,6 +261,11 @@ final class TmaFormShowTest extends FeatureTestCase
         )->assertOk()->assertJsonPath('status', 'accepted');
 
         $this->assertSame('Jane', data_get($this->session->refresh()->state, self::MARKER . '.submission.answers.f_name'));
+    }
+
+    private function contentBaseLanguage(string $language): void
+    {
+        TenantSettings::fake(['content_base_language' => $language]);
     }
 
     private function park(FormLinkAudience $audience): void

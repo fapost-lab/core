@@ -1,8 +1,6 @@
+<!-- An unknown Mini App route: no words, because no language is known here. -->
 <template>
     <div class="flex min-h-screen items-center justify-center bg-white p-6">
-        <div class="text-center">
-            <h1 class="text-lg font-semibold text-gray-800">Page not found</h1>
-            <p class="mt-2 text-sm text-gray-500">This Mini App route does not exist.</p>
-        </div>
+        <p class="text-5xl font-semibold text-gray-300" role="img" aria-label="404">404</p>
     </div>
 </template>

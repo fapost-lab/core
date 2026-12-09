@@ -7,7 +7,6 @@ namespace App\Domains\Flow\Services;
 use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
 use App\Domains\Flow\Contracts\LanguageResolverInterface;
 use App\Domains\Flow\DTOs\FormDisplayOutcome;
-use App\Domains\Flow\DTOs\FormLinkContext;
 use App\Domains\Flow\DTOs\FormLinkSnapshot;
 use App\Domains\Flow\DTOs\FormSubmitter;
 use App\Domains\Flow\Enums\FormSubmissionStatus;
@@ -59,22 +58,23 @@ final readonly class FormDisplayService
         // The assistant's own overrides of the texts need it.
         $this->currentAssistant->set($context->assistant);
 
+        $language = $this->languages->resolve($context->contact, $context->session);
+
         if ($this->tokens->isUsed($context->claims)) {
-            return FormDisplayOutcome::refused(FormSubmissionStatus::Closed);
+            return FormDisplayOutcome::refused(FormSubmissionStatus::Closed, $language);
         }
 
         $snapshot = $this->resolver->snapshot($context, $token, $audience, $formId);
 
         if ($snapshot instanceof FormSubmissionStatus) {
-            return FormDisplayOutcome::refused($snapshot);
+            return FormDisplayOutcome::refused($snapshot, $language);
         }
 
-        return $this->shown($snapshot, $context);
+        return $this->shown($snapshot, $language);
     }
 
-    private function shown(FormLinkSnapshot $snapshot, FormLinkContext $context): FormDisplayOutcome
+    private function shown(FormLinkSnapshot $snapshot, string $language): FormDisplayOutcome
     {
-        $language  = $this->languages->resolve($context->contact, $context->session);
         $localized = $this->localizer->localize($snapshot->version->schema, $this->texts->forLanguage($language));
         $fields    = is_array($localized['fields'] ?? null) ? array_values($localized['fields']) : [];
 
