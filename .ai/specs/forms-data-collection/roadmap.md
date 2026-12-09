@@ -57,7 +57,7 @@ rejects a `form` node that points at a form outside its own assistant.
 
 - [x] `forms-editor-screen` — Own editor as a builder page plus the forms list on the kit, plus `FormPolicy` and
   its `Permission` (after: ui-foundation phase 2 — the screen is built on the kit, not Filament)
-- [ ] `forms-builder-config` — Builder `FormConfig.vue` override (form picker, `save_to`, field mapping), palette
+- [x] `forms-builder-config` — Builder `FormConfig.vue` override (form picker, `save_to`, field mapping), palette
   entry and `NodeIcon` (after: the form authoring screen — there is nothing to pick in the
   builder before a form can be authored)
 - [ ] Publish-time validation that a `form` node references an existing form belonging
