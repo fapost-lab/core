@@ -309,7 +309,7 @@ final class FormNodeHandler extends AbstractVersionedHandler implements Declares
             if (1 !== preg_match(FormField::ID_PATTERN, $fieldId) || ! is_string($target) || 1 !== preg_match(self::CONTACT_TARGET_PATTERN, $target)) {
                 $issues[] = NodeConfigIssue::error(
                     'contact_mapping_target_invalid',
-                    "The profile field for form field '{$fieldId}' is not valid.",
+                    "The profile field for form field '{$fieldId}' is not valid: use name or group.name.",
                     self::CONFIG_CONTACT_MAPPING . ".{$fieldId}",
                     ['field' => $fieldId],
                 );

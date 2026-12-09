@@ -116,7 +116,8 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
         // One statement: the guarded update and the owner of the row it moved, with no second read to race.
         $placeholders = implode(', ', array_fill(0, count($allowedFrom), '?'));
 
-        $rows = DB::select(
+        // A write that returns rows: it has to reach the write connection, which `select()` would not with a read replica.
+        $rows = DB::selectFromWriteConnection(
             'UPDATE conversation_messages SET status = ? WHERE channel_id = ? AND provider_message_id = ? AND direction = ? AND status IN (' . $placeholders . ') RETURNING assistant_id',
             [$status->value, $channelId, $providerMessageId, MessageDirection::Outbound->value, ...$allowedFrom],
         );

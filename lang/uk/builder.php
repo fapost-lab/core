@@ -301,7 +301,7 @@ return [
             'section_profile'       => 'Поля профілю',
             'profile_help'          => 'Копіює відповідь у поле профілю контакту: напишіть name або group.name. Застосовується під час надсилання форми, в одній з наступних версій.',
             'profile_pick_first'    => 'Спершу оберіть форму, щоб зіставити її поля.',
-            'profile_placeholder'   => 'name or group.name',
+            'profile_placeholder'   => 'name або group.name',
             'profile_invalid'       => 'Використовуйте літери, цифри та _ у вигляді name або group.name.',
             'profile_stale'         => 'Цього поля немає в обраній формі.',
             'profile_remove'        => 'Прибрати',
