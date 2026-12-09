@@ -320,6 +320,7 @@ final class FormNodeHandlerTest extends FeatureTestCase
         $issue = $issues(['email' => 'contact.a.b.c', 'name' => 'contact.name'])[0];
         $this->assertSame('contact_mapping.email', $issue->field);
         $this->assertSame(['field' => 'email'], $issue->params);
+        $this->assertSame(__('builder.node_issues.types.form.contact_mapping_target_invalid', ['field' => 'email'], 'en'), $issue->message);
     }
 
     /**

@@ -120,6 +120,9 @@ const mapping = computed((): Record<string, unknown> => {
     return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
 })
 
+// A node added before `form@2` stores the mapping but never applies it.
+const mappingIgnored = computed(() => typeof props.node.version === 'number' && props.node.version < 2)
+
 function labelOf(field: AvailableFormField): string {
     const text = plain(field.label)
     return text !== '' ? text : field.id
@@ -145,11 +148,15 @@ function emitMapping(next: Record<string, unknown>) {
     update({contact_mapping: Object.keys(next).length > 0 ? next : undefined})
 }
 
-function setTarget(fieldId: string, raw: string) {
+/** The author may type the prefix the panel hides (`contact.email`, even `contact.contact.email`): none is ever stored twice. */
+function withoutPrefix(raw: string): string {
     let target = raw.trim()
-    if (target.startsWith(CONTACT_PREFIX) && target.length > CONTACT_PREFIX.length) {
-        target = target.slice(CONTACT_PREFIX.length)
-    }
+    while (target.startsWith(CONTACT_PREFIX)) target = target.slice(CONTACT_PREFIX.length).trim()
+    return target
+}
+
+function setTarget(fieldId: string, raw: string) {
+    const target = withoutPrefix(raw)
     const next = {...mapping.value}
     if (target === '') {
         delete next[fieldId]
@@ -253,6 +260,7 @@ function removeKey(fieldId: string) {
 
         <AccordionSection :title="t('nodes.form.section_profile')" :badge="Object.keys(mapping).length > 0 ? Object.keys(mapping).length : null">
             <p class="field-help">{{ t('nodes.form.profile_help') }}</p>
+            <p v-if="mappingIgnored" class="field-help form-config-warn" data-test="profile-unapplied">{{ t('nodes.form.profile_unapplied') }}</p>
 
             <p v-if="selectedForm === null" class="field-help" data-test="profile-pick-first">{{ t('nodes.form.profile_pick_first') }}</p>
 

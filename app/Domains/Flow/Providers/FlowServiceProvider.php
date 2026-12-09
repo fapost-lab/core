@@ -94,6 +94,7 @@ use App\Domains\Flow\Handlers\DelayNodeHandler;
 use App\Domains\Flow\Handlers\EmitEventNodeHandler;
 use App\Domains\Flow\Handlers\EndNodeHandler;
 use App\Domains\Flow\Handlers\FormNodeHandler;
+use App\Domains\Flow\Handlers\FormV2NodeHandler;
 use App\Domains\Flow\Handlers\InputNodeHandler;
 use App\Domains\Flow\Handlers\LoopEndNodeHandler;
 use App\Domains\Flow\Handlers\LoopNodeHandler;
@@ -937,6 +938,7 @@ final class FlowServiceProvider extends ServiceProvider
             RequestOperatorNodeHandler::class,
             AskPersonNodeHandler::class,
             FormNodeHandler::class,
+            FormV2NodeHandler::class,
             TemplateNodeHandler::class,
             TemplateOutputNodeHandler::class,
             WebhookResponseNodeHandler::class,
