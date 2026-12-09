@@ -15,6 +15,8 @@ paths:
   - "database/migrations/tenant/*form_link_token*"
   - "resources/js/forms/**"
   - "resources/js/tma/**"
+  - "database/migrations/tenant/*form_submissions*"
+  - "tests/Feature/Forms/**"
 reviewed_at: 2026-12-09
 ---
 # Forms
@@ -142,9 +144,30 @@ link. Under the session's lock one transaction then marks the token used (`consu
 answers on the same link — is answered as accepted and moves nothing. A Telegram link may still be opened any number
 of times; opening only verifies.
 
+## Stored submissions and the answers export
+
+In the same transaction, after the token's mark, the submission path stores the accepted answers once as a
+`form_submissions` row (`FormSubmissionRepository::record()`, `insertOrIgnore` on the unique `submission_id` — the
+token id): the form, the version the link was sent under, the contact, the answers by field id and `submitted_at`. A
+repeat, an invalid submission or a lost optimistic lock stores nothing. The row has no session column: a foreign key
+to `flow_sessions` would have the runtime's session deletes write into a Forms table. Rows go with their contact and
+their form by foreign key (`cascadeOnDelete`), so deleting a contact, an assistant or a form removes them in the
+deleting transaction, with no step in the asynchronous erasure (`adr-20261130-erasure-from-a-snapshot`); there is no
+retention of their own. Only submissions accepted after the table existed are stored: earlier answers stay in session
+state only.
+
+The builder's form editor offers a CSV of the stored answers (`GET builder/forms/{form}/answers.csv`,
+`FormPolicy::exportAnswers`: access to the form and `Permission::ViewContacts`, because the file carries contacts'
+data). `FormAnswersExporter` streams it: a UTF-8 BOM, then submitted at, contact id, contact name, form version and
+one column per field over every version (the latest version's fields in order, then fields only older versions had),
+each labelled from the newest version holding it in the base language. Fixed headers and yes/no follow the operator's
+admin language; several values are joined; a text cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return
+gets a leading `'`. The stream runs after the request's tenant scope has ended, so the controller re-enters the tenant
+inside the stream callback.
+
 ## Boundaries
 
-- Forms depends on the Assistant model and contract (the owner), the Tenancy contracts and `TenantHost` (the link
+- Forms depends on the Assistant model and contract (the owner), the Contact model (names in the answers export), the Tenancy contracts and `TenantHost` (the link
   URLs in `FormLinkUrls`), Staff (`Permission`, `User` in
   `FormPolicy`), the Audit contracts and `fapost/support`; it does not depend on
   Flow, Messaging, Channels or Conversation (`FormsBoundariesTest`). The runtime depends on Forms, never the other way.
@@ -163,6 +186,9 @@ of times; opening only verifies.
 - `app/Domains/Forms/Models/Form.php`, `FormVersion.php`; the tenant migration `*_create_forms_table.php`.
 - `app/Domains/Forms/Validation/FormAnswerValidator.php` — checks a submission against a `FormVersion`'s schema;
   `FormFieldType.php`, `FormSchemaRules.php`, `FormField.php` — the registry and the schema check.
+- `app/Domains/Forms/Repositories/FormSubmissionRepository.php`, `Models/FormSubmission.php`,
+  `Services/FormAnswersExporter.php` — stored submissions and their CSV export; the tenant migration
+  `*_create_form_submissions_table.php`.
 - `app/Domains/Forms/Services/FormAuthoringService.php`, `Policies/FormPolicy.php`; the screens
   `Console\FormController` (list), `Builder\BuilderFormController` and `resources/js/builder/pages/FormBuilder/` (editor).
 - `app/Domains/Forms/Services/FormLinkTokenService.php` — issue, verify and consume a form link token; its use marks are

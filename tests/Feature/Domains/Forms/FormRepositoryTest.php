@@ -191,6 +191,25 @@ final class FormRepositoryTest extends FeatureTestCase
         $this->assertSame(0, FormVersion::query()->where('form_id', $form->getKey())->count());
     }
 
+    public function test_a_forms_versions_are_listed_newest_first_and_not_across_tenants(): void
+    {
+        $assistant = $this->assistant();
+        $form      = $this->forms->create((string) $assistant->getKey(), 'Signup', ['fields' => [['name' => 'a']]]);
+        $this->forms->updateSchema($form, ['fields' => [['name' => 'b']]]);
+
+        $this->assertSame([2, 1], $this->forms->versionsOf($form)->pluck('version')->all());
+
+        $foreign = Form::query()->forceCreate([
+            'tenant_id'    => self::OTHER_TENANT_ID,
+            'assistant_id' => $assistant->getKey(),
+            'name'         => 'Foreign',
+            'schema'       => [],
+        ]);
+        FormVersion::query()->create(['tenant_id' => self::OTHER_TENANT_ID, 'form_id' => $foreign->getKey(), 'version' => 1, 'schema' => []]);
+
+        $this->assertCount(0, $this->forms->versionsOf($foreign));
+    }
+
     private function assistant(): Assistant
     {
         return Assistant::factory()->create(['tenant_id' => self::TENANT_ID]);

@@ -36,6 +36,8 @@ Route::middleware(['auth', 'tenant', 'verified', EnsureTenantOnboarded::class, R
     // The schema editor of a form: the builder's second page, built from the kit. A save carries the version it loaded.
     Route::get('/forms/{form}', [BuilderFormController::class, 'show'])->name('builder.forms.show');
     Route::put('/forms/{form}', [BuilderFormController::class, 'update'])->name('builder.forms.update');
+    // The answers a form collected, as a CSV download: needs the form's permission and viewing contacts.
+    Route::get('/forms/{form}/answers.csv', [BuilderFormController::class, 'answers'])->name('builder.forms.answers');
     Route::get('/node-types', [NodeTypesController::class, 'index']);
     Route::get('/trigger-types', [TriggerTypesController::class, 'index']);
     Route::get('/tags', [ContactTagsController::class, 'index']);

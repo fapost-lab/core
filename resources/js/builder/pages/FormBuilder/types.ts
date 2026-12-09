@@ -28,7 +28,9 @@ export interface FormEditorProps {
     /** The server's texts of the schema errors, by code (`forms.schema_errors`). */
     schemaErrors: Record<string, string>
     readOnly: boolean
-    urls: { save: string; back: string }
+    /** What the person may do beyond editing. */
+    can: { exportAnswers: boolean }
+    urls: { save: string; back: string; answers: string }
 }
 
 /** `builder.forms` of the lang files. */
@@ -42,6 +44,7 @@ export interface FormsTranslations {
     saved: string
     close: string
     read_only: string
+    download_answers: string
     stale: string
     tabs: { fields: string; translations: string }
     fields: {

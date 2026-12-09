@@ -93,6 +93,23 @@ erased with the conversation or the contact, like any other transcript entry, an
 can read the conversation sees the answers. Forms have no file fields yet, so there are no
 files to show.
 
+## Downloading the answers
+
+Open the form in the editor and choose **Download answers (CSV)**. The file has one row per accepted
+submission, oldest first, and opens in a spreadsheet. The first columns are when the answers were
+submitted, the contact's ID and name, and the version of the form the contact filled in; then comes one
+column per field. A field that you removed in a later version keeps its column, so older answers are
+not lost, and a column is named by the newest version that has the field, in the workspace's base
+language. Several chosen options are joined with commas, a checkbox is Yes or No in your language, and a
+choice is written as its stored value, not its label. A text that would run as a formula in a spreadsheet,
+such as one starting with `=`, `+`, `-` or `@`, gets a leading apostrophe.
+
+Only submissions accepted after this feature was released are stored: earlier ones remain in the
+conversation transcript only. The answers are kept as long as the contact and the form exist. Deleting a
+contact deletes the answers that contact submitted, and deleting the form, or the assistant that owns it,
+deletes all of its answers. Downloading needs both the **Manage forms** and the **View contacts**
+permissions, because the answers are contact data.
+
 ## Languages
 
 Texts — labels, placeholders and the options of a choice — are written in the workspace's
@@ -122,5 +139,5 @@ changes stay in the editor. Reload to see their version — saving after that re
 
 ## Who can use forms
 
-Forms need the **Manage forms** permission and an assignment to the form's assistant; see
+Forms need the **Manage forms** permission and an assignment to the form's assistant; downloading the answers also needs **View contacts**. See
 [Roles and permissions](/using/roles-and-permissions).
