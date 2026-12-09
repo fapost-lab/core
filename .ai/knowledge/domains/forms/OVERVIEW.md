@@ -85,7 +85,7 @@ phase 2. `FormLinkUrls` builds the two addresses a link opens on the tenant's ho
 
 ## The `form` node
 
-`FormNodeHandler` (`form@1`, Flow) sends the run's contact the form's current version and waits `waiting_input` with
+`FormNodeHandler` (`form@1`) and `FormV2NodeHandler` (`form@2`), both over `AbstractFormNodeHandler` in Flow, send the run's contact the form's current version and wait `waiting_input` with
 `system.form.{node}` = form id, version, audience and expiry (never the token). A channel that declares
 `ChannelCapability::WebAppButtons` (Telegram), on a tenant served over `https`, gets a web-app button and a
 `telegram` token; every other contact gets the hosted link and a single-use `hosted` token. The submission path writes
@@ -106,8 +106,12 @@ whose schema does not parse is listed without fields so the builder still opens)
 find, flagged, rather than clearing it. The field → profile mapping is `contact_mapping`: an object
 `{"<form field id>": "contact.<key>" | "contact.<group>.<key>"}`, absent when nothing is mapped, reset when another form
 is picked. `validate()` checks its shape only (keys by `FormField::ID_PATTERN`, targets by `ContactWriter`'s depth
-rule); reserved contact names are left to `ContactWriter` at write. `form@1` stores the mapping and does not apply it
-yet: applying it through `ContactWriterInterface` is a later version of the node.
+rule); reserved contact names are left to `ContactWriter` at write. `form@1` stores the mapping and never applies it, so
+a flow published before keeps behaving as it did; `form@2` writes each answer through `ContactWriterInterface` in its
+`submitted` step (shared code lives in `AbstractFormNodeHandler`). Empty answers and non-list objects (files, later) are
+skipped, a list goes element by element to an array-typed contact variable, `contact.is_authenticated` and
+`contact.language` are refused (a validation error, and skipped at runtime), and a target `ContactWriter` rejects is
+logged without the answer and skipped while the other fields are still written.
 
 ## The submission path
 

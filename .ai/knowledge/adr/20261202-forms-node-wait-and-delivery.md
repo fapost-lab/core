@@ -11,7 +11,10 @@ paths:
   - app/Domains/Flow/Handlers/FormNodeHandler.php
   - app/Domains/Flow/Services/FlowFormUsage.php
   - app/Domains/Forms/Services/FormLinkUrls.php
+  - app/Domains/Flow/Handlers/AbstractFormNodeHandler.php
+  - app/Domains/Flow/Handlers/FormV2NodeHandler.php
 summary: Why the form node waits waiting_input with its link snapshot in system.form state, opens a Mini App only through Foundation's web-app button on https tenants (hosted link otherwise, token masked in the transcript), and why a form a flow or live session uses cannot be deleted
+reviewed_at: 2026-12-09
 ---
 # The `form` node waits `waiting_input` with its link snapshot in state, opens a web app only through Foundation's channel-neutral button, and a form in use cannot be deleted
 

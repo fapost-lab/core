@@ -14,7 +14,7 @@ import {useBuilderStore} from '@builder/store/builderStore'
 const SIGNUP = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const SURVEY = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 
-function mountConfig(config: Record<string, unknown>) {
+function mountConfig(config: Record<string, unknown>, version = 2) {
     const builder = useBuilderStore()
     builder.contentBaseLanguage = 'en'
     builder.availableForms = [
@@ -25,7 +25,7 @@ function mountConfig(config: Record<string, unknown>) {
         {id: SURVEY, name: 'Survey', version: 1, fields: []},
     ]
 
-    return mount(FormConfig, {props: {node: {id: 'n1', type: 'form', version: 1, config}, schema: {}}})
+    return mount(FormConfig, {props: {node: {id: 'n1', type: 'form', version, config}, schema: {}}})
 }
 
 function lastPatch(wrapper: ReturnType<typeof mountConfig>): Record<string, unknown> {
@@ -99,6 +99,25 @@ describe('FormConfig', () => {
         const single = mountConfig({form_id: SIGNUP, contact_mapping: {email: 'contact.email'}})
         await single.findAll('[data-test=profile-target]')[0].setValue('')
         expect(lastPatch(single).contact_mapping).toBeUndefined()
+    })
+
+    it('never stores the contact prefix twice', async () => {
+        const wrapper = mountConfig({form_id: SIGNUP})
+        const input = wrapper.findAll('[data-test=profile-target]')[0]
+
+        await input.setValue('contact.contact.email')
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.email'})
+
+        await input.setValue('  contact.address.city ')
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.address.city'})
+
+        await input.setValue('contact.')
+        expect(lastPatch(wrapper).contact_mapping).toBeUndefined()
+    })
+
+    it('says that a node of the first version does not apply the mapping', () => {
+        expect(mountConfig({form_id: SIGNUP}, 1).find('[data-test=profile-unapplied]').exists()).toBe(true)
+        expect(mountConfig({form_id: SIGNUP}, 2).find('[data-test=profile-unapplied]').exists()).toBe(false)
     })
 
     it('warns about an invalid profile field', () => {

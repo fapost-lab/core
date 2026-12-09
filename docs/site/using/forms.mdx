@@ -52,6 +52,23 @@ A form needs at least one field, and a choice at least one option. The editor ma
 it would refuse as you type; the server checks the form again when you save, and a refused
 setting is shown next to its field.
 
+## Saving answers to the contact's profile
+
+The **Form** node's **Profile fields** section copies answers into the contact's profile. Next to
+each field of the chosen form, write the profile field it fills: `name` or `group.name`. When the
+contact submits the form, each mapped answer is written to their profile and the conversation
+continues past the node. A mapping needs a node of version 2: a node added to a flow before that
+version keeps ignoring the mapping, and the panel says so. Add the node again to apply it.
+
+- An empty answer is skipped, so a field the contact left blank never erases what the profile
+  already holds.
+- File answers are not copied yet.
+- A profile field the platform owns is refused: the contact's identity, `meta.*`,
+  `is_authenticated` and `language`. The builder marks `is_authenticated` and `language` before
+  you publish. Any other refusal is logged and the remaining answers are still saved.
+- A list of answers goes to a profile variable declared as a list one item at a time; to any
+  other variable it is saved as one value.
+
 ## Languages
 
 Texts — labels, placeholders and the options of a choice — are written in the workspace's
