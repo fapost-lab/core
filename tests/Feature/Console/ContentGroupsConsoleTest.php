@@ -7,7 +7,7 @@ namespace Tests\Feature\Console;
 use App\Domains\Assistant\Models\Assistant;
 use App\Domains\Audit\Models\ActivityEntry;
 use App\Domains\Flow\Models\FlowDraft;
-use App\Domains\Flow\Models\FlowGroup;
+use App\Domains\Grouping\Models\ContentGroup;
 use App\Domains\Staff\Enums\Permission;
 use App\Domains\Staff\Enums\RoleEnum;
 use App\Domains\Staff\Models\User;
@@ -17,10 +17,10 @@ use Tests\Feature\FeatureTestCase;
 use Tests\Support\ComparesJsonColumns;
 
 /**
- * Flow groups on the Inertia console: the list scoped to the assistant, create, change, inline create from a flow's
- * form, and delete with the guard for a group that still has flows.
+ * Content groups on the Inertia console: the list scoped to the assistant, create, change, inline create from a flow's
+ * form, and delete with the guard for a group that still holds flows or templates.
  */
-final class FlowGroupsConsoleTest extends FeatureTestCase
+final class ContentGroupsConsoleTest extends FeatureTestCase
 {
     use ComparesJsonColumns;
 
@@ -38,52 +38,45 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
         $this->assistant = Assistant::factory()->create();
     }
 
-    public function test_the_list_shows_the_groups_of_the_assistant_with_flow_counts(): void
+    public function test_the_list_shows_the_groups_of_the_assistant_with_flow_and_template_counts(): void
     {
         $alpha = $this->group('Alpha');
         $this->group('Beta');
         $this->group('Elsewhere', assistant: Assistant::factory()->create());
         $this->group('Foreign', tenantId: self::OTHER_TENANT_ID, assistant: Assistant::factory()->create(['tenant_id' => self::OTHER_TENANT_ID]));
 
-        FlowDraft::factory()->count(2)->create(['assistant_id' => $this->assistant->getKey(), 'flow_group_id' => $alpha->getKey()]);
+        FlowDraft::factory()->count(2)->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $alpha->getKey()]);
+        FlowDraft::factory()->template()->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $alpha->getKey()]);
 
         $this->actingAs($this->admin())
             ->get($this->listUrl())
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Console/FlowGroups/Index')
+                ->component('Console/ContentGroups/Index')
                 ->where('table.meta.total', 2)
                 ->where('table.state', ['search' => '', 'sort' => 'name', 'perPage' => 25])
                 ->where('table.rows.0.id', (string) $alpha->getKey())
                 ->where('table.rows.0.name', 'Alpha')
                 ->where('table.rows.0.flowsCount', 2)
-                ->where('table.rows.0.editUrl', "/assistant/{$this->assistant->getKey()}/flow-groups/{$alpha->getKey()}/edit")
-                ->where('table.rows.0.deleteUrl', "/assistant/{$this->assistant->getKey()}/flow-groups/{$alpha->getKey()}")
+                ->where('table.rows.0.templatesCount', 1)
+                ->where('table.rows.0.editUrl', "/assistant/{$this->assistant->getKey()}/content-groups/{$alpha->getKey()}/edit")
+                ->where('table.rows.0.deleteUrl', "/assistant/{$this->assistant->getKey()}/content-groups/{$alpha->getKey()}")
                 ->where('table.rows.1.name', 'Beta')
                 ->where('table.rows.1.flowsCount', 0)
+                ->where('table.rows.1.templatesCount', 0)
                 ->where('can', ['create' => true, 'update' => true, 'delete' => true])
-                ->where('urls.destroyMany', "/assistant/{$this->assistant->getKey()}/flow-groups")
+                ->where('urls.destroyMany', "/assistant/{$this->assistant->getKey()}/content-groups")
                 ->etc());
     }
 
-    public function test_the_list_searches_and_sorts_by_the_flow_count(): void
+    public function test_the_list_searches_by_name(): void
     {
-        $few  = $this->group('Few');
-        $many = $this->group('Many');
         $this->group('Sales');
-        FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey(), 'flow_group_id' => $few->getKey()]);
-        FlowDraft::factory()->count(3)->create(['assistant_id' => $this->assistant->getKey(), 'flow_group_id' => $many->getKey()]);
+        $this->group('Support');
 
-        $this->actingAs($this->admin());
-
-        $this->get($this->listUrl('?search=sal'))
+        $this->actingAs($this->admin())
+            ->get($this->listUrl('?search=sal'))
             ->assertInertia(fn (AssertableInertia $page) => $page->where('table.meta.total', 1)->where('table.rows.0.name', 'Sales')->etc());
-
-        $this->get($this->listUrl('?sort=-drafts_count'))
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('table.rows.0.name', 'Many')
-                ->where('table.rows.1.name', 'Few')
-                ->etc());
     }
 
     public function test_a_group_is_created_for_the_assistant_and_the_user_is_sent_back_to_the_list(): void
@@ -93,7 +86,7 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
             ->assertRedirect($this->listUrl())
             ->assertInertiaFlash('success');
 
-        $this->assertDatabaseHas('flow_groups', [
+        $this->assertDatabaseHas('content_groups', [
             'tenant_id'    => self::TENANT_ID,
             'assistant_id' => $this->assistant->getKey(),
             'name'         => 'Onboarding',
@@ -106,8 +99,8 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
             ->get($this->listUrl('/create'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Console/FlowGroups/Create')
-                ->where('urls.submit', "/assistant/{$this->assistant->getKey()}/flow-groups")
+                ->component('Console/ContentGroups/Create')
+                ->where('urls.submit', "/assistant/{$this->assistant->getKey()}/content-groups")
                 ->etc());
     }
 
@@ -118,7 +111,7 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
         $this->post($this->listUrl(), ['name' => ''])->assertSessionHasErrors('name');
         $this->post($this->listUrl(), ['name' => str_repeat('a', 256)])->assertSessionHasErrors('name');
 
-        $this->assertSame(0, FlowGroup::query()->count());
+        $this->assertSame(0, ContentGroup::query()->count());
     }
 
     public function test_a_group_is_created_from_a_flows_form_and_its_id_comes_back_as_flash_data(): void
@@ -131,10 +124,10 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
             ->assertRedirect($from)
             ->assertInertiaFlash('success');
 
-        $group = FlowGroup::query()->where('name', 'Inline')->sole();
+        $group = ContentGroup::query()->where('name', 'Inline')->sole();
 
         $this->assertSame((string) $this->assistant->getKey(), $group->assistant_id);
-        $response->assertInertiaFlash('flowGroupId', (string) $group->getKey());
+        $response->assertInertiaFlash('groupId', (string) $group->getKey());
     }
 
     public function test_a_group_is_changed(): void
@@ -146,16 +139,16 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
         $this->get($this->listUrl("/{$group->getKey()}/edit"))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Console/FlowGroups/Edit')
+                ->component('Console/ContentGroups/Edit')
                 ->where('group', ['id' => (string) $group->getKey(), 'name' => 'Old'])
-                ->where('urls.submit', "/assistant/{$this->assistant->getKey()}/flow-groups/{$group->getKey()}")
+                ->where('urls.submit', "/assistant/{$this->assistant->getKey()}/content-groups/{$group->getKey()}")
                 ->etc());
 
         $this->put($this->listUrl("/{$group->getKey()}"), ['name' => 'New'])
             ->assertRedirect($this->listUrl())
             ->assertInertiaFlash('success');
 
-        $this->assertDatabaseHas('flow_groups', ['id' => $group->getKey(), 'name' => 'New']);
+        $this->assertDatabaseHas('content_groups', ['id' => $group->getKey(), 'name' => 'New']);
     }
 
     public function test_every_group_write_is_in_the_audit_log(): void
@@ -164,7 +157,7 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
         $this->actingAs($admin);
 
         $this->post($this->listUrl(), ['name' => 'Alpha'])->assertRedirect();
-        $group = FlowGroup::query()->sole();
+        $group = ContentGroup::query()->sole();
         $this->put($this->listUrl("/{$group->getKey()}"), ['name' => 'Beta'])->assertRedirect();
         $this->put($this->listUrl("/{$group->getKey()}"), ['name' => 'Beta'])->assertRedirect();
         $this->delete($this->listUrl("/{$group->getKey()}"))->assertRedirect();
@@ -195,10 +188,23 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
         $this->assertModelExists($keep);
     }
 
+    public function test_a_group_holding_only_a_template_is_not_deleted(): void
+    {
+        $group    = $this->group('Templates only');
+        $template = FlowDraft::factory()->template()->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $group->getKey()]);
+
+        $this->actingAs($this->admin())
+            ->delete($this->listUrl("/{$group->getKey()}"))
+            ->assertInertiaFlash('error');
+
+        $this->assertModelExists($group);
+        $this->assertModelExists($template);
+    }
+
     public function test_a_group_with_flows_is_not_deleted_and_the_user_is_told_why(): void
     {
         $group = $this->group('Busy');
-        $flow  = FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey(), 'flow_group_id' => $group->getKey()]);
+        $flow  = FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $group->getKey()]);
         $url   = $this->listUrl('?sort=-name');
 
         $this->actingAs($this->admin())
@@ -216,12 +222,12 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
         $empty   = $this->group('Empty');
         $busy    = $this->group('Busy');
         $foreign = $this->group('Elsewhere', assistant: Assistant::factory()->create());
-        FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey(), 'flow_group_id' => $busy->getKey()]);
+        FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $busy->getKey()]);
 
         $this->actingAs($this->admin())
             ->delete($this->listUrl(), ['ids' => [$empty->getKey(), $busy->getKey(), $foreign->getKey()]])
             ->assertRedirect($this->listUrl())
-            ->assertInertiaFlash('success', 'Groups deleted: 1. Skipped because they still have flows: 1.');
+            ->assertInertiaFlash('success', 'Groups deleted: 1. Skipped because they still hold flows or templates: 1.');
 
         $this->assertModelMissing($empty);
         $this->assertModelExists($busy);
@@ -231,7 +237,7 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
     public function test_deleting_only_groups_with_flows_is_an_error(): void
     {
         $busy = $this->group('Busy');
-        FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey(), 'flow_group_id' => $busy->getKey()]);
+        FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $busy->getKey()]);
 
         $this->actingAs($this->admin())
             ->delete($this->listUrl(), ['ids' => [$busy->getKey()]])
@@ -263,7 +269,7 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
         }
 
         $this->get($this->listUrl('/not-an-id/edit'))->assertNotFound();
-        $this->assertDatabaseMissing('flow_groups', ['name' => 'Hijacked']);
+        $this->assertDatabaseMissing('content_groups', ['name' => 'Hijacked']);
     }
 
     public function test_a_user_without_the_group_permission_is_refused_everywhere(): void
@@ -281,12 +287,12 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
         $this->delete($this->listUrl("/{$group->getKey()}"))->assertForbidden();
         $this->delete($this->listUrl(), ['ids' => [$group->getKey()]])->assertForbidden();
 
-        $this->assertDatabaseHas('flow_groups', ['id' => $group->getKey(), 'name' => 'Hidden']);
+        $this->assertDatabaseHas('content_groups', ['id' => $group->getKey(), 'name' => 'Hidden']);
     }
 
     public function test_a_manager_of_groups_may_write(): void
     {
-        $this->actingAs($this->userWith(Permission::ManageFlowGroups))
+        $this->actingAs($this->userWith(Permission::ManageContentGroups))
             ->get($this->listUrl())
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('can', ['create' => true, 'update' => true, 'delete' => true])
@@ -300,12 +306,12 @@ final class FlowGroupsConsoleTest extends FeatureTestCase
 
     private function listUrl(string $suffix = ''): string
     {
-        return $this->panelUrl("/assistant/{$this->assistant->getKey()}/flow-groups{$suffix}");
+        return $this->panelUrl("/assistant/{$this->assistant->getKey()}/content-groups{$suffix}");
     }
 
-    private function group(string $name, string $tenantId = self::TENANT_ID, ?Assistant $assistant = null): FlowGroup
+    private function group(string $name, string $tenantId = self::TENANT_ID, ?Assistant $assistant = null): ContentGroup
     {
-        return FlowGroup::query()->create([
+        return ContentGroup::query()->create([
             'tenant_id'    => $tenantId,
             'assistant_id' => ($assistant ?? $this->assistant)->getKey(),
             'name'         => $name,

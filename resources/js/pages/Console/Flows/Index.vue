@@ -19,11 +19,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@fapost/ui/components/switch'
 import { interpolate } from '@console/shell'
 import TriggerHint from './TriggerHint.vue'
-import type { FlowGroupOption, FlowRow, FlowsPageProps } from './types'
+import type { ContentGroupOption, FlowRow, FlowsPageProps } from './types'
 
 const props = defineProps<{
   table: { rows: FlowRow[]; meta: TableMeta; state: TableState; defaults: TableDefaults & { perPageOptions: number[] } }
-  groups: FlowGroupOption[]
+  groups: ContentGroupOption[]
   limit: { reached: boolean; hint: string | null }
   can: { create: boolean; update: boolean; delete: boolean }
   urls: { index: string; create: string; destroyMany: string }

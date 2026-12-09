@@ -9,17 +9,17 @@ import { Input } from '@fapost/ui/components/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@fapost/ui/components/select'
 import { Switch } from '@fapost/ui/components/switch'
 import { Textarea } from '@fapost/ui/components/textarea'
-import NewGroupDialog from './NewGroupDialog.vue'
+import NewGroupDialog from '../ContentGroups/NewGroupDialog.vue'
 import { engineToSend, offersEngineChoice } from './expressionEngine'
-import type { FlowGroupOption, FlowsPageProps } from './types'
+import type { ContentGroupOption, FlowsPageProps } from './types'
 
 /** The fields of a flow, shared by the create and the edit screen. The server validates; its errors show under the fields. */
 const props = defineProps<{
-  initial: { name: string; flowGroupId: string | null; description: string | null; isPublic: boolean; loggingEnabled: boolean; expressionEngine: string }
+  initial: { name: string; groupId: string | null; description: string | null; isPublic: boolean; loggingEnabled: boolean; expressionEngine: string }
   method: 'post' | 'put'
   submitUrl: string
   cancelUrl: string
-  groups: FlowGroupOption[]
+  groups: ContentGroupOption[]
   /**
    * The installed expression engines; with only one, which is the flow's own, there is nothing to choose, and the
    * field is neither shown nor sent.
@@ -39,7 +39,7 @@ const common = computed(() => page.props.translations.console.form)
 
 const form = useForm({
   name: props.initial.name,
-  flow_group_id: props.initial.flowGroupId,
+  content_group_id: props.initial.groupId,
   description: props.initial.description ?? '',
   is_public: props.initial.isPublic,
   logging_enabled: props.initial.loggingEnabled,
@@ -59,9 +59,9 @@ form.transform((data) => {
 })
 
 const groupValue = computed({
-  get: () => form.flow_group_id ?? NO_GROUP,
+  get: () => form.content_group_id ?? NO_GROUP,
   set: (value: string) => {
-    form.flow_group_id = value === NO_GROUP ? null : value
+    form.content_group_id = value === NO_GROUP ? null : value
   },
 })
 
@@ -80,10 +80,10 @@ function submit(): void {
           <Input id="name" v-model="form.name" name="name" required maxlength="255" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" />
         </FormField>
 
-        <FormField id="flow_group_id" :label="t.fields.group" :error="form.errors.flow_group_id" v-slot="{ invalid, describedBy }">
+        <FormField id="content_group_id" :label="t.fields.group" :error="form.errors.content_group_id" v-slot="{ invalid, describedBy }">
           <div class="flex items-center gap-2">
             <Select v-model="groupValue">
-              <SelectTrigger id="flow_group_id" class="w-full" :aria-invalid="invalid" :aria-describedby="describedBy">
+              <SelectTrigger id="content_group_id" class="w-full" :aria-invalid="invalid" :aria-describedby="describedBy">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

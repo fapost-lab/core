@@ -18,7 +18,7 @@ paths:
   - tests/Architecture/FlowRuntimeIsolationTest.php
   - tests/Architecture/HandlerVersionContractTest.php
   - tests/Architecture/EgressGuardTest.php
-reviewed_at: 2026-12-02
+reviewed_at: 2026-12-09
 ---
 # Flow rules
 
@@ -381,7 +381,7 @@ broken.
   go only through their root. A contactless root without an assistant whose draft is gone or whose assistant lives (S3)
   is kept and counted, and so is a root not finished or touched within 24 hours, re-checked at delete time. A deleted
   assistant's flow waits while a contactless root still runs it, since erasing its draft would turn that root into S3
-  forever. Why: the erasure is irreversible, and `flow_drafts.assistant_id` / `flow_groups.assistant_id` have no
+  forever. Why: the erasure is irreversible, and `flow_drafts.assistant_id` / `content_groups.assistant_id` have no
   foreign key, so the anti-join on `assistants` is the only proof. Enforced: `OrphanSweepTest`, `OrphanSweepPgsqlTest`
   (group `pgsql`).
 - **A deleted assistant's flows stop in the deleting transaction and are erased after its sessions; no trigger is
@@ -390,7 +390,8 @@ broken.
   after the commit), deletes the webhook addresses of its flows and cancels its scheduled runs that have not started
   (version bumped); it returns the flow ids the snapshot keeps. The erasure's `flows` step (`erase()`, after `sessions`)
   deletes those flows' triggers, webhook addresses, persistent buttons, published versions (as models; a version a
-  row of `FlowVersionPruner::HOLDERS` still points at is kept and counted) and drafts, then the assistant's flow groups — tenant and snapshot ids only.
+  row of `FlowVersionPruner::HOLDERS` still points at is kept and counted) and drafts — tenant and snapshot ids only; then the step erases the assistant's content groups through
+  Grouping's `ContentGroupEraser` (`adr-20261209-content-groups-shared-domain`), never Flow.
   `FlowTriggerRepository::getActiveByType` matches only the assistant's own triggers: every trigger is written with its
   draft's assistant, so a row with `assistant_id = null` is a deleted assistant's leftover, never a global trigger.
   Why: the owner put the deleted assistant's flows into `conversation-erasure` on 2026-12-01; a leftover message

@@ -10,6 +10,7 @@ use App\Domains\Flow\Retention\AssistantFlowEraser;
 use App\Domains\Flow\Retention\FlowSessionEraser;
 use App\Domains\Flow\Retention\OrphanedFlowFinder;
 use App\Domains\Flow\Retention\OrphanedSessionFinder;
+use App\Domains\Grouping\Retention\ContentGroupEraser;
 use App\Domains\Media\Contracts\MediaServiceInterface;
 use App\Infrastructure\Erasure\DataErasure;
 use App\Infrastructure\Erasure\Enums\ErasureStatus;
@@ -30,7 +31,10 @@ use Tests\TestCase;
  * partitions beside a neighbour's; the erasure must delete exactly the owner's rows in batches (row-value keys,
  * `SET LOCAL lock_timeout`, `FOR UPDATE`), delete the thread notifications by their `jsonb` field and the contactless
  * runs by the JSON path of their trigger payload, take the `flow_logs` of the sessions by partition, delete the
- * assistant's flow groups, leave every partition in place and leave the neighbour untouched.
+ * assistant's flow groups, leave every partition in place and leave the neighbour untouched. An assistant's erasure
+ * also erases its flows: draft, triggers (with their run state), webhook address and the versions no session holds,
+ * with their persistent buttons, call-graph edges, template usages and media references; a version a surviving
+ * session runs stays.
  */
 #[Group('pgsql')]
 final class ErasurePgsqlTest extends TestCase
@@ -130,9 +134,47 @@ final class ErasurePgsqlTest extends TestCase
             $this->message($theirs, $contact, $at);
         }
 
-        $session     = $this->flowSession(21, $contact, null);
+        $flow      = $this->uuid(41);
+        $unused    = $this->definition(43, $flow, 1);
+        $held      = $this->definition(44, $flow, 2);
+        $neighbour = $this->uuid(51);
+        $kept      = $this->definition(53, $neighbour, 1);
+
+        DB::table('flow_drafts')->insert([
+            ['id' => $this->uuid(42), 'tenant_id' => self::TENANT, 'flow_id' => $flow, 'assistant_id' => $this->uuid(5)],
+            ['id' => $this->uuid(52), 'tenant_id' => self::TENANT, 'flow_id' => $neighbour, 'assistant_id' => $this->uuid(6)],
+        ]);
+        $this->trigger(45, $this->uuid(5), $flow);
+        $this->trigger(54, $this->uuid(6), $neighbour);
+        DB::table('flow_trigger_states')->insert([
+            ['id' => $this->uuid(46), 'trigger_id' => $this->uuid(45)],
+            ['id' => $this->uuid(55), 'trigger_id' => $this->uuid(54)],
+        ]);
+        DB::table('flow_webhook_endpoints')->insert([
+            ['id' => $this->uuid(47), 'tenant_id' => self::TENANT, 'flow_id' => $flow, 'trigger_id' => $this->uuid(45), 'token' => 'token-own'],
+            ['id' => $this->uuid(56), 'tenant_id' => self::TENANT, 'flow_id' => $neighbour, 'trigger_id' => $this->uuid(54), 'token' => 'token-neighbour'],
+        ]);
+        DB::table('flow_callgraph_edges')->insert([
+            ['caller_flow_id' => $flow, 'callee_flow_id' => $this->uuid(60), 'caller_definition_id' => $unused],
+            ['caller_flow_id' => $neighbour, 'callee_flow_id' => $this->uuid(60), 'caller_definition_id' => $kept],
+        ]);
+        DB::table('flow_template_usages')->insert([
+            ['host_flow_id' => $flow, 'host_definition_id' => $unused, 'template_flow_id' => $this->uuid(61)],
+            ['host_flow_id' => $neighbour, 'host_definition_id' => $kept, 'template_flow_id' => $this->uuid(61)],
+        ]);
+        DB::table('persistent_inline_buttons')->insert([
+            ['id' => $this->uuid(48), 'tenant_id' => self::TENANT, 'flow_definition_id' => $unused],
+            ['id' => $this->uuid(57), 'tenant_id' => self::TENANT, 'flow_definition_id' => $kept],
+        ]);
+        DB::table('media_file_references')->insert([
+            ['id' => $this->uuid(49), 'media_file_id' => $this->uuid(62), 'reference_type' => 'flow_definition', 'reference_id' => $unused],
+            ['id' => $this->uuid(58), 'media_file_id' => $this->uuid(62), 'reference_type' => 'flow_definition', 'reference_id' => $kept],
+        ]);
+
+        // The erased assistant's session runs the version no one else holds: its erasure has to come before the flow's.
+        $session     = $this->flowSession(21, $contact, null, null, $unused);
         $contactless = $this->flowSession(22, null, null);
-        $other       = $this->flowSession(23, $contact, null);
+        $other       = $this->flowSession(23, $contact, null, null, $held);
 
         foreach ([$session, $contactless, $other] as $id) {
             $this->history($id);
@@ -143,7 +185,7 @@ final class ErasurePgsqlTest extends TestCase
         $this->flowLog($contactless, '2026-03-20 10:00:00+00');
         $this->flowLog($other, '2026-01-21 10:00:00+00');
 
-        DB::table('flow_groups')->insert([
+        DB::table('content_groups')->insert([
             ['id' => $this->uuid(31), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(5)],
             ['id' => $this->uuid(32), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(6)],
         ]);
@@ -152,6 +194,7 @@ final class ErasurePgsqlTest extends TestCase
         $this->target($erasure, 'conversation', $mine);
         $this->target($erasure, 'session', $session);
         $this->target($erasure, 'session', $contactless);
+        $this->target($erasure, 'flow', $flow);
 
         $partitions = $this->messagePartitions();
         $flowLogs   = $this->flowLogPartitions();
@@ -167,7 +210,19 @@ final class ErasurePgsqlTest extends TestCase
         $this->assertSame($flowLogs, $this->flowLogPartitions());
         $this->assertSame(6, $erasure->fresh()->counts['messages']);
         $this->assertSame(2, $erasure->fresh()->counts['sessions']);
-        $this->assertSame([$this->uuid(32)], DB::table('flow_groups')->pluck('id')->all(), 'Only the erased assistant\'s flow group goes.');
+        $this->assertSame(1, $erasure->fresh()->counts['flows']);
+        $this->assertSame(1, $erasure->fresh()->counts['flow_versions']);
+
+        $this->assertSame([$this->uuid(52)], DB::table('flow_drafts')->pluck('id')->all(), 'The erased flow\'s draft goes, the neighbour\'s stays.');
+        $this->assertSame([$this->uuid(54)], DB::table('flow_triggers')->pluck('id')->all());
+        $this->assertSame([$this->uuid(55)], DB::table('flow_trigger_states')->pluck('id')->all());
+        $this->assertSame([$this->uuid(56)], DB::table('flow_webhook_endpoints')->pluck('id')->all());
+        $this->assertEqualsCanonicalizing([$held, $kept], DB::table('flow_definitions')->pluck('id')->all(), 'The version no session holds goes; the one a surviving session runs stays.');
+        $this->assertSame([$kept], DB::table('flow_callgraph_edges')->pluck('caller_definition_id')->all());
+        $this->assertSame([$kept], DB::table('flow_template_usages')->pluck('host_definition_id')->all());
+        $this->assertSame([$this->uuid(57)], DB::table('persistent_inline_buttons')->pluck('id')->all());
+        $this->assertSame([$kept], DB::table('media_file_references')->pluck('reference_id')->all());
+        $this->assertSame([$this->uuid(32)], DB::table('content_groups')->pluck('id')->all(), 'Only the erased assistant\'s flow group goes.');
     }
 
     private function runToDone(DataErasure $erasure): void
@@ -179,6 +234,7 @@ final class ErasurePgsqlTest extends TestCase
             $conversations,
             new FlowSessionEraser(app('db')),
             app(AssistantFlowEraser::class),
+            app(ContentGroupEraser::class),
             Mockery::mock(MediaServiceInterface::class),
             new NullLogger(),
             new ErasureTuning(40.0, 90, 2, 1, 1, 1, 1, 0, 15, 10),
@@ -232,20 +288,35 @@ final class ErasurePgsqlTest extends TestCase
     /**
      * @param  array<string, mixed>|null  $payload
      */
-    private function flowSession(int $n, ?string $contactId, ?array $payload, ?string $parent = null): string
+    private function flowSession(int $n, ?string $contactId, ?array $payload, ?string $parent = null, ?string $definitionId = null): string
     {
         $id = $this->uuid($n);
 
         DB::table('flow_sessions')->insert([
-            'id'                => $id,
-            'tenant_id'         => self::TENANT,
-            'contact_id'        => $contactId,
-            'run_kind'          => null === $contactId ? 'automation' : 'conversation',
-            'parent_session_id' => $parent,
-            'trigger_payload'   => null === $payload ? null : json_encode($payload),
+            'id'                 => $id,
+            'tenant_id'          => self::TENANT,
+            'contact_id'         => $contactId,
+            'run_kind'           => null === $contactId ? 'automation' : 'conversation',
+            'parent_session_id'  => $parent,
+            'flow_definition_id' => $definitionId,
+            'trigger_payload'    => null === $payload ? null : json_encode($payload),
         ]);
 
         return $id;
+    }
+
+    private function definition(int $n, string $flowId, int $version): string
+    {
+        $id = $this->uuid($n);
+
+        DB::table('flow_definitions')->insert(['id' => $id, 'tenant_id' => self::TENANT, 'flow_id' => $flowId, 'version' => $version]);
+
+        return $id;
+    }
+
+    private function trigger(int $n, string $assistantId, string $flowId): void
+    {
+        DB::table('flow_triggers')->insert(['id' => $this->uuid($n), 'tenant_id' => self::TENANT, 'assistant_id' => $assistantId, 'flow_id' => $flowId]);
     }
 
     private function history(string $sessionId): void
@@ -320,11 +391,44 @@ final class ErasurePgsqlTest extends TestCase
 
         DB::statement('CREATE TABLE notifications (id uuid PRIMARY KEY, data text NOT NULL)');
 
+        // The flows step's tables: the foreign keys that decide the order of the deletes are the real ones.
+        DB::statement('CREATE TABLE flow_drafts (
+            id uuid PRIMARY KEY, tenant_id uuid NOT NULL, flow_id uuid NOT NULL, assistant_id uuid NULL, content_group_id uuid NULL
+        )');
+        DB::statement('CREATE TABLE flow_definitions (
+            id uuid PRIMARY KEY, tenant_id uuid NOT NULL, flow_id uuid NOT NULL, version integer NOT NULL, UNIQUE (flow_id, version)
+        )');
+        DB::statement('CREATE TABLE flow_triggers (
+            id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NULL, flow_id uuid NOT NULL
+        )');
+        DB::statement('CREATE TABLE flow_trigger_states (
+            id uuid PRIMARY KEY, trigger_id uuid NOT NULL UNIQUE REFERENCES flow_triggers (id) ON DELETE CASCADE
+        )');
+        DB::statement('CREATE TABLE flow_webhook_endpoints (
+            id uuid PRIMARY KEY, tenant_id uuid NOT NULL, flow_id uuid NOT NULL, trigger_id uuid NOT NULL UNIQUE, token varchar(64) NOT NULL UNIQUE
+        )');
+        DB::statement('CREATE TABLE persistent_inline_buttons (
+            id uuid PRIMARY KEY, tenant_id uuid NOT NULL, flow_definition_id uuid NOT NULL
+        )');
+        DB::statement('CREATE TABLE flow_callgraph_edges (
+            caller_flow_id uuid NOT NULL, callee_flow_id uuid NOT NULL,
+            caller_definition_id uuid NOT NULL REFERENCES flow_definitions (id) ON DELETE CASCADE,
+            PRIMARY KEY (caller_flow_id, callee_flow_id, caller_definition_id)
+        )');
+        DB::statement('CREATE TABLE flow_template_usages (
+            host_flow_id uuid NOT NULL, host_definition_id uuid NOT NULL REFERENCES flow_definitions (id) ON DELETE CASCADE,
+            template_flow_id uuid NOT NULL, PRIMARY KEY (host_definition_id, template_flow_id)
+        )');
+        DB::statement('CREATE TABLE media_file_references (
+            id uuid PRIMARY KEY, media_file_id uuid NOT NULL, reference_type varchar(32) NOT NULL, reference_id uuid NOT NULL
+        )');
+
         DB::statement('CREATE TABLE flow_sessions (
             id uuid PRIMARY KEY, tenant_id uuid NOT NULL, contact_id uuid NULL, run_kind varchar(16) NOT NULL,
-            parent_session_id uuid NULL, trigger_payload jsonb NULL, state jsonb NULL
+            parent_session_id uuid NULL, trigger_payload jsonb NULL, state jsonb NULL,
+            flow_definition_id uuid NULL REFERENCES flow_definitions (id) ON DELETE RESTRICT
         )');
-        DB::statement('CREATE TABLE flow_groups (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NULL)');
+        DB::statement('CREATE TABLE content_groups (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NULL)');
         DB::statement('CREATE TABLE flow_session_history (
             id uuid PRIMARY KEY, tenant_id uuid NOT NULL, session_id uuid NOT NULL, new_value jsonb NULL
         )');

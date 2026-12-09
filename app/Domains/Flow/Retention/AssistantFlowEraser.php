@@ -19,7 +19,8 @@ use LogicException;
 
 /**
  * Takes a deleted assistant's flows out of service and then erases them: drafts, published versions, live triggers
- * (with their run state), webhook addresses, persistent buttons of those versions and the assistant's flow groups.
+ * (with their run state), webhook addresses and persistent buttons of those versions. The assistant's groups
+ * are Grouping's (`ContentGroupEraser`).
  *
  * {@see self::stop()} runs inside the transaction that deletes the assistant, before its row goes: from that commit no
  * trigger of the assistant fires — its rows are switched off, its schedules leave the landlord registry after the
@@ -150,37 +151,6 @@ final readonly class AssistantFlowEraser
                 triggers: $triggers,
             );
         });
-    }
-
-    /**
-     * The flow groups whose assistant no longer exists (an anti-join on the assistants' primary key, in the tenant),
-     * once the drafts of deleted assistants are gone. A group of a living assistant is never touched.
-     */
-    public function eraseOrphanGroups(string $tenantId): int
-    {
-        return $this->connection()->table('flow_groups')
-            ->where('tenant_id', $tenantId)
-            ->whereNotExists(static fn (QueryBuilder $assistants): QueryBuilder => $assistants
-                ->selectRaw('1')
-                ->from('assistants')
-                ->whereColumn('assistants.id', 'flow_groups.assistant_id'))
-            // A draft that is still there (its flow waits for the next sweep) keeps its group.
-            ->whereNotExists(static fn (QueryBuilder $drafts): QueryBuilder => $drafts
-                ->selectRaw('1')
-                ->from('flow_drafts')
-                ->whereColumn('flow_drafts.flow_group_id', 'flow_groups.id'))
-            ->delete();
-    }
-
-    /**
-     * The assistant's flow groups, once its drafts are gone.
-     */
-    public function eraseGroups(string $tenantId, string $assistantId): int
-    {
-        return $this->connection()->table('flow_groups')
-            ->where('tenant_id', $tenantId)
-            ->where('assistant_id', $assistantId)
-            ->delete();
     }
 
     /**

@@ -14,6 +14,7 @@ use App\Domains\Solution\Providers\SolutionServiceProvider;
 use App\Domains\Webhook\Providers\WebhookServiceProvider;
 use App\Infrastructure\Audit\AuditServiceProvider;
 use App\Infrastructure\Erasure\ErasureServiceProvider;
+use App\Infrastructure\Grouping\GroupingServiceProvider;
 use App\Infrastructure\Onboarding\OnboardingServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\AssistantServiceProvider;
@@ -40,4 +41,5 @@ return [
     OnboardingServiceProvider::class,
     AuditServiceProvider::class,
     ErasureServiceProvider::class,
+    GroupingServiceProvider::class,
 ];

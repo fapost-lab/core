@@ -9,8 +9,8 @@ use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
- * Finds what an assistant's deletion left behind before deleting an assistant took its flows with it: drafts and
- * flow groups whose `assistant_id` points at an assistant that no longer exists, and the triggers of those flows.
+ * Finds what an assistant's deletion left behind before deleting an assistant took its flows with it: drafts whose
+ * `assistant_id` points at an assistant that no longer exists, and the triggers of those flows.
  *
  * Every selection is an anti-join on the assistants' primary key (`NOT EXISTS`), in the tenant, and nothing here
  * writes. A trigger left with no assistant whose flow has no draft at all is not provably a deleted assistant's: it is
@@ -64,17 +64,6 @@ final readonly class OrphanedFlowFinder
             ->where('flow_triggers.is_active', true)
             ->whereExists(fn (QueryBuilder $drafts): QueryBuilder => $this->ofDeletedAssistants($tenantId, 'drafts', $drafts->selectRaw('1')->from('flow_drafts as drafts'))
                 ->whereColumn('drafts.flow_id', 'flow_triggers.flow_id'))
-            ->count();
-    }
-
-    public function countGroups(string $tenantId): int
-    {
-        return $this->connection()->table('flow_groups')
-            ->where('tenant_id', $tenantId)
-            ->whereNotExists(static fn (QueryBuilder $assistants): QueryBuilder => $assistants
-                ->selectRaw('1')
-                ->from('assistants')
-                ->whereColumn('assistants.id', 'flow_groups.assistant_id'))
             ->count();
     }
 

@@ -1,0 +1,6 @@
+# Project map for the php profile's narrowed test run (`jig verify`, verify.full_run: ci).
+# Format: `<glob> <decision>` — `-` runs nothing, `ALL` the full set, otherwise the test files to run.
+
+# PHPat rules are PHPStan rule classes, not PHPUnit TestCases: handed to phpunit they abort the run.
+# MigrationTest runs phpstan (and so every PHPat rule); RuleRegistrationTest checks each rule is registered.
+tests/Architecture/** tests/Unit/Architecture/MigrationTest.php tests/Unit/Architecture/RuleRegistrationTest.php

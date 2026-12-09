@@ -120,6 +120,17 @@ describe('FormConfig', () => {
         expect(mountConfig({form_id: SIGNUP}, 2).find('[data-test=profile-unapplied]').exists()).toBe(false)
     })
 
+    it('does not double the contact prefix when it is typed in the profile field', async () => {
+        const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {email: 'contact.email'}})
+        const inputs = wrapper.findAll('[data-test=profile-target]')
+
+        await inputs[1].setValue('contact.email')
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.email', city: 'contact.email'})
+
+        await inputs[1].setValue('contact.address.city')
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.email', city: 'contact.address.city'})
+    })
+
     it('warns about an invalid profile field', () => {
         const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {email: 'contact.a.b.c'}})
 

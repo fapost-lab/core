@@ -36,9 +36,10 @@ enum AuditAction: string
     case FlowTriggerAdded         = 'flow.trigger_added';
     case FlowTriggerChanged       = 'flow.trigger_changed';
     case FlowTriggerRemoved       = 'flow.trigger_removed';
-    case FlowGroupCreated         = 'flow_group.created';
-    case FlowGroupUpdated         = 'flow_group.updated';
-    case FlowGroupDeleted         = 'flow_group.deleted';
+    // The keys keep the name the feature was released under (`flow_group.*`): a key is never renamed.
+    case ContentGroupCreated = 'flow_group.created';
+    case ContentGroupUpdated = 'flow_group.updated';
+    case ContentGroupDeleted = 'flow_group.deleted';
 
     case FormCreated = 'form.created';
     case FormUpdated = 'form.updated';
@@ -110,9 +111,9 @@ enum AuditAction: string
             self::FlowTriggerAdded,
             self::FlowTriggerChanged,
             self::FlowTriggerRemoved,
-            self::FlowGroupCreated,
-            self::FlowGroupUpdated,
-            self::FlowGroupDeleted,
+            self::ContentGroupCreated,
+            self::ContentGroupUpdated,
+            self::ContentGroupDeleted,
             self::FormCreated,
             self::FormUpdated,
             self::FormDeleted => AuditArea::Flows,
