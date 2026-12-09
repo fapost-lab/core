@@ -70,7 +70,7 @@ Goal: a submitted form becomes part of the contact record and the operator-visib
 history, not just a flow variable. Done when: a submitted answer updates the mapped
 contact field, appears in the transcript, and can be exported.
 
-- [ ] Field → `contact.*` mapping applied through `ContactWriterInterface`
+- [ ] `forms-contact-mapping` — Field → `contact.*` mapping applied through `ContactWriterInterface`
 - [ ] File answers ingested through `MediaIngestor`
 - [ ] Submission recorded in the transcript as a system message
 - [ ] `forms-answers-export` — Export of form answers
