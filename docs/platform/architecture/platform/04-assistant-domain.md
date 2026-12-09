@@ -135,7 +135,7 @@ October 2026 these were two Filament panels at the same URIs; Filament and Livew
 - **Admin panel** (`/admin`): top-level tenant management. Screens: Assistants (with the assistant's channels),
   Users, Roles, Support access, Media, translations, tenant settings, dashboard.
 - **Assistant console** (`/assistant/{assistant}`): `ResolveCurrentAssistant` sets the `Assistant` from the URL
-  (`CurrentAssistantInterface` reads it). Screens: Flows, Flow groups, Flow sessions, Flow logs, Contacts, Contact
+  (`CurrentAssistantInterface` reads it). Screens: Flows, Groups (content groups), Flow sessions, Flow logs, Contacts, Contact
   groups, Contact segments, Conversations, Broadcasts, Channels, dashboard, assistant settings (general, commands,
   advanced), translations.
 

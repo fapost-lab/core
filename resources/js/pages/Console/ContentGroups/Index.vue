@@ -14,22 +14,23 @@ import { Button } from '@fapost/ui/components/button'
 import { ConfirmDialog } from '@fapost/ui/components/confirm-dialog'
 import { DataTable, type DataTableColumn, type TableDefaults, type TableMeta, type TableState } from '@fapost/ui/components/data-table'
 import { interpolate } from '@console/shell'
-import type { FlowGroupRow, FlowGroupsPageProps } from './types'
+import type { ContentGroupRow, ContentGroupsPageProps } from './types'
 
 const props = defineProps<{
-  table: { rows: FlowGroupRow[]; meta: TableMeta; state: TableState; defaults: TableDefaults & { perPageOptions: number[] } }
+  table: { rows: ContentGroupRow[]; meta: TableMeta; state: TableState; defaults: TableDefaults & { perPageOptions: number[] } }
   can: { create: boolean; update: boolean; delete: boolean }
   urls: { index: string; create: string; destroyMany: string }
 }>()
 
-const page = usePage<FlowGroupsPageProps>()
-const t = computed(() => page.props.translations.console.flow_groups)
+const page = usePage<ContentGroupsPageProps>()
+const t = computed(() => page.props.translations.console.content_groups)
 const common = computed(() => page.props.translations.console.form)
 const tableLabels = computed(() => page.props.translations.console.table)
 
 const columns = computed<DataTableColumn[]>(() => [
   { key: 'name', label: t.value.columns.name, sortable: true },
-  { key: 'flowsCount', sortKey: 'drafts_count', label: t.value.columns.flows, sortable: true, align: 'center' },
+  { key: 'flowsCount', label: t.value.columns.flows, align: 'center' },
+  { key: 'templatesCount', label: t.value.columns.templates, align: 'center' },
 ])
 
 const hasActions = computed(() => props.can.update || props.can.delete)
@@ -37,10 +38,10 @@ const hasActions = computed(() => props.can.update || props.can.delete)
 // The targets stay set while a dialog closes, so its text does not change under the closing animation.
 const deleteOneOpen = ref(false)
 const deleteManyOpen = ref(false)
-const rowToDelete = ref<FlowGroupRow | null>(null)
+const rowToDelete = ref<ContentGroupRow | null>(null)
 const idsToDelete = ref<string[]>([])
 
-function askAboutOne(row: FlowGroupRow): void {
+function askAboutOne(row: ContentGroupRow): void {
   rowToDelete.value = row
   deleteOneOpen.value = true
 }
@@ -104,6 +105,10 @@ function deleteMany(): void {
 
       <template #cell-flowsCount="{ row }">
         <Badge variant="neutral">{{ row.flowsCount }}</Badge>
+      </template>
+
+      <template #cell-templatesCount="{ row }">
+        <Badge variant="neutral">{{ row.templatesCount }}</Badge>
       </template>
 
       <template #actions="{ row }">

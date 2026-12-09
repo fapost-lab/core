@@ -73,6 +73,10 @@ services:
 		class: Tests\Architecture\ConversationBoundariesTest
 		tags:
 			- phpat.test
+	-
+		class: Tests\Architecture\GroupingBoundariesTest
+		tags:
+			- phpat.test
 
 parameters:
 	level: 0

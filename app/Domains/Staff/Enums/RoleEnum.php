@@ -58,7 +58,7 @@ enum RoleEnum: string
                 Permission::ManageFlowDefinitions,
                 Permission::PublishFlow,
                 Permission::ViewFlowSessions,
-                Permission::ManageFlowGroups,
+                Permission::ManageContentGroups,
                 Permission::ManageTranslations,
                 Permission::ManageBroadcast,
                 Permission::ManageRag,

@@ -11,10 +11,10 @@ use App\Domains\Flow\Enums\FlowSessionStatus;
 use App\Domains\Flow\Enums\FlowTriggerType;
 use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Models\FlowDraft;
-use App\Domains\Flow\Models\FlowGroup;
 use App\Domains\Flow\Models\FlowTrigger;
 use App\Domains\Flow\Models\FlowWebhookEndpoint;
 use App\Domains\Flow\Services\Resolvers\MessageTriggerResolver;
+use App\Domains\Grouping\Models\ContentGroup;
 use App\Infrastructure\Erasure\Enums\ErasureStatus;
 use Carbon\CarbonImmutable;
 use Fapost\Foundation\Flow\DTO\TriggerContext;
@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 
 /**
  * Deleting an assistant takes its flows out of service in the deleting transaction — no trigger of it fires for anyone
- * afterwards — and the erasure then deletes its drafts, versions, triggers, webhook addresses and flow groups. The
+ * afterwards — and the erasure then deletes its drafts, versions, triggers, webhook addresses; and its content groups. The
  * neighbour assistant's flows are untouched.
  */
 final class AssistantFlowErasureTest extends OwnerErasureTestCase
@@ -59,12 +59,12 @@ final class AssistantFlowErasureTest extends OwnerErasureTestCase
         $this->assertSame(0, FlowTrigger::query()->where('flow_id', $own['flow_id'])->count());
         $this->assertNull(FlowDefinition::query()->find($own['definition']));
         $this->assertNotNull(FlowDefinition::query()->find($held->getKey()), 'A version a surviving session runs is kept.');
-        $this->assertNull(FlowGroup::query()->find($own['group']));
+        $this->assertNull(ContentGroup::query()->find($own['group']));
 
         $this->assertSame(1, FlowDraft::query()->where('flow_id', $other['flow_id'])->count());
         $this->assertSame(2, FlowTrigger::query()->where('flow_id', $other['flow_id'])->where('is_active', true)->count());
         $this->assertNotNull(FlowDefinition::query()->find($other['definition']));
-        $this->assertNotNull(FlowGroup::query()->find($other['group']));
+        $this->assertNotNull(ContentGroup::query()->find($other['group']));
         $this->assertNotNull(FlowWebhookEndpoint::query()->find($other['endpoint']));
     }
 
@@ -89,16 +89,16 @@ final class AssistantFlowErasureTest extends OwnerErasureTestCase
      */
     private function flowOf(Assistant $assistant, string $keyword): array
     {
-        $group = FlowGroup::query()->create([
+        $group = ContentGroup::query()->create([
             'tenant_id'    => self::TENANT_ID,
             'assistant_id' => $assistant->getKey(),
             'name'         => 'Group',
         ]);
 
         $draft = FlowDraft::factory()->create([
-            'tenant_id'     => self::TENANT_ID,
-            'assistant_id'  => $assistant->getKey(),
-            'flow_group_id' => $group->getKey(),
+            'tenant_id'        => self::TENANT_ID,
+            'assistant_id'     => $assistant->getKey(),
+            'content_group_id' => $group->getKey(),
         ]);
 
         $definition = $this->version($draft, 1, true);

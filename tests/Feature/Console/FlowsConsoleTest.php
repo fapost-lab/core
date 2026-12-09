@@ -14,10 +14,10 @@ use App\Domains\Flow\Enums\FlowTriggerType;
 use App\Domains\Flow\Expression\ExpressionEngineRegistry;
 use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Models\FlowDraft;
-use App\Domains\Flow\Models\FlowGroup;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Flow\Models\FlowTrigger;
 use App\Domains\Flow\Registry\TriggerTypeRegistry;
+use App\Domains\Grouping\Models\ContentGroup;
 use App\Domains\Staff\Enums\Permission;
 use App\Domains\Staff\Enums\RoleEnum;
 use App\Domains\Staff\Models\User;
@@ -72,7 +72,7 @@ final class FlowsConsoleTest extends FeatureTestCase
     public function test_the_list_shows_the_flows_of_the_assistant_with_their_details(): void
     {
         $group = $this->group('Support');
-        $flow  = $this->flow('Help desk', ['flow_group_id' => $group->getKey(), 'is_public' => false, 'is_active' => true]);
+        $flow  = $this->flow('Help desk', ['content_group_id' => $group->getKey(), 'is_public' => false, 'is_active' => true]);
         $this->publish($flow, 1, active: false);
         $this->publish($flow, 2, active: false);
         $this->publish($flow, 3);
@@ -208,9 +208,9 @@ final class FlowsConsoleTest extends FeatureTestCase
     {
         $alpha = $this->group('Alpha group');
         $beta  = $this->group('Beta group');
-        $this->flow('Welcome', ['flow_group_id' => $beta->getKey()]);
-        $this->flow('Billing', ['flow_group_id' => $alpha->getKey()]);
-        $this->flow('Refunds', ['flow_group_id' => $alpha->getKey()]);
+        $this->flow('Welcome', ['content_group_id' => $beta->getKey()]);
+        $this->flow('Billing', ['content_group_id' => $alpha->getKey()]);
+        $this->flow('Refunds', ['content_group_id' => $alpha->getKey()]);
 
         $this->actingAs($this->admin());
 
@@ -237,8 +237,8 @@ final class FlowsConsoleTest extends FeatureTestCase
     public function test_the_list_filters_by_group_and_by_activity(): void
     {
         $group = $this->group('Sales');
-        $this->flow('In group on', ['flow_group_id' => $group->getKey(), 'is_active' => true]);
-        $this->flow('In group off', ['flow_group_id' => $group->getKey(), 'is_active' => false]);
+        $this->flow('In group on', ['content_group_id' => $group->getKey(), 'is_active' => true]);
+        $this->flow('In group off', ['content_group_id' => $group->getKey(), 'is_active' => false]);
         $this->flow('Loose on', ['is_active' => true]);
 
         $this->actingAs($this->admin());
@@ -293,9 +293,9 @@ final class FlowsConsoleTest extends FeatureTestCase
         $alpha = $this->group('Alpha');
         $beta  = $this->group('Beta');
         $this->flow('A loose flow');
-        $this->flow('B in beta', ['flow_group_id' => $beta->getKey()]);
-        $this->flow('C in alpha', ['flow_group_id' => $alpha->getKey()]);
-        $this->flow('D in beta', ['flow_group_id' => $beta->getKey()]);
+        $this->flow('B in beta', ['content_group_id' => $beta->getKey()]);
+        $this->flow('C in alpha', ['content_group_id' => $alpha->getKey()]);
+        $this->flow('D in beta', ['content_group_id' => $beta->getKey()]);
 
         $this->actingAs($this->admin())
             ->get($this->listUrl('?group=group'))
@@ -313,9 +313,9 @@ final class FlowsConsoleTest extends FeatureTestCase
         $alpha = $this->group('Alpha');
         $gone  = $this->group('Gone');
         $this->flow('A loose flow');
-        $this->flow('B orphan', ['flow_group_id' => $gone->getKey()]);
-        $this->flow('C in alpha', ['flow_group_id' => $alpha->getKey()]);
-        $this->flow('D orphan', ['flow_group_id' => $gone->getKey()]);
+        $this->flow('B orphan', ['content_group_id' => $gone->getKey()]);
+        $this->flow('C in alpha', ['content_group_id' => $alpha->getKey()]);
+        $this->flow('D orphan', ['content_group_id' => $gone->getKey()]);
         // The column has no foreign key, so the group can vanish under its flows.
         $gone->delete();
 
@@ -335,17 +335,17 @@ final class FlowsConsoleTest extends FeatureTestCase
     public function test_a_flow_whose_group_is_gone_opens_without_a_group_and_can_be_saved(): void
     {
         $gone = $this->group('Gone');
-        $flow = $this->flow('Orphan', ['flow_group_id' => $gone->getKey()]);
+        $flow = $this->flow('Orphan', ['content_group_id' => $gone->getKey()]);
         $gone->delete();
 
         $this->actingAs($this->admin())
             ->get($this->listUrl("/{$flow->getKey()}/edit"))
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('flow.flowGroupId', null)->etc());
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('flow.groupId', null)->etc());
 
-        $this->put($this->listUrl("/{$flow->getKey()}"), ['name' => 'Orphan', 'flow_group_id' => null, 'is_public' => true, 'logging_enabled' => false])
+        $this->put($this->listUrl("/{$flow->getKey()}"), ['name' => 'Orphan', 'content_group_id' => null, 'is_public' => true, 'logging_enabled' => false])
             ->assertSessionDoesntHaveErrors();
 
-        $this->assertNull($flow->refresh()->flow_group_id);
+        $this->assertNull($flow->refresh()->content_group_id);
     }
 
     public function test_the_list_is_paged(): void
@@ -403,7 +403,7 @@ final class FlowsConsoleTest extends FeatureTestCase
                 ->component('Console/Flows/Create')
                 ->where('can.createGroup', true)
                 ->where('urls.submit', "/assistant/{$this->assistant->getKey()}/flows")
-                ->where('urls.storeGroup', "/assistant/{$this->assistant->getKey()}/flow-groups/inline")
+                ->where('urls.storeGroup', "/assistant/{$this->assistant->getKey()}/content-groups/inline")
                 ->etc());
     }
 
@@ -413,11 +413,11 @@ final class FlowsConsoleTest extends FeatureTestCase
 
         $response = $this->actingAs($this->admin())
             ->post($this->listUrl(), [
-                'name'            => 'Welcome',
-                'flow_group_id'   => $group->getKey(),
-                'description'     => 'Greets people',
-                'is_public'       => false,
-                'logging_enabled' => true,
+                'name'             => 'Welcome',
+                'content_group_id' => $group->getKey(),
+                'description'      => 'Greets people',
+                'is_public'        => false,
+                'logging_enabled'  => true,
             ], ['X-Inertia' => 'true']);
 
         $flow = FlowDraft::query()->where('name', 'Welcome')->sole();
@@ -426,7 +426,7 @@ final class FlowsConsoleTest extends FeatureTestCase
 
         $this->assertSame(self::TENANT_ID, $flow->tenant_id);
         $this->assertSame((string) $this->assistant->getKey(), $flow->assistant_id);
-        $this->assertSame((string) $group->getKey(), $flow->flow_group_id);
+        $this->assertSame((string) $group->getKey(), $flow->content_group_id);
         $this->assertSame('Greets people', $flow->description);
         $this->assertFalse($flow->is_public);
         $this->assertTrue($flow->logging_enabled);
@@ -442,7 +442,7 @@ final class FlowsConsoleTest extends FeatureTestCase
 
         $flow = FlowDraft::query()->where('name', 'Bare')->sole();
 
-        $this->assertNull($flow->flow_group_id);
+        $this->assertNull($flow->content_group_id);
         $this->assertNull($flow->description);
         $this->assertFalse($flow->logging_enabled);
     }
@@ -458,10 +458,10 @@ final class FlowsConsoleTest extends FeatureTestCase
         $this->post($this->listUrl(), [...$valid, 'name' => ''])->assertSessionHasErrors('name');
         $this->post($this->listUrl(), [...$valid, 'name' => str_repeat('a', 256)])->assertSessionHasErrors('name');
         $this->post($this->listUrl(), [...$valid, 'description' => str_repeat('a', 65536)])->assertSessionHasErrors('description');
-        $this->post($this->listUrl(), [...$valid, 'flow_group_id' => 'not-an-id'])->assertSessionHasErrors('flow_group_id');
-        $this->post($this->listUrl(), [...$valid, 'flow_group_id' => (string) Str::uuid()])->assertSessionHasErrors('flow_group_id');
-        $this->post($this->listUrl(), [...$valid, 'flow_group_id' => $foreignGroup->getKey()])->assertSessionHasErrors('flow_group_id');
-        $this->post($this->listUrl(), [...$valid, 'flow_group_id' => $otherTenant->getKey()])->assertSessionHasErrors('flow_group_id');
+        $this->post($this->listUrl(), [...$valid, 'content_group_id' => 'not-an-id'])->assertSessionHasErrors('content_group_id');
+        $this->post($this->listUrl(), [...$valid, 'content_group_id' => (string) Str::uuid()])->assertSessionHasErrors('content_group_id');
+        $this->post($this->listUrl(), [...$valid, 'content_group_id' => $foreignGroup->getKey()])->assertSessionHasErrors('content_group_id');
+        $this->post($this->listUrl(), [...$valid, 'content_group_id' => $otherTenant->getKey()])->assertSessionHasErrors('content_group_id');
         $this->post($this->listUrl(), ['name' => 'Ok'])->assertSessionHasErrors(['is_public', 'logging_enabled']);
 
         $this->assertSame(0, FlowDraft::query()->count());
@@ -485,7 +485,7 @@ final class FlowsConsoleTest extends FeatureTestCase
     {
         $group = $this->group('Support');
         $this->group('Elsewhere', Assistant::factory()->create());
-        $flow = $this->flow('Help', ['flow_group_id' => $group->getKey(), 'description' => 'Text', 'is_public' => false, 'logging_enabled' => true]);
+        $flow = $this->flow('Help', ['content_group_id' => $group->getKey(), 'description' => 'Text', 'is_public' => false, 'logging_enabled' => true]);
 
         $this->actingAs($this->admin())
             ->get($this->listUrl("/{$flow->getKey()}/edit"))
@@ -495,7 +495,7 @@ final class FlowsConsoleTest extends FeatureTestCase
                 ->where('flow', [
                     'id'               => (string) $flow->getKey(),
                     'name'             => 'Help',
-                    'flowGroupId'      => (string) $group->getKey(),
+                    'groupId'          => (string) $group->getKey(),
                     'description'      => 'Text',
                     'isPublic'         => false,
                     'loggingEnabled'   => true,
@@ -514,14 +514,14 @@ final class FlowsConsoleTest extends FeatureTestCase
 
         $this->actingAs($this->admin())
             ->put($this->listUrl("/{$flow->getKey()}"), [
-                'name'            => 'New',
-                'flow_group_id'   => $group->getKey(),
-                'description'     => null,
-                'is_public'       => false,
-                'logging_enabled' => true,
-                'nodes'           => [],
-                'is_active'       => true,
-                'draft_version'   => 1,
+                'name'             => 'New',
+                'content_group_id' => $group->getKey(),
+                'description'      => null,
+                'is_public'        => false,
+                'logging_enabled'  => true,
+                'nodes'            => [],
+                'is_active'        => true,
+                'draft_version'    => 1,
             ])
             ->assertRedirect($this->listUrl())
             ->assertInertiaFlash('success');
@@ -529,7 +529,7 @@ final class FlowsConsoleTest extends FeatureTestCase
         $flow->refresh();
 
         $this->assertSame('New', $flow->name);
-        $this->assertSame((string) $group->getKey(), $flow->flow_group_id);
+        $this->assertSame((string) $group->getKey(), $flow->content_group_id);
         $this->assertFalse($flow->is_public);
         $this->assertTrue($flow->logging_enabled);
         // jsonb on Postgres reorders keys, so the graph is compared without key order.
@@ -544,7 +544,7 @@ final class FlowsConsoleTest extends FeatureTestCase
         $this->registerSecondEngine();
 
         $flow    = $this->flow('Help');
-        $payload = ['name' => 'Help', 'flow_group_id' => null, 'is_public' => true, 'logging_enabled' => false];
+        $payload = ['name' => 'Help', 'content_group_id' => null, 'is_public' => true, 'logging_enabled' => false];
         $this->actingAs($this->admin());
 
         $this->put($this->listUrl("/{$flow->getKey()}"), [...$payload, 'expression_engine' => 'not_installed'])
@@ -591,11 +591,11 @@ final class FlowsConsoleTest extends FeatureTestCase
         $flow = FlowDraft::query()->where('name', 'Welcome')->sole();
 
         $this->put($this->listUrl("/{$flow->getKey()}"), [
-            'name'            => 'Welcome v2',
-            'flow_group_id'   => $group->getKey(),
-            'description'     => 'Changed SECRET-DESC-2',
-            'is_public'       => false,
-            'logging_enabled' => false,
+            'name'             => 'Welcome v2',
+            'content_group_id' => $group->getKey(),
+            'description'      => 'Changed SECRET-DESC-2',
+            'is_public'        => false,
+            'logging_enabled'  => false,
         ])->assertRedirect();
         $this->patch($this->listUrl("/{$flow->getKey()}/active"), ['active' => false])->assertRedirect();
         $this->patch($this->listUrl("/{$flow->getKey()}/active"), ['active' => false])->assertRedirect();
@@ -612,8 +612,8 @@ final class FlowsConsoleTest extends FeatureTestCase
         $this->assertSame('Welcome v2', $entries[1]->subject_label);
         $this->assertSameJson(
             [
-                'attributes' => ['name' => 'Welcome v2', 'flow_group_id' => (string) $group->getKey(), 'is_public' => false],
-                'old'        => ['name' => 'Welcome', 'flow_group_id' => null, 'is_public' => true],
+                'attributes' => ['name' => 'Welcome v2', 'content_group_id' => (string) $group->getKey(), 'is_public' => false],
+                'old'        => ['name' => 'Welcome', 'content_group_id' => null, 'is_public' => true],
                 'changed'    => ['description'],
             ],
             $entries[1]->attribute_changes?->toArray(),
@@ -627,13 +627,13 @@ final class FlowsConsoleTest extends FeatureTestCase
 
     public function test_a_flow_can_be_taken_out_of_its_group(): void
     {
-        $flow = $this->flow('Grouped', ['flow_group_id' => $this->group('Support')->getKey()]);
+        $flow = $this->flow('Grouped', ['content_group_id' => $this->group('Support')->getKey()]);
 
         $this->actingAs($this->admin())
-            ->put($this->listUrl("/{$flow->getKey()}"), ['name' => 'Grouped', 'flow_group_id' => null, 'is_public' => true, 'logging_enabled' => false])
+            ->put($this->listUrl("/{$flow->getKey()}"), ['name' => 'Grouped', 'content_group_id' => null, 'is_public' => true, 'logging_enabled' => false])
             ->assertSessionDoesntHaveErrors();
 
-        $this->assertNull($flow->refresh()->flow_group_id);
+        $this->assertNull($flow->refresh()->content_group_id);
     }
 
     public function test_a_flow_is_switched_on_and_off_by_the_state_asked_for(): void
@@ -795,7 +795,7 @@ final class FlowsConsoleTest extends FeatureTestCase
         $flow    = $this->flow('Hidden');
         $payload = ['name' => 'New', 'is_public' => true, 'logging_enabled' => false];
 
-        $this->actingAs($this->userWith(Permission::ManageFlowGroups));
+        $this->actingAs($this->userWith(Permission::ManageContentGroups));
 
         $this->get($this->listUrl())->assertForbidden();
         $this->get($this->listUrl('/create'))->assertForbidden();
@@ -825,7 +825,7 @@ final class FlowsConsoleTest extends FeatureTestCase
         $this->get($this->listUrl('/create'))
             ->assertInertia(fn (AssertableInertia $page) => $page->where('can.createGroup', false)->etc());
 
-        $user->givePermissionTo(Permission::ManageFlowGroups->value);
+        $user->givePermissionTo(Permission::ManageContentGroups->value);
 
         $this->get($this->listUrl('/create'))
             ->assertInertia(fn (AssertableInertia $page) => $page->where('can.createGroup', true)->etc());
@@ -878,9 +878,9 @@ final class FlowsConsoleTest extends FeatureTestCase
         ]);
     }
 
-    private function group(string $name, ?Assistant $assistant = null, string $tenantId = self::TENANT_ID): FlowGroup
+    private function group(string $name, ?Assistant $assistant = null, string $tenantId = self::TENANT_ID): ContentGroup
     {
-        return FlowGroup::query()->create([
+        return ContentGroup::query()->create([
             'tenant_id'    => $tenantId,
             'assistant_id' => ($assistant ?? $this->assistant)->getKey(),
             'name'         => $name,

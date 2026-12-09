@@ -195,7 +195,7 @@ final class BroadcastsConsoleTest extends FeatureTestCase
         $running = $this->broadcast('Busy', ['status' => BroadcastStatus::Running->value]);
         $payload = $this->payload();
 
-        $this->actingAs($this->userWith(Permission::ManageFlowGroups));
+        $this->actingAs($this->userWith(Permission::ManageContentGroups));
 
         $this->get($this->listUrl())->assertForbidden();
         $this->get($this->listUrl('/create'))->assertForbidden();

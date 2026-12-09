@@ -10,6 +10,7 @@ use App\Domains\Flow\Retention\AssistantFlowEraser;
 use App\Domains\Flow\Retention\FlowSessionEraser;
 use App\Domains\Flow\Retention\OrphanedFlowFinder;
 use App\Domains\Flow\Retention\OrphanedSessionFinder;
+use App\Domains\Grouping\Retention\ContentGroupEraser;
 use App\Domains\Media\Contracts\MediaServiceInterface;
 use App\Infrastructure\Erasure\DataErasure;
 use App\Infrastructure\Erasure\Enums\ErasureStatus;
@@ -143,7 +144,7 @@ final class ErasurePgsqlTest extends TestCase
         $this->flowLog($contactless, '2026-03-20 10:00:00+00');
         $this->flowLog($other, '2026-01-21 10:00:00+00');
 
-        DB::table('flow_groups')->insert([
+        DB::table('content_groups')->insert([
             ['id' => $this->uuid(31), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(5)],
             ['id' => $this->uuid(32), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(6)],
         ]);
@@ -167,7 +168,7 @@ final class ErasurePgsqlTest extends TestCase
         $this->assertSame($flowLogs, $this->flowLogPartitions());
         $this->assertSame(6, $erasure->fresh()->counts['messages']);
         $this->assertSame(2, $erasure->fresh()->counts['sessions']);
-        $this->assertSame([$this->uuid(32)], DB::table('flow_groups')->pluck('id')->all(), 'Only the erased assistant\'s flow group goes.');
+        $this->assertSame([$this->uuid(32)], DB::table('content_groups')->pluck('id')->all(), 'Only the erased assistant\'s flow group goes.');
     }
 
     private function runToDone(DataErasure $erasure): void
@@ -179,6 +180,7 @@ final class ErasurePgsqlTest extends TestCase
             $conversations,
             new FlowSessionEraser(app('db')),
             app(AssistantFlowEraser::class),
+            app(ContentGroupEraser::class),
             Mockery::mock(MediaServiceInterface::class),
             new NullLogger(),
             new ErasureTuning(40.0, 90, 2, 1, 1, 1, 1, 0, 15, 10),
@@ -324,7 +326,7 @@ final class ErasurePgsqlTest extends TestCase
             id uuid PRIMARY KEY, tenant_id uuid NOT NULL, contact_id uuid NULL, run_kind varchar(16) NOT NULL,
             parent_session_id uuid NULL, trigger_payload jsonb NULL, state jsonb NULL
         )');
-        DB::statement('CREATE TABLE flow_groups (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NULL)');
+        DB::statement('CREATE TABLE content_groups (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NULL)');
         DB::statement('CREATE TABLE flow_session_history (
             id uuid PRIMARY KEY, tenant_id uuid NOT NULL, session_id uuid NOT NULL, new_value jsonb NULL
         )');

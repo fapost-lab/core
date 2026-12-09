@@ -22,19 +22,20 @@ enum Permission: string
     // ── Flow / Content group ──────────────────────────────────────────────────
     /**
      * @deprecated Use granular flow permissions: ManageFlowDefinitions,
-     *             PublishFlow, ViewFlowSessions, ManageFlowGroups,
+     *             PublishFlow, ViewFlowSessions, ManageContentGroups,
      *             ManageTranslations.
      */
     case ManageFlow            = 'manage_flow';
     case ManageFlowDefinitions = 'manage_flow_definitions';
     case PublishFlow           = 'publish_flow';
     case ViewFlowSessions      = 'view_flow_sessions';
-    case ManageFlowGroups      = 'manage_flow_groups';
-    case ManageTranslations    = 'manage_translations';
-    case ManageBroadcast       = 'manage_broadcast';
-    case ManageRag             = 'manage_rag';
-    case ViewMedia             = 'view_media';
-    case ManageMedia           = 'manage_media';
+    // Stored (permissions, API token abilities) as `manage_flow_groups`: the value is kept, only the case was renamed.
+    case ManageContentGroups = 'manage_flow_groups';
+    case ManageTranslations  = 'manage_translations';
+    case ManageBroadcast     = 'manage_broadcast';
+    case ManageRag           = 'manage_rag';
+    case ViewMedia           = 'view_media';
+    case ManageMedia         = 'manage_media';
 
     /**
      * Opens an assistant's forms: create, edit and delete the forms its flows send to collect several answers at once.
@@ -223,7 +224,7 @@ enum Permission: string
             self::ManageFlowDefinitions,
             self::PublishFlow,
             self::ViewFlowSessions,
-            self::ManageFlowGroups,
+            self::ManageContentGroups,
             self::ManageTranslations,
             self::ManageBroadcast,
             self::ManageRag,

@@ -228,15 +228,20 @@ return [
         'counted' => '{0} No contacts match this segment.|{1} :count contact matches this segment.|[2,*] :count contacts match this segment.',
     ],
 
-    'flow_groups' => [
-        'title'        => 'Flow groups',
-        'description'  => 'Folders that keep an assistant\'s flows in order.',
+    'content_groups' => [
+        'title'        => 'Groups',
+        'navigation'   => 'Groups',
+        'description'  => 'Groups keep an assistant\'s flows and templates in order.',
         'new'          => 'New group',
-        'create_title' => 'New flow group',
-        'edit_title'   => 'Edit flow group',
+        'inline_title' => 'Create group',
+        'inline_name'  => 'Group name',
+        'inline_save'  => 'Create group',
+        'create_title' => 'New group',
+        'edit_title'   => 'Edit group',
         'columns'      => [
-            'name'  => 'Name',
-            'flows' => 'Flows',
+            'name'      => 'Name',
+            'flows'     => 'Flows',
+            'templates' => 'Templates',
         ],
         'sections' => [
             'general' => [
@@ -248,8 +253,8 @@ return [
             'name' => 'Name',
         ],
         'search_label'    => 'Search groups',
-        'empty'           => 'No flow groups yet.',
-        'empty_hint'      => 'Create a group to keep related flows together.',
+        'empty'           => 'No groups yet.',
+        'empty_hint'      => 'Create a group to keep related flows and templates together.',
         'delete_selected' => 'Delete selected',
         'delete_one'      => [
             'title'       => 'Delete this group?',
@@ -257,14 +262,14 @@ return [
         ],
         'delete_many' => [
             'title'       => 'Delete the selected groups?',
-            'description' => 'Groups to delete: :count. A group that still has flows is skipped.',
+            'description' => 'Groups to delete: :count. A group that still holds flows or templates is skipped.',
         ],
         'created'             => 'Group created.',
         'updated'             => 'Group saved.',
         'deleted'             => 'Group deleted.',
         'deleted_many'        => 'Groups deleted: :count.',
-        'delete_blocked'      => 'Cannot delete: the group has flows. Move or delete them first.',
-        'delete_many_blocked' => 'Groups deleted: :deleted. Skipped because they still have flows: :blocked.',
+        'delete_blocked'      => 'Cannot delete: the group holds flows or templates. Move or delete them first.',
+        'delete_many_blocked' => 'Groups deleted: :deleted. Skipped because they still hold flows or templates: :blocked.',
     ],
 
     'flows' => [
@@ -302,14 +307,11 @@ return [
             'expression_engine'      => 'Expression language',
             'expression_engine_hint' => 'The language of the {{…}} expressions in this flow. Changing it applies from the next publish; the flow\'s expressions have to be rewritten in the new language.',
         ],
-        'new_group'       => 'New group',
-        'new_group_title' => 'Create group',
-        'new_group_name'  => 'Group name',
-        'new_group_save'  => 'Create group',
-        'search_label'    => 'Search flows',
-        'empty'           => 'No flows yet.',
-        'empty_hint'      => 'Create a flow to start building a conversation.',
-        'filters'         => [
+        'new_group'    => 'New group',
+        'search_label' => 'Search flows',
+        'empty'        => 'No flows yet.',
+        'empty_hint'   => 'Create a flow to start building a conversation.',
+        'filters'      => [
             'group'      => 'Group',
             'group_all'  => 'All groups',
             'active'     => 'Active',

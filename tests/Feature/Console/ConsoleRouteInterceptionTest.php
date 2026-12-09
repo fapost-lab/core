@@ -31,10 +31,10 @@ use App\Http\Controllers\Console\ChannelController;
 use App\Http\Controllers\Console\ContactController;
 use App\Http\Controllers\Console\ContactGroupController;
 use App\Http\Controllers\Console\ContactSegmentController;
+use App\Http\Controllers\Console\ContentGroupController;
 use App\Http\Controllers\Console\ConversationController;
 use App\Http\Controllers\Console\DashboardController;
 use App\Http\Controllers\Console\FlowController;
-use App\Http\Controllers\Console\FlowGroupController;
 use App\Http\Controllers\Console\FlowLogController;
 use App\Http\Controllers\Console\FlowSessionController;
 use App\Http\Controllers\Console\FlowTemplateController;
@@ -76,9 +76,9 @@ final class ConsoleRouteInterceptionTest extends FeatureTestCase
             'segments list'         => ['console.contact-segments.index', ContactSegmentController::class, 'index', 'assistant/{assistant}/contact-segments'],
             'segments create'       => ['console.contact-segments.create', ContactSegmentController::class, 'create', 'assistant/{assistant}/contact-segments/create'],
             'segments edit'         => ['console.contact-segments.edit', ContactSegmentController::class, 'edit', 'assistant/{assistant}/contact-segments/{record}/edit'],
-            'flow groups list'      => ['console.flow-groups.index', FlowGroupController::class, 'index', 'assistant/{assistant}/flow-groups'],
-            'flow groups create'    => ['console.flow-groups.create', FlowGroupController::class, 'create', 'assistant/{assistant}/flow-groups/create'],
-            'flow groups edit'      => ['console.flow-groups.edit', FlowGroupController::class, 'edit', 'assistant/{assistant}/flow-groups/{record}/edit'],
+            'content groups list'   => ['console.content-groups.index', ContentGroupController::class, 'index', 'assistant/{assistant}/content-groups'],
+            'content groups create' => ['console.content-groups.create', ContentGroupController::class, 'create', 'assistant/{assistant}/content-groups/create'],
+            'content groups edit'   => ['console.content-groups.edit', ContentGroupController::class, 'edit', 'assistant/{assistant}/content-groups/{record}/edit'],
             'flows list'            => ['console.flows.index', FlowController::class, 'index', 'assistant/{assistant}/flows'],
             'flows create'          => ['console.flows.create', FlowController::class, 'create', 'assistant/{assistant}/flows/create'],
             'flows edit'            => ['console.flows.edit', FlowController::class, 'edit', 'assistant/{assistant}/flows/{record}/edit'],
@@ -137,11 +137,11 @@ final class ConsoleRouteInterceptionTest extends FeatureTestCase
             'contact tags'               => ['console.contacts.tags', ContactController::class, 'updateTags', 'PUT', 'assistant/{assistant}/contacts/{record}/tags'],
             'contact groups'             => ['console.contacts.groups', ContactController::class, 'updateGroups', 'PUT', 'assistant/{assistant}/contacts/{record}/groups'],
             'contact destroy'            => ['console.contacts.destroy', ContactController::class, 'destroy', 'DELETE', 'assistant/{assistant}/contacts/{record}'],
-            'flow group store'           => ['console.flow-groups.store', FlowGroupController::class, 'store', 'POST', 'assistant/{assistant}/flow-groups'],
-            'flow group store inline'    => ['console.flow-groups.store-inline', FlowGroupController::class, 'storeInline', 'POST', 'assistant/{assistant}/flow-groups/inline'],
-            'flow group update'          => ['console.flow-groups.update', FlowGroupController::class, 'update', 'PUT', 'assistant/{assistant}/flow-groups/{record}'],
-            'flow group destroy'         => ['console.flow-groups.destroy', FlowGroupController::class, 'destroy', 'DELETE', 'assistant/{assistant}/flow-groups/{record}'],
-            'flow group destroy many'    => ['console.flow-groups.destroy-many', FlowGroupController::class, 'destroyMany', 'DELETE', 'assistant/{assistant}/flow-groups'],
+            'content group store'        => ['console.content-groups.store', ContentGroupController::class, 'store', 'POST', 'assistant/{assistant}/content-groups'],
+            'content group store inline' => ['console.content-groups.store-inline', ContentGroupController::class, 'storeInline', 'POST', 'assistant/{assistant}/content-groups/inline'],
+            'content group update'       => ['console.content-groups.update', ContentGroupController::class, 'update', 'PUT', 'assistant/{assistant}/content-groups/{record}'],
+            'content group destroy'      => ['console.content-groups.destroy', ContentGroupController::class, 'destroy', 'DELETE', 'assistant/{assistant}/content-groups/{record}'],
+            'content group destroy many' => ['console.content-groups.destroy-many', ContentGroupController::class, 'destroyMany', 'DELETE', 'assistant/{assistant}/content-groups'],
             'flow store'                 => ['console.flows.store', FlowController::class, 'store', 'POST', 'assistant/{assistant}/flows'],
             'flow update'                => ['console.flows.update', FlowController::class, 'update', 'PUT', 'assistant/{assistant}/flows/{record}'],
             'flow activity'              => ['console.flows.activity', FlowController::class, 'updateActivity', 'PATCH', 'assistant/{assistant}/flows/{record}/active'],

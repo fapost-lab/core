@@ -119,7 +119,6 @@ use App\Domains\Flow\Logging\Contracts\FlowLogPartitionManagerInterface;
 use App\Domains\Flow\Logging\FlowLogPartitionManager;
 use App\Domains\Flow\Logging\FlowLogWriter;
 use App\Domains\Flow\Models\FlowDraft;
-use App\Domains\Flow\Models\FlowGroup;
 use App\Domains\Flow\Models\FlowLog;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Flow\Orchestration\AutomationRunDeadline;
@@ -128,7 +127,6 @@ use App\Domains\Flow\Orchestration\DelayedSessionResumer;
 use App\Domains\Flow\Orchestration\FlowOrchestrator;
 use App\Domains\Flow\Orchestration\StrandedAutomationRunRecovery;
 use App\Domains\Flow\Policies\FlowDraftPolicy;
-use App\Domains\Flow\Policies\FlowGroupPolicy;
 use App\Domains\Flow\Policies\FlowLogPolicy;
 use App\Domains\Flow\Policies\FlowSessionPolicy;
 use App\Domains\Flow\Rag\RagAdapterRegistry;
@@ -252,7 +250,6 @@ final class FlowServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(FlowDraft::class, FlowDraftPolicy::class);
-        Gate::policy(FlowGroup::class, FlowGroupPolicy::class);
         Gate::policy(FlowSession::class, FlowSessionPolicy::class);
         Gate::policy(FlowLog::class, FlowLogPolicy::class);
 

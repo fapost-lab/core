@@ -47,9 +47,9 @@ return [
             'trigger_removed'        => 'Trigger removed on publish',
         ],
         'flow_group' => [
-            'created' => 'Flow group created',
-            'updated' => 'Flow group updated',
-            'deleted' => 'Flow group deleted',
+            'created' => 'Group created',
+            'updated' => 'Group updated',
+            'deleted' => 'Group deleted',
         ],
         'form' => [
             'created' => 'Form created',
