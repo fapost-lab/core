@@ -10,6 +10,7 @@ use App\Domains\Forms\Models\FormVersion;
 use App\Domains\Forms\Repositories\FormRepository;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use App\Domains\Tenancy\Models\Tenant;
+use Illuminate\Support\Str;
 use LogicException;
 use Tests\Feature\FeatureTestCase;
 
@@ -139,6 +140,30 @@ final class FormRepositoryTest extends FeatureTestCase
         $this->assertNull($this->forms->findForAssistant((string) $foreign->getKey(), (string) $assistant->getKey()));
         $this->assertCount(0, $this->forms->listForAssistant((string) $assistant->getKey()));
         $this->assertNull($this->forms->findVersion((string) $foreign->getKey(), (string) $assistant->getKey(), 1));
+    }
+
+    public function test_the_ids_of_an_assistants_forms_are_picked_out_lowercased_within_the_tenant(): void
+    {
+        $first  = $this->assistant();
+        $second = $this->assistant();
+        $mine   = $this->forms->create((string) $first->getKey(), 'Mine', ['fields' => []]);
+        $theirs = $this->forms->create((string) $second->getKey(), 'Theirs', ['fields' => []]);
+        $other  = Form::query()->forceCreate([
+            'tenant_id'    => self::OTHER_TENANT_ID,
+            'assistant_id' => $first->getKey(),
+            'name'         => 'Foreign tenant',
+            'schema'       => [],
+        ]);
+
+        $this->assertSame([(string) $mine->getKey()], $this->forms->idsForAssistant([
+            mb_strtoupper((string) $mine->getKey()),
+            (string) $theirs->getKey(),
+            (string) $other->getKey(),
+            (string) Str::uuid(),
+            'not-a-uuid',
+        ], (string) $first->getKey()));
+        $this->assertSame([], $this->forms->idsForAssistant([], (string) $first->getKey()));
+        $this->assertSame([], $this->forms->idsForAssistant(['not-a-uuid'], (string) $first->getKey()));
     }
 
     public function test_an_assistants_forms_are_listed_by_name(): void

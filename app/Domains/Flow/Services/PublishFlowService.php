@@ -417,7 +417,7 @@ final readonly class PublishFlowService
 
         $engineId = $this->engineOf($draft, null);
         $errors   = $this->templates->validateTemplateGraph($nodes, $edges);
-        $result   = $this->validator->execute(nodes: $nodes, edges: $edges, engineId: $engineId);
+        $result   = $this->validator->execute(nodes: $nodes, edges: $edges, assistantId: (string) $draft->assistant_id, engineId: $engineId);
 
         array_push($errors, ...$result->errors);
 

@@ -190,6 +190,7 @@ use App\Domains\Flow\Validation\ChannelCapabilityChecker;
 use App\Domains\Flow\Validation\ContactContextChecker;
 use App\Domains\Flow\Validation\FlowGraphStructureValidator;
 use App\Domains\Flow\Validation\FlowTriggerConfigValidator;
+use App\Domains\Flow\Validation\FormReferenceChecker;
 use App\Domains\Flow\Validation\ListSizeChecker;
 use App\Domains\Flow\Validation\LoopConfigChecker;
 use App\Domains\Flow\Validation\VariablePathConflictChecker;
@@ -700,6 +701,7 @@ final class FlowServiceProvider extends ServiceProvider
         $this->app->bind(LoopConfigChecker::class);
         $this->app->bind(ListSizeChecker::class);
         $this->app->bind(VariablePathConflictChecker::class);
+        $this->app->bind(FormReferenceChecker::class);
         $this->app->scoped(SubflowStarterService::class, fn ($app): SubflowStarterService => new SubflowStarterService(
             definitions: $app->make(FlowDefinitionRepositoryInterface::class),
             sessions: $app->make(FlowSessionRepositoryInterface::class),
