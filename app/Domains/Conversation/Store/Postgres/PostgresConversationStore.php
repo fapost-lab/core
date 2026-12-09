@@ -105,20 +105,23 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
         return DB::table('conversation_messages')->where('id', $messageId)->exists();
     }
 
-    public function updateStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void
+    public function updateStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): ?string
     {
         $allowedFrom = array_map(static fn (DeliveryStatus $from): string => $from->value, $status->precededBy());
 
         if ([] === $allowedFrom) {
-            return;
+            return null;
         }
 
-        DB::table('conversation_messages')
-            ->where('channel_id', $channelId)
-            ->where('provider_message_id', $providerMessageId)
-            ->where('direction', MessageDirection::Outbound->value)
-            ->whereIn('status', $allowedFrom)
-            ->update(['status' => $status->value]);
+        // One statement: the guarded update and the owner of the row it moved, with no second read to race.
+        $placeholders = implode(', ', array_fill(0, count($allowedFrom), '?'));
+
+        $rows = DB::select(
+            'UPDATE conversation_messages SET status = ? WHERE channel_id = ? AND provider_message_id = ? AND direction = ? AND status IN (' . $placeholders . ') RETURNING assistant_id',
+            [$status->value, $channelId, $providerMessageId, MessageDirection::Outbound->value, ...$allowedFrom],
+        );
+
+        return [] === $rows ? null : (string) $rows[0]->assistant_id;
     }
 
     /**
