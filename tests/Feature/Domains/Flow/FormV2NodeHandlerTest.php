@@ -62,10 +62,7 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
         $this->assertSame(FormNodeHandler::SUBMITTED, $result->sourceHandle);
         $this->assertSame(4, $result->metadata['contact_fields']);
         $this->assertNull($result->stateChanges[FormNodeHandler::markerKey(self::NODE_ID)]);
-        $this->assertSame(
-            ['email' => 'ann@example.test', 'address' => ['city' => 'Riga'], 'age' => 31, 'news' => false],
-            $this->contact->refresh()->attributes,
-        );
+        $this->assertAttributes(['email' => 'ann@example.test', 'address' => ['city' => 'Riga'], 'age' => 31, 'news' => false]);
         $this->assertNotContains('ann@example.test', $result->metadata);
     }
 
@@ -75,7 +72,7 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
 
         $this->assertSame(FormNodeHandler::SUBMITTED, $result->sourceHandle);
         $this->assertArrayNotHasKey('contact_fields', $result->metadata);
-        $this->assertSame([], $this->contact->refresh()->attributes);
+        $this->assertAttributes([]);
     }
 
     public function test_an_unwritable_target_is_logged_without_the_answer_and_the_other_fields_are_still_written(): void
@@ -89,7 +86,7 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
 
         $this->assertSame(FormNodeHandler::SUBMITTED, $result->sourceHandle);
         $this->assertSame(1, $result->metadata['contact_fields']);
-        $this->assertSame(['plain' => 'leaf', 'email' => 'ann@example.test'], $this->contact->refresh()->attributes);
+        $this->assertAttributes(['plain' => 'leaf', 'email' => 'ann@example.test']);
         $this->assertSame(['f_id', 'f_meta', 'f_group', 'f_deep'], array_map(static fn (array $entry): string => $entry[1]['field'], $this->logged));
         $this->assertSame('flow.form.contact_mapping_skipped', $this->logged[0][0]);
         $this->assertArrayNotHasKey('value', $this->logged[0][1]);
@@ -132,7 +129,7 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
         );
 
         $this->assertSame(0, $result->metadata['contact_fields']);
-        $this->assertSame(['email' => 'old@example.test', 'city' => 'Riga', 'tags' => ['a']], $this->contact->refresh()->attributes);
+        $this->assertAttributes(['email' => 'old@example.test', 'city' => 'Riga', 'tags' => ['a']]);
     }
 
     public function test_a_list_is_appended_element_by_element_to_an_array_variable_and_stored_whole_to_any_other(): void
@@ -145,7 +142,7 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
         );
 
         $this->assertSame(2, $result->metadata['contact_fields']);
-        $this->assertSame(['interests' => ['music', 'chess'], 'colors' => ['red', 'blue']], $this->contact->refresh()->attributes);
+        $this->assertAttributes(['interests' => ['music', 'chess'], 'colors' => ['red', 'blue']]);
     }
 
     public function test_a_run_without_a_writer_still_leaves_by_submitted(): void
@@ -154,7 +151,7 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
 
         $this->assertSame(FormNodeHandler::SUBMITTED, $result->sourceHandle);
         $this->assertSame(0, $result->metadata['contact_fields']);
-        $this->assertSame([], $this->contact->refresh()->attributes);
+        $this->assertAttributes([]);
         $this->assertCount(1, $this->logged);
     }
 
@@ -218,5 +215,20 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
         }
 
         return $this->app->make(2 === $version ? FormV2NodeHandler::class : FormNodeHandler::class, $parameters);
+    }
+
+    /**
+     * The contact's attributes, compared without their key order: a jsonb column (PostgreSQL) does not keep it.
+     *
+     * @param  array<string, mixed>  $expected
+     */
+    private function assertAttributes(array $expected): void
+    {
+        $actual = $this->contact->refresh()->attributes;
+        $actual = is_array($actual) ? $actual : [];
+        ksort($expected);
+        ksort($actual);
+
+        $this->assertSame($expected, $actual);
     }
 }
