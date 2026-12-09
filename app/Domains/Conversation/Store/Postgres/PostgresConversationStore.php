@@ -187,9 +187,11 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
 
     private function preview(MessageLogEntry $entry): string
     {
-        $text = $entry->text ?? (MessageContentType::Callback === $entry->contentType
-            ? trans('conversation.content_types.callback')
-            : "[{$entry->contentType->value}]");
+        $text = $entry->text ?? match ($entry->contentType) {
+            MessageContentType::Callback => trans('conversation.content_types.callback'),
+            MessageContentType::Form     => trans('conversation.content_types.form'),
+            default                      => "[{$entry->contentType->value}]",
+        };
 
         return Str::limit($text, self::PREVIEW_LENGTH, '');
     }

@@ -373,7 +373,8 @@ final class ConversationController extends Controller
                     MessageSenderType::Staff     => $staffNames[(string) $message->sender_staff_user_id] ?? trans('conversation.authors.staff'),
                 },
                 'contentType' => $message->content_type->value,
-                'text'        => $this->text($message),
+                'text'        => MessageContentType::Form === $message->content_type ? null : $this->text($message),
+                'form'        => $this->form($message),
                 'media'       => $media,
                 'buttons'     => $this->buttons($message),
                 'delivery'    => MessageDirection::Outbound === $message->direction ? $message->status->value : null,
@@ -395,6 +396,49 @@ final class ConversationController extends Controller
         }
 
         return $message->text;
+    }
+
+    /**
+     * The card of a form submission entry: the form's name and each answer as a label and a value already written out
+     * for the operator, so the page prints strings and knows nothing of field types. Null for any other message.
+     *
+     * @return array{name: string, fields: list<array{label: string, value: string}>}|null
+     */
+    private function form(ConversationMessage $message): ?array
+    {
+        if (MessageContentType::Form !== $message->content_type || ! is_array($message->payload)) {
+            return null;
+        }
+
+        $form   = is_array($message->payload['form'] ?? null) ? $message->payload['form'] : [];
+        $name   = is_string($form['name'] ?? null) ? $form['name'] : (string) $message->text;
+        $fields = [];
+
+        foreach (is_array($message->payload['fields'] ?? null) ? $message->payload['fields'] : [] as $field) {
+            if (! is_array($field)) {
+                continue;
+            }
+
+            $label = $field['label'] ?? $field['id'] ?? null;
+
+            $fields[] = [
+                'label' => is_string($label) ? $label : '',
+                'value' => $this->formValue($field['value'] ?? null),
+            ];
+        }
+
+        return ['name' => $name, 'fields' => $fields];
+    }
+
+    private function formValue(mixed $value): string
+    {
+        return match (true) {
+            is_bool($value)                  => trans('conversation.form.' . ($value ? 'yes' : 'no')),
+            null === $value || '' === $value => trans('conversation.form.empty'),
+            is_array($value)                 => implode(', ', array_map($this->formValue(...), $value)),
+            is_scalar($value)                => (string) $value,
+            default                          => trans('conversation.form.empty'),
+        };
     }
 
     /**

@@ -10,6 +10,7 @@ function message(id: string, createdAt: string): Message {
     author: 'a',
     contentType: 'text',
     text: id,
+    form: null,
     media: [],
     buttons: [],
     delivery: null,

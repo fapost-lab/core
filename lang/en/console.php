@@ -1180,9 +1180,11 @@ return [
             'location' => 'Location',
             'contact'  => 'Contact',
             'callback' => 'Button press',
+            'form'     => 'Form submitted',
             'unknown'  => 'Attachment',
         ],
-        'delivery' => [
+        'form_submitted' => 'Form submitted: :name',
+        'delivery'       => [
             'received'  => 'Received',
             'queued'    => 'Queued',
             'sent'      => 'Sent',

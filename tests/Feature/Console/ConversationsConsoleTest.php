@@ -261,6 +261,40 @@ final class ConversationsConsoleTest extends FeatureTestCase
                 ->etc());
     }
 
+    public function test_a_form_submission_shows_as_a_card_with_its_answers_written_out_for_the_operator(): void
+    {
+        $thread = $this->thread(['message_count' => 2]);
+        $start  = Carbon::now()->startOfMonth()->setTime(10, 0);
+
+        $this->message($thread, [
+            'sender_type'  => 'system',
+            'content_type' => 'form',
+            'text'         => 'Signup',
+            'payload'      => json_encode(['form' => ['id' => 'f', 'name' => 'Signup', 'version' => 1], 'submission_id' => 's', 'fields' => [
+                ['id' => 'a', 'type' => 'text', 'label' => 'Name', 'value' => 'Jane'],
+                ['id' => 'b', 'type' => 'checkbox', 'label' => 'Newsletter', 'value' => true],
+                ['id' => 'c', 'type' => 'number', 'label' => 'Age', 'value' => null],
+                ['id' => 'd', 'type' => 'number', 'label' => 'Score', 'value' => 4.5],
+            ]]),
+            'created_at' => $start,
+        ]);
+        $this->message($thread, ['text' => 'hi', 'created_at' => $start->copy()->addMinute()]);
+
+        $this->actingAs($this->admin())
+            ->get($this->viewUrl($thread))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('messages.0.contentType', 'form')
+                ->where('messages.0.text', null)
+                ->where('messages.0.form', ['name' => 'Signup', 'fields' => [
+                    ['label' => 'Name', 'value' => 'Jane'],
+                    ['label' => 'Newsletter', 'value' => trans('conversation.form.yes')],
+                    ['label' => 'Age', 'value' => trans('conversation.form.empty')],
+                    ['label' => 'Score', 'value' => '4.5'],
+                ]])
+                ->where('messages.1.form', null)
+                ->etc());
+    }
+
     public function test_a_thread_lists_the_assistants_recent_threads_beside_it_and_no_other_assistants(): void
     {
         $thread  = $this->thread(['last_message_at' => Carbon::parse('2026-10-01 10:00:00'), 'last_message_preview' => 'older', 'unread_count' => 2], externalId: 'chat-a');

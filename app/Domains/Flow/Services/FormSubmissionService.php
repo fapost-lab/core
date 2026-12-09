@@ -38,7 +38,8 @@ use SensitiveParameter;
  * the link was sent under, in the session's language, before anything is written, so an invalid submission burns no
  * link. Then one short transaction marks the token used (the submission id is the token's own id) and writes
  * `system.form.{node}.submission` = {id, answers}; the run itself goes on in a job queued after the commit
- * ({@see FormSubmissionResumer}). A repeat of an accepted submission is answered as accepted and moves nothing: a
+ * ({@see FormSubmissionResumer}) and, on the same commit, one entry in the conversation transcript
+ * ({@see FormSubmissionTranscript}). A repeat of an accepted submission is answered as accepted and moves nothing: a
  * recorded submission the run has not taken yet gets its continuation queued again, one already taken gets nothing.
  */
 final readonly class FormSubmissionService
@@ -52,6 +53,7 @@ final readonly class FormSubmissionService
         private FormAnswerValidator $validator,
         private FormTextTranslator $texts,
         private FormSubmissionContinuationSchedulerInterface $continuation,
+        private FormSubmissionTranscript $transcript,
         private ConnectionResolverInterface $db,
     ) {
     }
@@ -82,7 +84,7 @@ final readonly class FormSubmissionService
 
         return $this->guard->runInScope(
             LockScope::ofSession($context->session),
-            fn (): FormSubmissionOutcome => $this->record($context->session, $context, $token, $audience, $answers, $formId),
+            fn (): FormSubmissionOutcome => $this->record($context->session, $context, $token, $audience, $answers, $formId, $submitter),
         );
     }
 
@@ -99,6 +101,7 @@ final readonly class FormSubmissionService
         FormLinkAudience $audience,
         array $answers,
         ?string $formId,
+        ?FormSubmitter $submitter,
     ): FormSubmissionOutcome {
         $session->refresh();
 
@@ -127,18 +130,15 @@ final readonly class FormSubmissionService
         $expected = $snapshot->expected;
         $version  = $snapshot->version;
 
-        $result = $this->validator->validate(
-            $version,
-            $answers,
-            $this->texts->forLanguage($this->languages->resolve($context->contact, $session)),
-        );
+        $texts  = $this->texts->forLanguage($this->languages->resolve($context->contact, $session));
+        $result = $this->validator->validate($version, $answers, $texts);
 
         if (! $result->passes()) {
             return FormSubmissionOutcome::invalid($result->errors());
         }
 
         try {
-            return $this->db->connection()->transaction(function () use ($session, $token, $expected, $audience, $nodeId, $submissionId, $tenantId, $result): FormSubmissionOutcome {
+            return $this->db->connection()->transaction(function () use ($session, $token, $expected, $audience, $nodeId, $submissionId, $tenantId, $result, $version, $submitter, $texts): FormSubmissionOutcome {
                 $use = $this->tokens->consume($token, $expected, $audience);
 
                 if (FormLinkCheck::Used === $use) {
@@ -156,6 +156,12 @@ final readonly class FormSubmissionService
                 ]);
 
                 $session->saveWithOptimisticLock(['state' => $state]);
+
+                // Registered ahead of the continuation, so the entry is queued before anything the run says next. A
+                // rollback drops it with the rest, and a repeat never reaches this branch: one entry per submission.
+                $this->db->connection()->afterCommit(
+                    fn () => $this->transcript->record($session, $version, $nodeId, $submissionId, $result->answers(), $submitter, $texts),
+                );
 
                 $this->continuation->schedule($tenantId, (string) $session->getKey(), $nodeId, $submissionId);
 

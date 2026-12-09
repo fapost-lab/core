@@ -35,6 +35,32 @@ final class ConversationCaptureFactoryTest extends TestCase
         yield 'command' => [MessageOrigin::Command];
         yield 'system' => [MessageOrigin::System];
     }
+    public function test_a_form_submission_is_a_system_entry_keyed_by_the_submission(): void
+    {
+        $entry = (new ConversationCaptureFactory())->forFormSubmission(
+            tenantId: 't-1',
+            assistantId: 'a-1',
+            contactId: 'c-1',
+            channelId: 'ch-1',
+            platform: 'telegram',
+            formName: 'Signup',
+            payload: ['submission_id' => 's-1'],
+            flowSessionId: 'fs-1',
+            nodeId: 'form-1',
+            submissionId: 's-1',
+        );
+
+        $this->assertSame(MessageDirection::Inbound, $entry->direction);
+        $this->assertSame(MessageSenderType::System, $entry->senderType);
+        $this->assertSame(MessageContentType::Form, $entry->contentType);
+        $this->assertSame(MessageOrigin::Flow, $entry->origin);
+        $this->assertSame('Signup', $entry->text);
+        $this->assertSame(['flow_session_id' => 'fs-1', 'node_id' => 'form-1'], $entry->originRef);
+        $this->assertSame('form_submission:s-1', $entry->idempotencyKey);
+        $this->assertSame('UTC', $entry->occurredAt->getTimezone()->getName());
+        $this->assertSame([], $entry->media);
+    }
+
     public function test_maps_inbound_text_message(): void
     {
         $message = new IncomingMessage(

@@ -125,6 +125,19 @@ final class PostgresConversationStoreTest extends TestCase
         $this->assertSame(trans('conversation.content_types.callback'), DB::table('conversations')->where('id', $conversationId)->value('last_message_preview'));
     }
 
+    public function test_a_form_entry_previews_as_the_form_name_or_as_a_form_submission_without_one(): void
+    {
+        $conversationId = $this->store->ensureConversation($this->ref());
+        $entry          = $this->inbound('form-1', 'x');
+        $preview        = static fn (string $id) => DB::table('conversations')->where('id', $id)->value('last_message_preview');
+
+        $this->store->appendMessage($conversationId, new MessageLogEntry(...[...get_object_vars($entry), 'contentType' => MessageContentType::Form, 'text' => 'Signup']));
+        $this->assertSame('Signup', $preview($conversationId));
+
+        $this->store->appendMessage($conversationId, new MessageLogEntry(...[...get_object_vars($entry), 'idempotencyKey' => 'form-2', 'contentType' => MessageContentType::Form, 'text' => null]));
+        $this->assertSame(trans('conversation.content_types.form'), $preview($conversationId));
+    }
+
     public function test_append_message_is_idempotent_by_idempotency_key(): void
     {
         $conversationId = $this->store->ensureConversation($this->ref());
