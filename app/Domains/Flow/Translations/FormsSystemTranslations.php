@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Flow\Translations;
 
 use App\Domains\Flow\Contracts\SystemTranslationCatalogInterface;
+use App\Domains\Forms\Enums\FormPageText;
 use App\Domains\Forms\Validation\FormValidationMessage;
 
 /**
@@ -13,6 +14,8 @@ use App\Domains\Forms\Validation\FormValidationMessage;
  * an assistant overrides it on the Translations screen. `:attribute` is the field's label in the contact's language;
  * `:min` and `:max` are the limit the author set. The catalog has no plural forms, so no default counts a noun after a
  * limit ("1 characters").
+ *
+ * The form page's own texts (`forms.page.*`, {@see FormPageText}) are seeded the same way.
  */
 final class FormsSystemTranslations
 {
@@ -28,6 +31,238 @@ final class FormsSystemTranslations
                 defaults: $defaults,
             ));
         }
+
+        foreach (FormPageText::cases() as $text) {
+            [$description, $defaults] = self::pageTexts($text);
+
+            $catalog->register(new SystemTranslationEntry(
+                key: $text->value,
+                group: 'forms',
+                description: $description,
+                defaults: $defaults,
+            ));
+        }
+    }
+
+    /**
+     * @return array{0: array<string, string>, 1: array<string, string>}
+     */
+    private static function pageTexts(FormPageText $text): array
+    {
+        return match ($text) {
+            FormPageText::Title => [
+                [
+                    'en' => 'Form page (hosted and Telegram Mini App): the browser tab title and the form\'s name for screen readers.',
+                    'ru' => 'Страница формы (по ссылке и в Mini App Telegram): заголовок вкладки браузера и название формы для экранных чтецов.',
+                    'uk' => 'Сторінка форми (за посиланням і в Mini App Telegram): заголовок вкладки браузера і назва форми для екранних зчитувачів.',
+                ],
+                ['en' => 'Form', 'ru' => 'Форма', 'uk' => 'Форма'],
+            ],
+            FormPageText::Submit => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the button that sends the answers.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: кнопка отправки ответов.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: кнопка надсилання відповідей.',
+                ],
+                ['en' => 'Send', 'ru' => 'Отправить', 'uk' => 'Надіслати'],
+            ],
+            FormPageText::Sending => [
+                [
+                    'en' => 'Hosted form page: the button label while the answers are being sent.',
+                    'ru' => 'Страница формы по ссылке: надпись на кнопке, пока ответы отправляются.',
+                    'uk' => 'Сторінка форми за посиланням: напис на кнопці, поки відповіді надсилаються.',
+                ],
+                ['en' => 'Sending…', 'ru' => 'Отправляем…', 'uk' => 'Надсилаємо…'],
+            ],
+            FormPageText::SelectPlaceholder => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the hint in a choice before an option is picked.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: подсказка в списке выбора, пока вариант не выбран.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: підказка у списку вибору, поки варіант не вибрано.',
+                ],
+                ['en' => 'Choose…', 'ru' => 'Выберите…', 'uk' => 'Виберіть…'],
+            ],
+            FormPageText::RequiredMissing => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: shown when the contact tries to send with a required field empty.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: показывается, если контакт пытается отправить форму с пустым обязательным полем.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: показується, якщо контакт намагається надіслати форму з порожнім обов\'язковим полем.',
+                ],
+                [
+                    'en' => 'Fill in all required fields to send the form.',
+                    'ru' => 'Заполните все обязательные поля, чтобы отправить форму.',
+                    'uk' => 'Заповніть усі обов\'язкові поля, щоб надіслати форму.',
+                ],
+            ],
+            FormPageText::FixAnswers => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the heading above the list of answers the server did not accept.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: заголовок над списком ответов, которые сервер не принял.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: заголовок над списком відповідей, яких сервер не прийняв.',
+                ],
+                [
+                    'en' => 'Some answers need fixing:',
+                    'ru' => 'Некоторые ответы нужно исправить:',
+                    'uk' => 'Деякі відповіді потрібно виправити:',
+                ],
+            ],
+            FormPageText::Busy => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: shown when the answers could not be taken just now and sending again is safe.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: показывается, когда ответы не удалось принять прямо сейчас и повторная отправка безопасна.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: показується, коли відповіді не вдалося прийняти просто зараз і повторне надсилання безпечне.',
+                ],
+                [
+                    'en' => 'We could not send your answers just now. Please try again.',
+                    'ru' => 'Не удалось отправить ваши ответы прямо сейчас. Попробуйте ещё раз.',
+                    'uk' => 'Не вдалося надіслати ваші відповіді просто зараз. Спробуйте ще раз.',
+                ],
+            ],
+            FormPageText::Error => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: shown when sending failed for a reason the page cannot name.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: показывается, когда отправка не удалась по причине, которую страница не может назвать.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: показується, коли надсилання не вдалося з причини, яку сторінка не може назвати.',
+                ],
+                [
+                    'en' => 'Something went wrong. Please try again.',
+                    'ru' => 'Что-то пошло не так. Попробуйте ещё раз.',
+                    'uk' => 'Щось пішло не так. Спробуйте ще раз.',
+                ],
+            ],
+            FormPageText::Throttled => [
+                [
+                    'en' => 'Hosted form page: shown when the link is opened too often.',
+                    'ru' => 'Страница формы по ссылке: показывается, когда ссылку открывают слишком часто.',
+                    'uk' => 'Сторінка форми за посиланням: показується, коли посилання відкривають надто часто.',
+                ],
+                [
+                    'en' => 'Too many attempts. Please try again in a minute.',
+                    'ru' => 'Слишком много попыток. Попробуйте через минуту.',
+                    'uk' => 'Забагато спроб. Спробуйте за хвилину.',
+                ],
+            ],
+            FormPageText::SubmittedTitle => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the title once the answers were sent.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: заголовок после отправки ответов.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: заголовок після надсилання відповідей.',
+                ],
+                ['en' => 'Thank you!', 'ru' => 'Спасибо!', 'uk' => 'Дякуємо!'],
+            ],
+            FormPageText::SubmittedBody => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the text once the answers were sent.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: текст после отправки ответов.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: текст після надсилання відповідей.',
+                ],
+                [
+                    'en' => 'Your answers were sent. You can close this page and go back to the chat.',
+                    'ru' => 'Ваши ответы отправлены. Можно закрыть эту страницу и вернуться в чат.',
+                    'uk' => 'Ваші відповіді надіслано. Можна закрити цю сторінку й повернутися до чату.',
+                ],
+            ],
+            FormPageText::ClosedTitle => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the title for a form that no longer takes answers.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: заголовок для формы, которая больше не принимает ответы.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: заголовок для форми, яка більше не приймає відповіді.',
+                ],
+                ['en' => 'This form is closed', 'ru' => 'Эта форма закрыта', 'uk' => 'Ця форма закрита'],
+            ],
+            FormPageText::ClosedBody => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the text for a form that no longer takes answers; a contact who has just sent it and reloads reads it too.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: текст для формы, которая больше не принимает ответы; его прочтёт и контакт, который только что отправил форму и обновил страницу.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: текст для форми, яка більше не приймає відповіді; його прочитає й контакт, який щойно надіслав форму та оновив сторінку.',
+                ],
+                [
+                    'en' => 'It has already been answered or no longer waits for answers.',
+                    'ru' => 'На неё уже ответили, или она больше не ждёт ответов.',
+                    'uk' => 'На неї вже відповіли, або вона більше не чекає на відповіді.',
+                ],
+            ],
+            FormPageText::ExpiredTitle => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the title for a link whose lifetime is over.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: заголовок для ссылки, срок которой истёк.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: заголовок для посилання, термін якого минув.',
+                ],
+                ['en' => 'This link has expired', 'ru' => 'Срок действия ссылки истёк', 'uk' => 'Термін дії посилання минув'],
+            ],
+            FormPageText::ExpiredBody => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the text for a link whose lifetime is over.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: текст для ссылки, срок которой истёк.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: текст для посилання, термін якого минув.',
+                ],
+                [
+                    'en' => 'Ask for a new link in the chat.',
+                    'ru' => 'Запросите новую ссылку в чате.',
+                    'uk' => 'Попросіть нове посилання в чаті.',
+                ],
+            ],
+            FormPageText::NotFoundTitle => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the title for a link that is not a form of this tenant.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: заголовок для ссылки, которая не ведёт ни к какой форме этого клиента.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: заголовок для посилання, яке не веде до жодної форми цього клієнта.',
+                ],
+                ['en' => 'This link does not work', 'ru' => 'Эта ссылка не работает', 'uk' => 'Це посилання не працює'],
+            ],
+            FormPageText::NotFoundBody => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the text for a link that is not a form of this tenant.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: текст для ссылки, которая не ведёт ни к какой форме этого клиента.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: текст для посилання, яке не веде до жодної форми цього клієнта.',
+                ],
+                [
+                    'en' => 'Check that you opened the whole link from the message.',
+                    'ru' => 'Проверьте, что вы открыли ссылку из сообщения целиком.',
+                    'uk' => 'Перевірте, що ви відкрили посилання з повідомлення повністю.',
+                ],
+            ],
+            FormPageText::ForbiddenTitle => [
+                [
+                    'en' => 'Mini App form page: the title when the form was sent to another person than the one who opened it.',
+                    'ru' => 'Форма в Mini App: заголовок, когда форма отправлена не тому человеку, который её открыл.',
+                    'uk' => 'Форма в Mini App: заголовок, коли форму надіслано не тій людині, яка її відкрила.',
+                ],
+                ['en' => 'This form is not for you', 'ru' => 'Эта форма не для вас', 'uk' => 'Ця форма не для вас'],
+            ],
+            FormPageText::ForbiddenBody => [
+                [
+                    'en' => 'Mini App form page: the text when the form was sent to another person than the one who opened it.',
+                    'ru' => 'Форма в Mini App: текст, когда форма отправлена не тому человеку, который её открыл.',
+                    'uk' => 'Форма в Mini App: текст, коли форму надіслано не тій людині, яка її відкрила.',
+                ],
+                [
+                    'en' => 'This form was sent to someone else.',
+                    'ru' => 'Эта форма была отправлена другому человеку.',
+                    'uk' => 'Цю форму було надіслано іншій людині.',
+                ],
+            ],
+            FormPageText::IncompleteTitle => [
+                [
+                    'en' => 'Mini App form page: the title when the opened link carries no token.',
+                    'ru' => 'Форма в Mini App: заголовок, когда в открытой ссылке нет токена.',
+                    'uk' => 'Форма в Mini App: заголовок, коли у відкритому посиланні немає токена.',
+                ],
+                ['en' => 'This link is incomplete', 'ru' => 'Ссылка неполная', 'uk' => 'Посилання неповне'],
+            ],
+            FormPageText::IncompleteBody => [
+                [
+                    'en' => 'Mini App form page: the text when the opened link carries no token.',
+                    'ru' => 'Форма в Mini App: текст, когда в открытой ссылке нет токена.',
+                    'uk' => 'Форма в Mini App: текст, коли у відкритому посиланні немає токена.',
+                ],
+                [
+                    'en' => 'Open the form from the message again.',
+                    'ru' => 'Откройте форму из сообщения ещё раз.',
+                    'uk' => 'Відкрийте форму з повідомлення ще раз.',
+                ],
+            ],
+        };
     }
 
     /**

@@ -2,70 +2,120 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
-const mocks = vi.hoisted(() => ({
-    route: { params: { formId: 'f1' }, query: {} as Record<string, string> },
-    telegram: {
-        ready: vi.fn(),
-        expand: vi.fn(),
-        close: vi.fn(),
-        showAlert: vi.fn(),
-        showMainButton: vi.fn(),
-        hideMainButton: vi.fn(),
-    },
-    api: {
-        fetchFormDefinition: vi.fn(),
-        submitForm: vi.fn(),
-    },
-}))
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: { formId: 'f1' }, query: { token: 't' } }) }))
+vi.mock('@tma/api/tmaApi', () => ({ fetchFormDefinition: vi.fn(), submitForm: vi.fn() }))
 
-vi.mock('vue-router', () => ({ useRoute: () => mocks.route }))
-vi.mock('@tma/composables/useTelegram', () => ({ useTelegram: () => mocks.telegram }))
-vi.mock('@tma/api/tmaApi', () => mocks.api)
-
+import { fetchFormDefinition, submitForm } from '@tma/api/tmaApi'
 import FormView from './FormView.vue'
 
-function mountView() {
-    return mount(FormView, { global: { stubs: { FormRenderer: true } } })
-}
+const fetchMock = vi.mocked(fetchFormDefinition)
+const submitMock = vi.mocked(submitForm)
 
 beforeEach(() => {
-    mocks.route.query = {}
-    Object.values(mocks.telegram).forEach((spy) => spy.mockReset())
-    mocks.api.fetchFormDefinition.mockReset()
-    mocks.api.submitForm.mockReset()
+    fetchMock.mockReset()
+    submitMock.mockReset()
+    window.Telegram = {
+        WebApp: {
+            ready: vi.fn(), expand: vi.fn(), close: vi.fn(), showAlert: vi.fn(),
+            initData: '', initDataUnsafe: { user: { language_code: 'ru' } }, colorScheme: 'light', themeParams: {},
+            MainButton: { setText: vi.fn(), show: vi.fn(), hide: vi.fn(), onClick: vi.fn(), offClick: vi.fn() },
+        },
+    }
 })
 
-describe('FormView', () => {
-    it('hides the main button once, before unmount, when the submission is refused as closed', async () => {
-        mocks.route.query = { token: 't1' }
-        mocks.api.fetchFormDefinition.mockResolvedValue({ id: 'f1', language: 'en', fields: [] })
-        mocks.api.submitForm.mockRejectedValue(Object.assign(new Error('closed'), { status: 409, body: {} }))
+describe('the Mini App form screen without any server texts', () => {
+    it('is an alert whose retry button has an accessible name in the user language', async () => {
+        fetchMock.mockRejectedValue(Object.assign(new Error('offline'), { status: 0 }))
+        const wrapper = mount(FormView)
 
-        const wrapper = mountView()
         await flushPromises()
 
-        expect(mocks.telegram.showMainButton).toHaveBeenCalledTimes(1)
-        expect(mocks.telegram.hideMainButton).not.toHaveBeenCalled()
-
-        const onSubmit = mocks.telegram.showMainButton.mock.calls[0][1] as () => Promise<void>
-        await onSubmit()
-        await flushPromises()
-
-        expect(mocks.telegram.hideMainButton).toHaveBeenCalledTimes(1)
-        expect(mocks.telegram.close).not.toHaveBeenCalled()
-        expect(wrapper.text()).toContain('This form is no longer open.')
-
-        wrapper.unmount()
+        expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+        expect(wrapper.find('button').attributes('aria-label')).toBe('Повторить')
     })
 
-    it('shows the incomplete link message and no main button when the link has no token', async () => {
-        const wrapper = mountView()
+    it('says to reopen the form after a refused sign-in, with no retry button', async () => {
+        fetchMock.mockRejectedValue(Object.assign(new Error('401'), { status: 401 }))
+        const wrapper = mount(FormView)
+
         await flushPromises()
 
-        expect(mocks.telegram.showMainButton).not.toHaveBeenCalled()
-        expect(mocks.api.fetchFormDefinition).not.toHaveBeenCalled()
-        expect(wrapper.text()).toContain('This link is incomplete. Open the form from the message again.')
+        expect(wrapper.find('[role="alert"]').text()).toBe('Откройте форму заново из чата')
+        expect(wrapper.find('button').exists()).toBe(false)
+    })
 
-        wrapper.unmount()
+    it('says to wait after a throttle and keeps the retry button', async () => {
+        fetchMock.mockRejectedValue(Object.assign(new Error('429'), { status: 429 }))
+        const wrapper = mount(FormView)
+
+        await flushPromises()
+
+        expect(wrapper.text()).toContain('Слишком много попыток, попробуйте через минуту')
+        expect(wrapper.find('button').attributes('aria-label')).toBe('Повторить')
+    })
+})
+
+describe('the Mini App form screen after the main button sends the answers', () => {
+    const definition = {
+        id: 'f1',
+        language: 'ru',
+        fields: [{ id: 'a', type: 'text', label: 'Имя', required: false }],
+        title: 'Анкета',
+        texts: { submit: 'Отправить', error: 'Ошибка', closed_title: 'Форма закрыта', closed_body: 'Эта форма больше не принимает ответы.' },
+    }
+
+    async function openAndPress() {
+        fetchMock.mockResolvedValue(definition)
+        const wrapper = mount(FormView)
+
+        await flushPromises()
+
+        const mainButton = window.Telegram!.WebApp.MainButton
+        const onClick = vi.mocked(mainButton.onClick).mock.calls[0][0] as () => Promise<void>
+
+        await onClick()
+        await flushPromises()
+
+        return { wrapper, mainButton }
+    }
+
+    it('replaces the form by the reopen notice and hides the main button on a refused sign-in', async () => {
+        submitMock.mockRejectedValue(Object.assign(new Error('401'), { status: 401 }))
+
+        const { wrapper, mainButton } = await openAndPress()
+
+        expect(mainButton.hide).toHaveBeenCalledTimes(2)
+        expect(wrapper.find('form, input').exists()).toBe(false)
+        expect(wrapper.find('[role="alert"]').text()).toBe('Откройте форму заново из чата')
+    })
+
+    it('replaces the form by the closed page and keeps the Mini App open when the submission is refused as closed', async () => {
+        submitMock.mockRejectedValue(Object.assign(new Error('409'), { status: 409, body: {} }))
+
+        const { wrapper, mainButton } = await openAndPress()
+
+        expect(mainButton.hide).toHaveBeenCalled()
+        expect(window.Telegram!.WebApp.close).not.toHaveBeenCalled()
+        expect(wrapper.find('form, input').exists()).toBe(false)
+        expect(wrapper.text()).toContain('Форма закрыта')
+    })
+
+    it('names the form for assistive technology', async () => {
+        fetchMock.mockResolvedValue(definition)
+        const wrapper = mount(FormView)
+
+        await flushPromises()
+
+        expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('Анкета')
+    })
+
+    it('keeps the form and the main button and shows the throttle notice on a 429', async () => {
+        submitMock.mockRejectedValue(Object.assign(new Error('429'), { status: 429 }))
+
+        const { wrapper, mainButton } = await openAndPress()
+
+        expect(mainButton.hide).toHaveBeenCalledTimes(1)
+        expect(wrapper.find('input').exists()).toBe(true)
+        expect(wrapper.find('[role="alert"]').text()).toBe('Слишком много попыток, попробуйте через минуту')
     })
 })

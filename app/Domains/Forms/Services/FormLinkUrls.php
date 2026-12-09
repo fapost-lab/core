@@ -11,8 +11,8 @@ use App\Domains\Tenancy\Support\TenantHost;
  * The URLs a form link opens, on the current tenant's host: the Telegram Mini App's form page and the hosted form page
  * for every other channel. The token travels in the URL; it is the link's only credential on the hosted page.
  *
- * The hosted path `f/{token}` is reserved here: the hosted page, a later item of spec `forms-data-collection`, serves
- * it, and until then the link answers 404.
+ * The hosted path `f/{token}` is served by the hosted form page (`HostedFormPageController`); it answers a link that is
+ * used, expired or not the tenant's with a page that says so.
  */
 final readonly class FormLinkUrls
 {

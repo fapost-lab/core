@@ -5,10 +5,22 @@ description: "Building a form an assistant's flows send, translating it, and wha
 
 A form collects several answers on one screen instead of one message per answer. An
 assistant owns its forms; its flows send them. This page covers building a form. Sending
-one from a flow works in Telegram: the flow's **Form** node sends a button that opens the form
-in a Telegram Mini App, and a submitted form continues the flow past it. The Mini App shows the
-version of the form the flow sent, in the contact's language, and only to that contact. The page
-for other messengers has not shipped yet.
+one from a flow works in every channel: the flow's **Form** node sends a button that opens the
+form in a Telegram Mini App, and a contact on any other messenger gets a link to a form page in
+the browser. A submitted form continues the flow past it. Either way the contact sees the
+version of the form the flow sent, in their own language.
+
+## How a contact opens it
+
+In Telegram, on a workspace served over https, the contact taps the button and the form opens
+inside the app, for that contact only. Everywhere else, other messengers and Telegram on a
+workspace without https, the message carries a link to the form page. The link works once:
+after the answers are sent it shows a page saying the form is closed, and the same page
+appears if the flow has moved on without an answer. A link past the time the **Form** node
+allows shows a page saying it has expired, and a link that is not a form of this workspace
+says it does not work. Opening the link changes nothing, so a messenger previewing it does no
+harm. The page asks for the required fields before it sends anything, shows which answers the
+server did not accept, and asks to try again if sending failed.
 
 ## The list
 
@@ -61,7 +73,11 @@ in, and gives a field per language. A text left untranslated shows the base-lang
 
 A contact sees the form in their own language. When an answer does not pass the server's
 check, the message they read is a system text in their language too: the `forms.validation.*`
-keys on the [Translations](/using/translations) screen, which you can override there.
+keys on the [Translations](/using/translations) screen, which you can override there. The same
+goes for the form page's own words in the browser and in the Mini App (the send button, the
+thank-you, the closed and expired messages): the `forms.page.*` keys on that screen. When the
+page does not know the contact, such as a link that is not a form, it speaks the workspace's
+base language.
 
 What a contact's answer to a choice holds does not depend on the language: renaming or
 translating an option does not change the answers to it.

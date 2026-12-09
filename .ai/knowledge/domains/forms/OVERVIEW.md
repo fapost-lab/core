@@ -13,6 +13,8 @@ paths:
   - "tests/Feature/Domains/Forms/**"
   - tests/Architecture/FormsBoundariesTest.php
   - "database/migrations/tenant/*form_link_token*"
+  - "resources/js/forms/**"
+  - "resources/js/tma/**"
 reviewed_at: 2026-12-09
 ---
 # Forms
@@ -81,7 +83,18 @@ hosted-page token is the only protection of that path, so it is single-use: `con
 token id into the tenant table `form_link_token_uses`. A Telegram token is backed by initData HMAC and may be opened
 again. The domain issues the primitive only; the `form` node, the submission endpoint and the hosted page call it in
 phase 2. `FormLinkUrls` builds the two addresses a link opens on the tenant's host: the Mini App's
-`tma/form/{form}?token=…` and the hosted page's `f/{token}`, a path reserved before the hosted page exists.
+`tma/form/{form}?token=…` and the hosted page's `f/{token}`.
+
+`GET f/{token}` is the hosted form page, the form for a contact on a channel without Telegram's Mini App
+(`HostedFormPageController`, `Flow\Services\HostedFormPage`): plain HTML plus a small script that draws the form and
+posts to `POST f/submit`. It answers the version the session's marker recorded, in the contact's language, and the page
+that says why there is no form otherwise — `404` for a link that is not ours or not this tenant's, `410` expired, `409`
+closed (already answered or the session moved on). An expired link whose signature still verifies names its session, so its page is in that contact's language (read only, a foreign tenant's expired link is `404`). Opening never writes (a messenger's link preview is harmless) and the
+single-use mark is spent only by the submission. The URL carries the credential, so `MarkHostedFormPageResponse` (after
+`tenant`) puts `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` on every
+answer, a throttle's `429` included, which it draws as the page's own page with its own text (`forms.page.throttled`). The route has no `web` group (no
+session, no cookie, no CSRF) and its own throttle key `forms-open` (60 per minute), apart from the submit routes'
+counter so opening a page cannot use up submissions.
 
 ## The `form` node
 

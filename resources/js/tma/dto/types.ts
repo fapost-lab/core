@@ -13,6 +13,8 @@ export interface FormDefinition {
     language: string
     fields: FormFieldSchema[]
     title?: string
+    /** The screen's own texts by slot (`FormPageText::slot()`), in `language`; the Mini App reads them rather than keeping its own. */
+    texts: Record<string, string>
 }
 
 export interface FormSubmitResponse {
@@ -20,9 +22,14 @@ export interface FormSubmitResponse {
     submission_id: string
 }
 
-/** The body of a refused request: the status the server names, and the messages per field id for a 422. */
+/**
+ * The body of a refused request: the status the server names, and the messages per field id for a 422. A refusal of
+ * opening the form also carries the screen's texts, so the refusal is told in the contact's language.
+ */
 export interface ApiErrorBody {
     status?: string
     message?: string
     errors?: Record<string, string[]>
+    language?: string
+    texts?: Record<string, string>
 }

@@ -24,7 +24,7 @@ paths:
   - app/Console/Commands/CreateNextFlowLogPartitionCommand.php
   - app/Console/Commands/PruneFlowLogsCommand.php
   - "app/Domains/Flow/Templates/**"
-reviewed_at: 2026-11-25
+reviewed_at: 2026-12-09
 ---
 # Flow
 
@@ -143,7 +143,12 @@ Authoring — drafts, validation, publishing and the visual editor — is descri
   which runs the session (`runSession()`, never `MessageRouter`) while it still waits at the node with that
   submission (`adr-20261202-forms-submission-path`). Opening a Mini App link (`GET tma/api/forms/{form}?token=`) is
   `Services/FormDisplayService`: it writes nothing and takes no lock, and shows the version the marker recorded — never
-  the form's current one — localized for the contact. Both paths check the link through `Services/FormLinkResolver`
+  the form's current one — localized for the contact. The hosted page (`GET f/{token}`) is `Services/HostedFormPage`
+  over the same service (audience `hosted`); every text of both screens is a `forms.page.*` system translation read by
+  `Services/FormPageTexts` in the contact's language (the tenant's content base language when no contact is known).
+  `GET tma/api/forms/{form}` returns `language` and `texts` on success and on every refusal that has a page (`403`,
+  `404`, `409`, `410`, `422`); both GETs are throttled under the limiter key `forms-open`, apart from the submit routes'.
+  Both paths check the link through `Services/FormLinkResolver`
   (`403` when the initData person is not the session's contact). One difference: a link already answered is refused
   `409 closed` when opened, while submitting it again is answered as an accepted repeat.
 - Flow templates: a `FlowDraft` with `kind = template` is never started (the definition repository's

@@ -332,7 +332,12 @@ final class FormLinkTokenServiceTest extends FeatureTestCase
         $this->assertSame(FormLinkCheck::Invalid, $this->service(self::OLD_KEY)->inspect($token, FormLinkAudience::Hosted)->check);
 
         CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinutes(2));
-        $this->assertSame(FormLinkCheck::Expired, $this->tokens->inspect($token, FormLinkAudience::Hosted)->check);
+        $expired = $this->tokens->inspect($token, FormLinkAudience::Hosted);
+        $this->assertSame(FormLinkCheck::Expired, $expired->check);
+        $this->assertFalse($expired->isValid());
+        $this->assertTrue($expired->claims->binding->equals($foreign));
+        $this->assertSame(FormLinkCheck::Expired, $this->tokens->verify($token, FormLinkAudience::Hosted, $foreign)->check);
+        $this->assertNull($this->tokens->verify($token, FormLinkAudience::Hosted, $foreign)->claims);
         $this->assertSame(0, FormLinkTokenUse::query()->count());
     }
 
