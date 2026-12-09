@@ -60,7 +60,7 @@ rejects a `form` node that points at a form outside its own assistant.
 - [x] `forms-builder-config` — Builder `FormConfig.vue` override (form picker, `save_to`, field mapping), palette
   entry and `NodeIcon` (after: the form authoring screen — there is nothing to pick in the
   builder before a form can be authored)
-- [ ] `forms-publish-validation` — Publish-time validation that a `form` node references an existing form belonging
+- [x] `forms-publish-validation` — Publish-time validation that a `form` node references an existing form belonging
   to the same assistant (after: builder `FormConfig.vue` override — the check applies to
   the config that override produces)
 
