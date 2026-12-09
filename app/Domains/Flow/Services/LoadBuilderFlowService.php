@@ -19,6 +19,8 @@ use App\Domains\Flow\Models\FlowDraft;
 use App\Domains\Flow\Templates\TemplateExpander;
 use App\Domains\Flow\Templates\TemplateUsageFinder;
 use App\Domains\Flow\Webhook\FlowWebhookEndpointService;
+use App\Domains\Forms\Models\Form;
+use App\Domains\Forms\Repositories\FormRepository;
 use App\Domains\Tenancy\Settings\TenantSettings;
 
 final readonly class LoadBuilderFlowService
@@ -36,6 +38,7 @@ final readonly class LoadBuilderFlowService
         private TemplateUsageFinder $templateUsages,
         private FlowWebhookEndpointService $webhookEndpoints,
         private TriggerPauseService $triggerPauses,
+        private FormRepository $forms,
     ) {
     }
 
@@ -67,6 +70,7 @@ final readonly class LoadBuilderFlowService
             availableActions: $this->availableActions(),
             availableCountries: $this->countries->toOptions($assistantCountries),
             availableTemplates: $draft->isTemplate() ? [] : $this->availableTemplates((string) $draft->assistant_id),
+            availableForms: $this->availableForms((string) $draft->assistant_id),
             usedBy: $draft->isTemplate()
                 ? array_map(static fn (FlowDraft $host): array => ['id' => $host->flow_id, 'name' => $host->name], $this->templateUsages->hostsOf($draft))
                 : [],
@@ -133,5 +137,55 @@ final readonly class LoadBuilderFlowService
         }
 
         return $options;
+    }
+
+    /**
+     * The assistant's forms with the fields of their current schema, for the `form` node's picker and its profile
+     * field mapping. A field that is not an object or has no string id is skipped; a form whose schema does not parse
+     * lists no fields, so one bad form never stops the builder opening. A label is kept as stored.
+     *
+     * @return list<array{id: string, name: string, version: int, fields: list<array{id: string, type: string, label: string|array<array-key, mixed>}>}>
+     */
+    private function availableForms(string $assistantId): array
+    {
+        return $this->forms->listForAssistant($assistantId)
+            ->map(fn (Form $form): array => [
+                'id'      => (string) $form->getKey(),
+                'name'    => $form->name,
+                'version' => $form->version,
+                'fields'  => $this->formFields($form->schema),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<array{id: string, type: string, label: string|array<array-key, mixed>}>
+     */
+    private function formFields(mixed $schema): array
+    {
+        $raw = is_array($schema) ? ($schema['fields'] ?? null) : null;
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $fields = [];
+
+        foreach ($raw as $field) {
+            if (! is_array($field) || ! is_string($field['id'] ?? null) || '' === $field['id']) {
+                continue;
+            }
+
+            $label = $field['label'] ?? '';
+
+            $fields[] = [
+                'id'    => $field['id'],
+                'type'  => is_string($field['type'] ?? null) ? $field['type'] : '',
+                'label' => is_string($label) || is_array($label) ? $label : '',
+            ];
+        }
+
+        return $fields;
     }
 }

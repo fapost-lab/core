@@ -69,6 +69,21 @@ export interface AvailableTemplate {
     parameters?: AvailableTemplateParameter[]
 }
 
+/** A field of an assistant's form: the label is as stored, a string or a map of language code to text. */
+export interface AvailableFormField {
+    id: string
+    type: string
+    label: string | Record<string, string>
+}
+
+/** A form of the flow's assistant, offered by the `form` node's picker. */
+export interface AvailableForm {
+    id: string
+    name: string
+    version: number
+    fields: AvailableFormField[]
+}
+
 export interface WebhookEndpointInfo {
     url: string
     has_secret: boolean
@@ -98,6 +113,7 @@ export interface BuilderFlowPayload {
     flowId: string
     kind?: FlowKind
     availableTemplates?: AvailableTemplate[]
+    availableForms?: AvailableForm[]
     usedBy?: Array<{id: string; name: string}>
     name: string
     draftVersion: number

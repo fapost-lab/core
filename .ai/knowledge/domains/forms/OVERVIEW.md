@@ -13,7 +13,7 @@ paths:
   - "tests/Feature/Domains/Forms/**"
   - tests/Architecture/FormsBoundariesTest.php
   - "database/migrations/tenant/*form_link_token*"
-reviewed_at: 2026-12-02
+reviewed_at: 2026-12-09
 ---
 # Forms
 
@@ -99,6 +99,15 @@ an author puts on a button. The hosted link's token travels in the message text,
 transcript a copy with it masked (`transcript_text`, `FormLinkUrls::redact()`); the web-app button's URL never reaches
 the transcript, which keeps a button's label and action only. Which channel the node prepares for and which one
 delivers is one query, `ContactDeliveryChannel::query()`.
+
+The builder's `FormConfig.vue` override writes the node's config. It offers only the forms of the flow's assistant
+(`availableForms` in the builder payload, from `FormRepository::listForAssistant()`, each with its current fields; a form
+whose schema does not parse is listed without fields so the builder still opens) and keeps a stored `form_id` it cannot
+find, flagged, rather than clearing it. The field → profile mapping is `contact_mapping`: an object
+`{"<form field id>": "contact.<key>" | "contact.<group>.<key>"}`, absent when nothing is mapped, reset when another form
+is picked. `validate()` checks its shape only (keys by `FormField::ID_PATTERN`, targets by `ContactWriter`'s depth
+rule); reserved contact names are left to `ContactWriter` at write. `form@1` stores the mapping and does not apply it
+yet: applying it through `ContactWriterInterface` is a later version of the node.
 
 ## The submission path
 
