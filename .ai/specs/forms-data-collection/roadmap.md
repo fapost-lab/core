@@ -60,7 +60,7 @@ rejects a `form` node that points at a form outside its own assistant.
 - [x] `forms-builder-config` — Builder `FormConfig.vue` override (form picker, `save_to`, field mapping), palette
   entry and `NodeIcon` (after: the form authoring screen — there is nothing to pick in the
   builder before a form can be authored)
-- [ ] `forms-publish-validation` — Publish-time validation that a `form` node references an existing form belonging
+- [x] `forms-publish-validation` — Publish-time validation that a `form` node references an existing form belonging
   to the same assistant (after: builder `FormConfig.vue` override — the check applies to
   the config that override produces)
 
@@ -70,7 +70,7 @@ Goal: a submitted form becomes part of the contact record and the operator-visib
 history, not just a flow variable. Done when: a submitted answer updates the mapped
 contact field, appears in the transcript, and can be exported.
 
-- [ ] Field → `contact.*` mapping applied through `ContactWriterInterface`
+- [ ] `forms-contact-mapping` — Field → `contact.*` mapping applied through `ContactWriterInterface`
 - [ ] File answers ingested through `MediaIngestor`
 - [ ] Submission recorded in the transcript as a system message
 - [ ] `forms-answers-export` — Export of form answers
