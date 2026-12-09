@@ -72,7 +72,7 @@ contact field, appears in the transcript, and can be exported.
 
 - [x] `forms-contact-mapping` — Field → `contact.*` mapping applied through `ContactWriterInterface`
 - [ ] File answers ingested through `MediaIngestor`
-- [ ] Submission recorded in the transcript as a system message
+- [ ] `forms-transcript-record` — Submission recorded in the transcript as a system message
 - [ ] `forms-answers-export` — Export of form answers
 - [ ] Form builder improvement epic filed: the owner's review notes on the first editor (#593) collected into a spec with its own roadmap, and that spec started as an epic (owner, 2026-12-02: the current editor is the base for phases 2–4; improving it is a separate epic) (after: the rest of this spec — the notes cover the editor as phases 2–4 leave it)
 
