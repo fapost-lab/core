@@ -3,12 +3,13 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Tma\TmaFormController;
+use App\Http\Middleware\ExpectJsonResponse;
 use App\Http\Middleware\RefuseWritesWhenTenantStopped;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('tma/api')
-    ->middleware(['tenant', 'tma.auth', RefuseWritesWhenTenantStopped::class])
+    ->middleware([ExpectJsonResponse::class, 'tenant', 'tma.auth', RefuseWritesWhenTenantStopped::class])
     ->withoutMiddleware([PreventRequestForgery::class])
     ->group(function (): void {
         Route::get('/forms/{formId}', [TmaFormController::class, 'show']);

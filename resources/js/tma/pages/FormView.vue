@@ -8,19 +8,29 @@ import FormRenderer from '@shared/forms/FormRenderer.vue'
 const route = useRoute()
 const telegram = useTelegram()
 const formId = Array.isArray(route.params.formId) ? route.params.formId[0] : route.params.formId
+const token = typeof route.query.token === 'string' && route.query.token !== '' ? route.query.token : null
 const {
     definition,
     answers,
     loading,
     submitting,
     submitted,
-    error,
+    loadError,
+    submitError,
+    fieldErrors,
     isValid,
     load,
     submit,
-} = useForm(formId)
+} = useForm(formId, token)
 
 const hasAttemptedSubmit = ref(false)
+
+/** The server's messages per field, under the label the contact sees; an id the form has no field for keeps the id. */
+const errorList = computed(() => Object.entries(fieldErrors.value).map(([id, messages]) => {
+    const field = definition.value?.fields.find((candidate) => candidate.id === id)
+
+    return { id, label: typeof field?.label === 'string' ? field.label : id, messages }
+}))
 
 const canSubmit = computed(() => !loading.value && !submitting.value && !submitted.value)
 
@@ -33,6 +43,10 @@ onMounted(async () => {
     telegram.expand()
 
     await load()
+
+    if (loadError.value) {
+        return
+    }
 
     telegram.showMainButton('Submit', async () => {
         if (submitting.value) {
@@ -50,6 +64,8 @@ onMounted(async () => {
 
         if (submitted.value) {
             telegram.close()
+        } else if (loadError.value) {
+            hideMainButton()
         }
     })
 })
@@ -65,8 +81,8 @@ onUnmounted(() => {
             <span class="text-sm text-gray-400">Loading...</span>
         </div>
 
-        <div v-else-if="error" class="mt-8 text-center text-sm text-red-500">
-            {{ error }}
+        <div v-else-if="loadError" class="mt-8 text-center text-sm text-red-500">
+            {{ loadError }}
         </div>
 
         <div v-else-if="submitted" class="mt-8 text-center">
@@ -75,7 +91,6 @@ onUnmounted(() => {
         </div>
 
         <template v-else-if="definition">
-            <h1 class="mb-6 text-lg font-semibold text-gray-800">{{ definition.title }}</h1>
             <!-- The server sends the texts already in the contact's language; a text still given as a map shows that language. -->
             <FormRenderer
                 v-model:answers="answers"
@@ -84,6 +99,12 @@ onUnmounted(() => {
                 :base-language="definition.language ?? ''"
                 select-placeholder="Select..."
             />
+            <div v-if="submitError" class="mt-4 text-sm text-red-500" role="alert">
+                <p>{{ submitError }}</p>
+                <ul v-if="errorList.length > 0" class="mt-1 list-disc pl-5">
+                    <li v-for="item in errorList" :key="item.id">{{ item.label }}: {{ item.messages.join(' ') }}</li>
+                </ul>
+            </div>
             <p
                 v-if="hasAttemptedSubmit && !isValid && canSubmit"
                 class="mt-4 text-sm text-red-500"

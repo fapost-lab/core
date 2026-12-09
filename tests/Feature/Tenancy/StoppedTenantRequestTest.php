@@ -87,7 +87,8 @@ final class StoppedTenantRequestTest extends FeatureTestCase
         $headers = ['X-Telegram-Init-Data' => TelegramInitDataSigner::freshFor('123456:stopped-tenant-bot')];
 
         $this->postJson('/tma/api/forms/form-1/submit', ['answers' => []], $headers)->assertStatus(423);
-        $this->getJson('/tma/api/forms/form-1', $headers)->assertOk();
+        // Reaches the controller (its 422 for the missing link token), where the stop would have answered 423.
+        $this->getJson('/tma/api/forms/form-1', $headers)->assertUnprocessable();
     }
 
     public function test_the_hosted_form_submit_is_refused_before_its_token_is_read(): void

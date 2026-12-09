@@ -31,11 +31,23 @@ final class FormSubmissionResponse
                 'status' => $outcome->status->value,
                 'errors' => $outcome->errors,
             ], Response::HTTP_UNPROCESSABLE_ENTITY),
-            FormSubmissionStatus::NotFound  => self::status($outcome->status, Response::HTTP_NOT_FOUND),
-            FormSubmissionStatus::Expired   => self::status($outcome->status, Response::HTTP_GONE),
-            FormSubmissionStatus::Closed    => self::status($outcome->status, Response::HTTP_CONFLICT),
-            FormSubmissionStatus::Forbidden => self::status($outcome->status, Response::HTTP_FORBIDDEN),
+            default => self::refused($outcome->status),
+        };
+    }
+
+    /**
+     * The answer to a status that refuses the request, for the paths that answer no submission (opening a form).
+     */
+    public static function refused(FormSubmissionStatus $status): JsonResponse
+    {
+        return match ($status) {
+            FormSubmissionStatus::NotFound  => self::status($status, Response::HTTP_NOT_FOUND),
+            FormSubmissionStatus::Expired   => self::status($status, Response::HTTP_GONE),
+            FormSubmissionStatus::Closed    => self::status($status, Response::HTTP_CONFLICT),
+            FormSubmissionStatus::Forbidden => self::status($status, Response::HTTP_FORBIDDEN),
             FormSubmissionStatus::Busy      => self::busy(),
+            FormSubmissionStatus::Invalid   => self::status($status, Response::HTTP_UNPROCESSABLE_ENTITY),
+            FormSubmissionStatus::Accepted  => self::status($status, Response::HTTP_OK),
         };
     }
 
