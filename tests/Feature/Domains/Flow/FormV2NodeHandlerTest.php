@@ -145,6 +145,28 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
         $this->assertAttributes(['interests' => ['music', 'chess'], 'colors' => ['red', 'blue']]);
     }
 
+    /**
+     * A retried `submitted` step runs on the same state, as its state changes never committed: a replace-write repeats
+     * harmlessly, and an append to an array variable repeats its elements, as an `input` node's does — accepted.
+     */
+    public function test_a_retried_submission_rewrites_a_scalar_and_repeats_an_array_append(): void
+    {
+        $this->declared['contact::interests'] = VariableType::Array;
+        $mapping                              = ['f_email' => 'contact.email', 'f_interests' => 'contact.interests'];
+        $answers                              = ['f_email' => 'ann@example.test', 'f_interests' => ['music', 'chess']];
+
+        $first = $this->submit($mapping, $answers);
+        $this->contact->refresh();
+        $second = $this->submit($mapping, $answers);
+
+        foreach ([$first, $second] as $result) {
+            $this->assertSame(FormNodeHandler::SUBMITTED, $result->sourceHandle);
+            $this->assertSame(2, $result->metadata['contact_fields']);
+        }
+
+        $this->assertAttributes(['email' => 'ann@example.test', 'interests' => ['music', 'chess', 'music', 'chess']]);
+    }
+
     public function test_a_run_without_a_writer_still_leaves_by_submitted(): void
     {
         $result = $this->submit(['f_email' => 'contact.email'], ['f_email' => 'ann@example.test'], withWriter: false);
