@@ -23,6 +23,7 @@ enum MessageContentType: string
     case Location = 'location';
     case Contact  = 'contact';
     case Callback = 'callback';
+    case Form     = 'form';
     case Unknown  = 'unknown';
 
     /**

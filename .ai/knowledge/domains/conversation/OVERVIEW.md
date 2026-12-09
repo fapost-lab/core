@@ -44,8 +44,10 @@ sender supplies it. Only `FlowMessageSender` sets it, computed by Core (never fr
 form link's token (`FormLinkUrls::redact()`), so the token reaches neither the queue payload nor the row; the redactor
 chain still runs over that copy. The capture sites are Webhook's `IncomingMessageJob`,
 `MessageSender` (`app/Domains/Messaging/MessageSender.php`, Messaging — not Channels), Flow's
-`FlowMessageSender` and `ConversationReplyService`. Inbound is logged before routing, outbound after
-the delivery result.
+`FlowMessageSender`, `ConversationReplyService` and Flow's `FormSubmissionTranscript` (an accepted form submission:
+one inbound `system` entry of content type `form`, built by `ConversationCaptureFactory::forFormSubmission()`, keyed
+`form_submission:{id}`, answers with labels in the contact's language in the payload). Inbound is logged before
+routing, outbound after the delivery result.
 Delivery receipts: Webhook's `IncomingMessageJob` passes each receipt a connector's inbound adapter reports
 (`ReportsDeliveryReceiptsInterface`) to `ConversationLogger::updateDeliveryStatus(channelId, providerMessageId, status)`,
 which queues `UpdateConversationDeliveryStatusJob`; the store applies it as one conditional UPDATE within the channel,

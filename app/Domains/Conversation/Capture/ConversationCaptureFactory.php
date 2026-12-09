@@ -135,6 +135,46 @@ final class ConversationCaptureFactory
     }
 
     /**
+     * Build the transcript entry for an accepted form submission: a system entry on the contact's side of the thread
+     * (the contact did it, so it counts as unread), keyed by the submission so a second write is dropped.
+     *
+     * @param  array<string, mixed>  $payload  {form, submission_id, fields}
+     */
+    public function forFormSubmission(
+        string $tenantId,
+        string $assistantId,
+        string $contactId,
+        string $channelId,
+        string $platform,
+        string $formName,
+        array $payload,
+        string $flowSessionId,
+        string $nodeId,
+        string $submissionId,
+    ): MessageLogEntry {
+        return new MessageLogEntry(
+            tenantId: $tenantId,
+            assistantId: $assistantId,
+            contactId: $contactId,
+            channelId: $channelId,
+            platform: $platform,
+            direction: MessageDirection::Inbound,
+            senderType: MessageSenderType::System,
+            contentType: MessageContentType::Form,
+            text: $formName,
+            payload: $payload,
+            media: [],
+            providerMessageId: null,
+            replyToProviderMessageId: null,
+            origin: MessageOrigin::Flow,
+            originRef: ['flow_session_id' => $flowSessionId, 'node_id' => $nodeId],
+            idempotencyKey: 'form_submission:' . $submissionId,
+            status: DeliveryStatus::Received,
+            occurredAt: CarbonImmutable::now('UTC'),
+        );
+    }
+
+    /**
      * The transcript payload of an outbound message: its buttons as labels with their action (the callback payload
      * is an internal token and stays out), or, for a message that still carries raw provider markup, that markup.
      *

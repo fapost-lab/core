@@ -81,6 +81,17 @@ version keeps ignoring the mapping, and the panel says so. Add the node again to
 - A list of answers goes to a profile variable declared as a list one item at a time; to any
   other variable it is saved as one value.
 
+## Submissions in the conversation
+
+When a contact's submission is accepted, the conversation transcript gets one system entry:
+**Form submitted: the form's name**, with each field's label and the answer given, in the form's
+field order. The labels and choice texts are the ones the contact saw, so the entry stays readable
+after you edit or delete the form. A submission is recorded once: opening the link again or
+sending it twice adds nothing, and a submission refused as invalid is not recorded. The entry is
+erased with the conversation or the contact, like any other transcript entry, and everyone who
+can read the conversation sees the answers. Forms have no file fields yet, so there are no
+files to show.
+
 ## Languages
 
 Texts — labels, placeholders and the options of a choice — are written in the workspace's

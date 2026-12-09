@@ -358,7 +358,17 @@ function seize(): void {
                 <Badge v-if="message.senderType === 'staff'" variant="info">{{ t.owner.staff }}</Badge>
               </span>
               <div :class="['w-[85%] rounded-xl px-3 py-2 text-sm sm:w-[70%]', bubbleClass(message)]">
-                <p v-if="message.contentType !== 'text'" class="text-muted-foreground mb-1 text-xs">{{ t.content_types[message.contentType] ?? message.contentType }}</p>
+                <p v-if="message.contentType !== 'text' && !message.form" class="text-muted-foreground mb-1 text-xs">{{ t.content_types[message.contentType] ?? message.contentType }}</p>
+
+                <div v-if="message.form">
+                  <p class="font-medium break-words">{{ interpolate(t.form_submitted, { name: message.form.name }) }}</p>
+                  <dl v-if="message.form.fields.length > 0" class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <template v-for="(field, index) in message.form.fields" :key="index">
+                      <dt class="text-muted-foreground break-words">{{ field.label }}</dt>
+                      <dd class="break-words whitespace-pre-wrap">{{ field.value }}</dd>
+                    </template>
+                  </dl>
+                </div>
 
                 <p v-if="message.text" class="break-words whitespace-pre-wrap">{{ message.text }}</p>
 

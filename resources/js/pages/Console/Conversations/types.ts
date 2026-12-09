@@ -19,6 +19,7 @@ export interface ConversationsTranslations {
   owner: { bot: string; queued: string; staff: string; staff_named: string; waiting: string; you: string }
   handling_status: { bot: string; queued_since: string; staff_named: string; staff_you: string; staff: string }
   content_types: Record<string, string>
+  form_submitted: string
   delivery: Record<string, string>
   media: { pending: string; failed: string }
   today: string
@@ -78,6 +79,11 @@ export interface MessageMedia {
   url: string | null
 }
 
+export interface MessageForm {
+  name: string
+  fields: { label: string; value: string }[]
+}
+
 export interface Message {
   id: string
   direction: 'inbound' | 'outbound'
@@ -85,6 +91,7 @@ export interface Message {
   author: string
   contentType: string
   text: string | null
+  form: MessageForm | null
   media: MessageMedia[]
   buttons: string[]
   delivery: string | null

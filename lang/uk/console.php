@@ -1180,9 +1180,11 @@ return [
             'location' => 'Геолокація',
             'contact'  => 'Контакт',
             'callback' => 'Натискання кнопки',
+            'form'     => 'Форму надіслано',
             'unknown'  => 'Вкладення',
         ],
-        'delivery' => [
+        'form_submitted' => 'Форму надіслано: :name',
+        'delivery'       => [
             'received'  => 'Отримано',
             'queued'    => 'У черзі',
             'sent'      => 'Надіслано',

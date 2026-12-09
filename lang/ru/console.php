@@ -1180,9 +1180,11 @@ return [
             'location' => 'Геолокация',
             'contact'  => 'Контакт',
             'callback' => 'Нажатие кнопки',
+            'form'     => 'Форма отправлена',
             'unknown'  => 'Вложение',
         ],
-        'delivery' => [
+        'form_submitted' => 'Форма отправлена: :name',
+        'delivery'       => [
             'received'  => 'Получено',
             'queued'    => 'В очереди',
             'sent'      => 'Отправлено',
