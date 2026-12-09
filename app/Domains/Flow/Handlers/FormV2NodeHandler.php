@@ -81,6 +81,14 @@ final class FormV2NodeHandler extends AbstractFormNodeHandler
 
             $value = $answers[$fieldId] ?? null;
 
+            // A file answer is a list of descriptors: a profile field holding one would keep the file past the contact's
+            // erasure of it. Publishing refuses the mapping; a flow published before the field was added is skipped here.
+            if ($this->isFileAnswer($value)) {
+                $this->skipped($context, $fieldId, $target, 'file_answer');
+
+                continue;
+            }
+
             if (! $this->isWritable($value)) {
                 continue;
             }
@@ -94,6 +102,15 @@ final class FormV2NodeHandler extends AbstractFormNodeHandler
         }
 
         return $written;
+    }
+
+    /**
+     * Whether the answer is a file field's: a list whose elements are file descriptors.
+     */
+    private function isFileAnswer(mixed $value): bool
+    {
+        return is_array($value) && array_is_list($value) && [] !== $value
+            && array_reduce($value, static fn (bool $all, mixed $element): bool => $all && is_array($element) && array_key_exists('media_file_id', $element), true);
     }
 
     /**

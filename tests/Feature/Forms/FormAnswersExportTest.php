@@ -95,6 +95,24 @@ final class FormAnswersExportTest extends FeatureTestCase
         $this->assertCount(3, $rows);
     }
 
+    public function test_a_file_answer_is_the_names_of_its_files_and_never_a_link(): void
+    {
+        $this->app->make(FormRepository::class)->save($this->form, 'Signup form', ['fields' => [
+            ['id' => 'f_cv', 'type' => 'file', 'label' => ['en' => 'CV']],
+        ]], 1);
+
+        $file = static fn (string $name): array => ['media_file_id' => (string) Str::uuid(), 'name' => $name, 'kind' => 'document', 'mime_type' => 'application/pdf', 'size' => 10];
+
+        $this->submission(2, ['f_cv' => [$file('cv.pdf'), $file('=cmd.pdf')]], '2026-12-02 10:00:00');
+
+        $body = $this->actingAs($this->admin())->get("/builder/forms/{$this->form->getKey()}/answers.csv")->streamedContent();
+        $rows = $this->parse($body);
+
+        $this->assertSame("cv.pdf, =cmd.pdf", $rows[1][4]);
+        $this->assertStringNotContainsString('http', $body);
+        $this->assertStringNotContainsString('media_file_id', $body);
+    }
+
     public function test_the_stream_re_enters_the_tenant_after_the_request_context_is_gone(): void
     {
         $this->submission(1, ['f_name' => 'Streamed'], '2026-12-01 10:00:00');

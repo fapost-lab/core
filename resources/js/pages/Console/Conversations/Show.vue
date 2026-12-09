@@ -365,7 +365,19 @@ function seize(): void {
                   <dl v-if="message.form.fields.length > 0" class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                     <template v-for="(field, index) in message.form.fields" :key="index">
                       <dt class="text-muted-foreground break-words">{{ field.label }}</dt>
-                      <dd class="break-words whitespace-pre-wrap">{{ field.value }}</dd>
+                      <dd v-if="field.files && field.files.length > 0" class="flex flex-col gap-1 break-words">
+                        <template v-for="(file, fileIndex) in field.files" :key="fileIndex">
+                          <a v-if="file.url" :href="file.url" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 underline">
+                            <FileText class="size-4 shrink-0" aria-hidden="true" />
+                            {{ file.name || t.attachment }} · {{ formatSize(Math.max(1, Math.ceil(file.size / 1024))) }}
+                          </a>
+                          <span v-else class="inline-flex items-center gap-1.5">
+                            <FileText class="size-4 shrink-0" aria-hidden="true" />
+                            {{ file.name || t.attachment }} · {{ formatSize(Math.max(1, Math.ceil(file.size / 1024))) }}
+                          </span>
+                        </template>
+                      </dd>
+                      <dd v-else class="break-words whitespace-pre-wrap">{{ field.value }}</dd>
                     </template>
                   </dl>
                 </div>

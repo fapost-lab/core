@@ -21,6 +21,7 @@ function mountConfig(config: Record<string, unknown>, version = 2) {
         {id: SIGNUP, name: 'Signup', version: 3, fields: [
             {id: 'email', type: 'email', label: {en: 'E-mail', uk: 'Пошта'}},
             {id: 'city', type: 'text', label: 'City'},
+            {id: 'cv', type: 'file', label: 'CV'},
         ]},
         {id: SURVEY, name: 'Survey', version: 1, fields: []},
     ]
@@ -85,6 +86,14 @@ describe('FormConfig', () => {
         expect(rows[1].text()).toContain('City')
     })
 
+    it('does not offer a file field a profile row', () => {
+        const wrapper = mountConfig({form_id: SIGNUP})
+
+        const rows = wrapper.findAll('[data-test=profile-row]')
+        expect(rows).toHaveLength(2)
+        expect(rows.map((row) => row.text()).join(' ')).not.toContain('CV')
+    })
+
     it('stores a typed profile field with the contact prefix and drops the key when cleared', async () => {
         const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {email: 'contact.email'}})
         const inputs = wrapper.findAll('[data-test=profile-target]')
@@ -139,6 +148,16 @@ describe('FormConfig', () => {
 
     it('lists a mapping of an unknown field as stale and removes it on request', async () => {
         const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {gone: 'contact.old', email: 'contact.email'}})
+
+        expect(wrapper.findAll('[data-test=profile-stale]')).toHaveLength(1)
+
+        await wrapper.find('[data-test=profile-stale-remove]').trigger('click')
+
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.email'})
+    })
+
+    it('lists a mapping of a file field as stale so the author can remove it', async () => {
+        const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {cv: 'contact.cv', email: 'contact.email'}})
 
         expect(wrapper.findAll('[data-test=profile-stale]')).toHaveLength(1)
 

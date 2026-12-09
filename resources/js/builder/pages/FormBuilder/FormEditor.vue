@@ -195,6 +195,7 @@ useFlashToasts()
                                 :issues="issues"
                                 :base="base"
                                 :rules="rules"
+                                :type-groups="typeGroups"
                                 :disabled="readOnly"
                                 :t="t"
                                 @update:field="onUpdateField"
@@ -212,6 +213,7 @@ useFlashToasts()
                                     :language="base"
                                     :base-language="base"
                                     :select-placeholder="t.preview.select_placeholder"
+                                    :texts="{ upload_choose: t.preview.choose_file }"
                                     id-prefix="preview"
                                 />
                             </div>

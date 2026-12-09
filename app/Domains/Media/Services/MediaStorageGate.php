@@ -22,7 +22,7 @@ use LogicException;
  * The stored total is counted only when a limit is set, so a tenant without one pays no query.
  *
  * Staff paths (`upload`, `api`) fail closed when the operator errors; inbound paths
- * (`input_node`, `conversation`) fail open, because nobody is there to retry and a broken
+ * (`input_node`, `conversation`, `form`) fail open, because nobody is there to retry and a broken
  * operator must not lose the files of every bot's clients.
  */
 final readonly class MediaStorageGate
@@ -79,6 +79,6 @@ final readonly class MediaStorageGate
 
     private function failsOpen(MediaSource $source): bool
     {
-        return MediaSource::InputNode === $source || MediaSource::Conversation === $source;
+        return MediaSource::InputNode === $source || MediaSource::Conversation === $source || MediaSource::Form === $source;
     }
 }

@@ -16,6 +16,8 @@ export type HostedFormResult =
 export interface HostedFormPayload {
     token: string
     submitUrl: string
+    /** Where the files of file fields are sent first (`forms.hosted.upload`). */
+    uploadUrl: string
     language: string
     fields: FormFieldSchema[]
     /** The page's texts by slot (`FormPageText::slot()`), already in the contact's language. */

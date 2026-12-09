@@ -295,6 +295,45 @@ final class ConversationsConsoleTest extends FeatureTestCase
                 ->etc());
     }
 
+    public function test_a_file_answer_lists_its_files_with_a_signed_link_only_for_who_may_view_contacts(): void
+    {
+        $thread = $this->thread(['message_count' => 1]);
+        $file   = $this->mediaFile(self::TENANT_ID, 'cv');
+        $file->forceFill(['source' => MediaSource::Form])->save();
+
+        $this->message($thread, [
+            'sender_type'  => 'system',
+            'content_type' => 'form',
+            'text'         => 'Apply',
+            'payload'      => json_encode(['form' => ['id' => 'f', 'name' => 'Apply', 'version' => 1], 'submission_id' => 's', 'fields' => [
+                ['id' => 'a', 'type' => 'file', 'label' => 'CV', 'value' => [['media_file_id' => (string) $file->getKey(), 'name' => 'cv.pdf', 'size' => 2048]]],
+                ['id' => 'b', 'type' => 'file', 'label' => 'Photo', 'value' => []],
+            ]]),
+            'media' => json_encode([['media_file_id' => (string) $file->getKey(), 'kind' => 'document', 'mime' => 'application/pdf', 'file_name' => 'cv.pdf', 'size' => 2048, 'status' => 'ready']]),
+        ]);
+
+        $this->actingAs($this->admin())
+            ->get($this->viewUrl($thread))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('messages.0.form.fields.0.label', 'CV')
+                ->where('messages.0.form.fields.0.value', 'cv.pdf')
+                ->where('messages.0.form.fields.0.files.0.name', 'cv.pdf')
+                ->where('messages.0.form.fields.0.files.0.size', 2048)
+                ->where('messages.0.form.fields.0.files.0.url', fn ($url) => is_string($url) && str_contains($url, "/files/{$file->getKey()}/raw") && str_contains($url, 'signature='))
+                ->where('messages.0.form.fields.1.value', trans('conversation.form.empty'))
+                ->where('messages.0.form.fields.1.files', [])
+                // The files are drawn in the card, not once more as attachments.
+                ->where('messages.0.media', [])
+                ->etc());
+
+        $this->actingAs($this->operator())
+            ->get($this->viewUrl($thread))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('messages.0.form.fields.0.files.0.name', 'cv.pdf')
+                ->where('messages.0.form.fields.0.files.0.url', null)
+                ->etc());
+    }
+
     public function test_a_thread_lists_the_assistants_recent_threads_beside_it_and_no_other_assistants(): void
     {
         $thread  = $this->thread(['last_message_at' => Carbon::parse('2026-10-01 10:00:00'), 'last_message_preview' => 'older', 'unread_count' => 2], externalId: 'chat-a');

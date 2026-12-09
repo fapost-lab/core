@@ -20,7 +20,7 @@ paths:
   - "app/Http/Controllers/Admin/Media*Controller.php"
   - "app/Http/Requests/Admin/*Media*"
   - "resources/js/pages/Console/Media/**"
-reviewed_at: 2026-10-10
+reviewed_at: 2026-12-10
 ---
 # Media glossary
 
@@ -56,11 +56,13 @@ Its `alreadyDelivered` result means the upload itself was the send (Telegram).
 ## Ingestor
 
 `MediaIngestorInterface`: downloads a file from a provider, stores it through the upload
-pipeline, and seeds the channel ref.
+pipeline, and seeds the channel ref (`ingestFromChannel()`); or stores a file uploaded over HTTP by a contact
+(`ingestUpload()`), naming the stored object from the content and keeping the client's name only as a label.
 
 ## Source
 
-Where a file came from: `upload`, `input_node`, `api`, `conversation`.
+Where a file came from: `upload`, `input_node`, `api`, `conversation`, `form` (a file a contact attached to a form's
+file field). `conversation` and `form` files are not library files (`MediaFile::inLibrary()`).
 
 ## Inbox folder
 

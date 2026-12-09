@@ -16,4 +16,7 @@ enum MediaSource: string
     case InputNode    = 'input_node';
     case Api          = 'api';
     case Conversation = 'conversation';
+
+    /** A file a contact attached to a form's file field; kept out of the media library like a transcript attachment. */
+    case Form = 'form';
 }

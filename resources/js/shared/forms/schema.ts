@@ -29,11 +29,41 @@ export interface FormSchema {
     fields: FormFieldSchema[]
 }
 
-/** An answer per field id: text for a text input or a select, a tick for a checkbox. */
-export type FormAnswers = Record<string, string | boolean>
+/** An answer per field id: text for a text input or a select, a tick for a checkbox, the handles of the uploaded files for a file field. */
+export type FormAnswers = Record<string, string | boolean | string[]>
 
 /** How a constraint's value is checked, and which control an editor draws for it. */
-export type ConstraintKind = 'count' | 'number' | 'flag' | 'pattern' | 'country'
+export type ConstraintKind = 'count' | 'number' | 'flag' | 'pattern' | 'country' | 'type_groups'
+
+/**
+ * The file type groups of `App\Domains\Forms\Enums\FormFileTypeGroup`, which a `type_groups` constraint names, with
+ * the MIME types of each (`config/forms.php`, `forms.uploads.groups`). The server judges a file by its content; the
+ * types here only fill the file picker's `accept` hint.
+ */
+export const FILE_TYPE_GROUPS: Record<string, string[]> = {
+    images: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'],
+    documents: [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/vnd.oasis.opendocument.text',
+        'application/vnd.oasis.opendocument.spreadsheet',
+        'application/vnd.oasis.opendocument.presentation',
+        'application/rtf',
+        'text/rtf',
+        'text/plain',
+        'text/csv',
+    ],
+    audio: ['audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/x-aac', 'audio/flac', 'audio/x-flac'],
+    video: ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska', 'video/x-msvideo', 'video/3gpp'],
+}
+
+/** The groups a file field accepts when its author names none. */
+export const DEFAULT_FILE_TYPE_GROUPS = ['images', 'documents']
 
 export interface ConstraintDescriptor {
     name: string
@@ -92,6 +122,12 @@ export function acceptsConstraint(kind: ConstraintKind, value: unknown): boolean
             return typeof value === 'string' && value !== ''
         case 'country':
             return typeof value === 'string' && /^[A-Z]{2}$/.test(value)
+        case 'type_groups':
+            return (
+                Array.isArray(value)
+                && value.every((name) => typeof name === 'string' && Object.hasOwn(FILE_TYPE_GROUPS, name))
+                && new Set(value).size === value.length
+            )
     }
 }
 

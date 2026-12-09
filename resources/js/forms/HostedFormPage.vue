@@ -6,6 +6,7 @@ import { initialAnswers, requiredAnswered } from '@shared/forms/answers'
 import FormResultCard from '@shared/forms/FormResultCard.vue'
 import type { ClosedReason } from '@shared/forms/refusal'
 import { submitHostedForm, type HostedFormPayload } from './hostedForm'
+import { hostedUploader } from './hostedUpload'
 
 /**
  * The hosted form page a contact opens from a link outside Telegram. The server sends the fields and every text already
@@ -15,6 +16,9 @@ import { submitHostedForm, type HostedFormPayload } from './hostedForm'
 const props = defineProps<{ payload: HostedFormPayload }>()
 
 const answers = ref<FormAnswers>(initialAnswers(props.payload.fields))
+const uploader = hostedUploader(props.payload.uploadUrl, props.payload.token)
+/** A file is still being uploaded: sending now would leave it out of the answers. */
+const uploading = ref(false)
 const sending = ref(false)
 const submitted = ref(false)
 const closed = ref<ClosedReason | null>(null)
@@ -104,6 +108,9 @@ async function submit(): Promise<void> {
             :language="payload.language"
             :base-language="payload.language"
             :select-placeholder="text('select_placeholder')"
+            :texts="payload.texts"
+            :uploader="uploader"
+            @update:busy="uploading = $event"
         />
 
         <div v-if="failure" class="text-sm text-destructive" role="alert">
@@ -115,6 +122,9 @@ async function submit(): Promise<void> {
                 <li v-for="item in errorList" :key="item.id">{{ item.label }}: {{ item.messages.join(' ') }}</li>
             </ul>
         </div>
+        <p v-else-if="uploading" class="text-sm text-muted-foreground" role="status">
+            {{ text('upload_in_progress') }}
+        </p>
         <p v-else-if="missingRequired" class="text-sm text-destructive" role="alert">
             {{ text('required_missing') }}
         </p>
@@ -122,7 +132,7 @@ async function submit(): Promise<void> {
         <button
             type="submit"
             class="w-full rounded-lg bg-primary px-4 py-3 text-base font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
-            :disabled="sending"
+            :disabled="sending || uploading"
         >
             {{ sending ? text('sending') : text('submit') }}
         </button>

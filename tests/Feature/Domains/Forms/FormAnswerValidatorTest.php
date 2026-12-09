@@ -47,6 +47,9 @@ final class FormAnswerValidatorTest extends TestCase
             'ticked checkbox'               => [['type' => 'checkbox'], true, true],
             'checkbox ticked as "1"'        => [['type' => 'checkbox'], '1', true],
             'unticked optional checkbox'    => [['type' => 'checkbox'], false, false],
+            'file handles'                  => [['type' => 'file'], ['9d4f1b6e-3c5a-4e7b-8f21-0a1b2c3d4e5f', '0b7d6a58-1c4e-4f39-9a2b-5e8c7d6f1a30'], ['9d4f1b6e-3c5a-4e7b-8f21-0a1b2c3d4e5f', '0b7d6a58-1c4e-4f39-9a2b-5e8c7d6f1a30']],
+            'file within its own limit'     => [['type' => 'file', 'validation' => ['max_files' => 1]], ['9d4f1b6e-3c5a-4e7b-8f21-0a1b2c3d4e5f'], ['9d4f1b6e-3c5a-4e7b-8f21-0a1b2c3d4e5f']],
+            'optional file left empty'      => [['type' => 'file'], [], null],
         ];
     }
 
@@ -56,28 +59,35 @@ final class FormAnswerValidatorTest extends TestCase
     public static function rejectedAnswers(): array
     {
         return [
-            'text as an array'              => [['type' => 'text'], ['Ada'], FormValidationMessage::Invalid],
-            'text too short'                => [['type' => 'text', 'validation' => ['min_length' => 3]], 'ab', FormValidationMessage::TextMinLength],
-            'text too long'                 => [['type' => 'text', 'validation' => ['max_length' => 3]], 'abcd', FormValidationMessage::TextMaxLength],
-            'text against its pattern'      => [['type' => 'text', 'validation' => ['pattern' => '/^[A-Z]{3}$/']], 'abc', FormValidationMessage::Pattern],
-            'number that is not one'        => [['type' => 'number'], 'twelve', FormValidationMessage::Number],
-            'number as a boolean'           => [['type' => 'number', 'validation' => ['integer_only' => true]], true, FormValidationMessage::Number],
-            'fraction for integer_only'     => [['type' => 'number', 'validation' => ['integer_only' => true]], '3.5', FormValidationMessage::Integer],
-            'number below its min'          => [['type' => 'number', 'validation' => ['min' => 18]], '17', FormValidationMessage::NumberMin],
-            'number above its max'          => [['type' => 'number', 'validation' => ['max' => 99]], 100, FormValidationMessage::NumberMax],
-            'number too large to be finite' => [['type' => 'number'], '1e999', FormValidationMessage::Number],
-            'negative infinite number'      => [['type' => 'number'], '-1e999', FormValidationMessage::Number],
-            'email that is not one'         => [['type' => 'email'], 'ada@', FormValidationMessage::Email],
-            'email as an array'             => [['type' => 'email'], ['ada@example.com'], FormValidationMessage::Invalid],
-            'phone that is not one'         => [['type' => 'phone'], '+1 23', FormValidationMessage::Phone],
-            'national phone with no region' => [['type' => 'phone'], '020 7946 0958', FormValidationMessage::Phone],
-            'phone of another country'      => [['type' => 'phone', 'validation' => ['country' => 'DE']], '+44 20 7946 0958', FormValidationMessage::Phone],
-            'date in another format'        => [['type' => 'date'], '28.02.2026', FormValidationMessage::Date],
-            'date that does not exist'      => [['type' => 'date'], '2026-02-30', FormValidationMessage::Date],
-            'select value not offered'      => [['type' => 'select', 'options' => ['HR']], 'Sales', FormValidationMessage::Option],
-            'select label for an object'    => [['type' => 'select', 'options' => [['value' => 'eng', 'label' => 'Engineering']]], 'Engineering', FormValidationMessage::Option],
-            'select as a number'            => [['type' => 'select', 'options' => ['1']], 1, FormValidationMessage::Invalid],
-            'checkbox as text'              => [['type' => 'checkbox'], 'maybe', FormValidationMessage::Invalid],
+            'text as an array'                => [['type' => 'text'], ['Ada'], FormValidationMessage::Invalid],
+            'text too short'                  => [['type' => 'text', 'validation' => ['min_length' => 3]], 'ab', FormValidationMessage::TextMinLength],
+            'text too long'                   => [['type' => 'text', 'validation' => ['max_length' => 3]], 'abcd', FormValidationMessage::TextMaxLength],
+            'text against its pattern'        => [['type' => 'text', 'validation' => ['pattern' => '/^[A-Z]{3}$/']], 'abc', FormValidationMessage::Pattern],
+            'number that is not one'          => [['type' => 'number'], 'twelve', FormValidationMessage::Number],
+            'number as a boolean'             => [['type' => 'number', 'validation' => ['integer_only' => true]], true, FormValidationMessage::Number],
+            'fraction for integer_only'       => [['type' => 'number', 'validation' => ['integer_only' => true]], '3.5', FormValidationMessage::Integer],
+            'number below its min'            => [['type' => 'number', 'validation' => ['min' => 18]], '17', FormValidationMessage::NumberMin],
+            'number above its max'            => [['type' => 'number', 'validation' => ['max' => 99]], 100, FormValidationMessage::NumberMax],
+            'number too large to be finite'   => [['type' => 'number'], '1e999', FormValidationMessage::Number],
+            'negative infinite number'        => [['type' => 'number'], '-1e999', FormValidationMessage::Number],
+            'email that is not one'           => [['type' => 'email'], 'ada@', FormValidationMessage::Email],
+            'email as an array'               => [['type' => 'email'], ['ada@example.com'], FormValidationMessage::Invalid],
+            'phone that is not one'           => [['type' => 'phone'], '+1 23', FormValidationMessage::Phone],
+            'national phone with no region'   => [['type' => 'phone'], '020 7946 0958', FormValidationMessage::Phone],
+            'phone of another country'        => [['type' => 'phone', 'validation' => ['country' => 'DE']], '+44 20 7946 0958', FormValidationMessage::Phone],
+            'date in another format'          => [['type' => 'date'], '28.02.2026', FormValidationMessage::Date],
+            'date that does not exist'        => [['type' => 'date'], '2026-02-30', FormValidationMessage::Date],
+            'select value not offered'        => [['type' => 'select', 'options' => ['HR']], 'Sales', FormValidationMessage::Option],
+            'select label for an object'      => [['type' => 'select', 'options' => [['value' => 'eng', 'label' => 'Engineering']]], 'Engineering', FormValidationMessage::Option],
+            'select as a number'              => [['type' => 'select', 'options' => ['1']], 1, FormValidationMessage::Invalid],
+            'checkbox as text'                => [['type' => 'checkbox'], 'maybe', FormValidationMessage::Invalid],
+            'file as text'                    => [['type' => 'file'], 'report.pdf', FormValidationMessage::Invalid],
+            'file that is not a handle'       => [['type' => 'file'], ['report.pdf'], FormValidationMessage::Invalid],
+            'file with a repeated handle'     => [['type' => 'file'], ['9d4f1b6e-3c5a-4e7b-8f21-0a1b2c3d4e5f', '9d4f1b6e-3c5a-4e7b-8f21-0a1b2c3d4e5f'], FormValidationMessage::Invalid],
+            'file with a handle in two cases' => [['type' => 'file'], ['9d4f1b6e-3c5a-4e7b-8f21-0a1b2c3d4e5f', '9D4F1B6E-3C5A-4E7B-8F21-0A1B2C3D4E5F'], FormValidationMessage::Invalid],
+            'file handles keyed by name'      => [['type' => 'file'], ['a' => '9d4f1b6e-3c5a-4e7b-8f21-0a1b2c3d4e5f'], FormValidationMessage::Invalid],
+            'file over the field limit'       => [['type' => 'file', 'validation' => ['max_files' => 1]], ['9d4f1b6e-3c5a-4e7b-8f21-0a1b2c3d4e5f', '0b7d6a58-1c4e-4f39-9a2b-5e8c7d6f1a30'], FormValidationMessage::FileTooMany],
+            'file over the platform limit'    => [['type' => 'file', 'validation' => ['max_files' => 50]], array_map(static fn (int $n): string => sprintf('9d4f1b6e-3c5a-4e7b-8f21-%012d', $n), range(1, 6)), FormValidationMessage::FileTooMany],
         ];
     }
 
@@ -96,6 +106,8 @@ final class FormAnswerValidatorTest extends TestCase
             'select empty'        => ['select', ''],
             'checkbox not ticked' => ['checkbox', false],
             'checkbox missing'    => ['checkbox', null],
+            'file missing'        => ['file', null],
+            'file empty'          => ['file', []],
         ];
     }
 
@@ -115,11 +127,14 @@ final class FormAnswerValidatorTest extends TestCase
             'field without an id'       => [['fields' => [['type' => 'text']]]],
             'id with a dot'             => [['fields' => [['id' => 'name.first', 'type' => 'text']]]],
             'id with a wildcard'        => [['fields' => [['id' => '*', 'type' => 'text']]]],
-            'unknown type'              => [['fields' => [['id' => 'f', 'type' => 'file']]]],
+            'unknown type'              => [['fields' => [['id' => 'f', 'type' => 'location']]]],
             'repeated id'               => [['fields' => [['id' => 'f', 'type' => 'text'], ['id' => 'f', 'type' => 'email']]]],
             'select without options'    => [['fields' => [['id' => 'f', 'type' => 'select']]]],
             'select option no value'    => [['fields' => [['id' => 'f', 'type' => 'select', 'options' => [['label' => 'A']]]]]],
             'pattern that is not one'   => [['fields' => [['id' => 'f', 'type' => 'text', 'validation' => ['pattern' => '[a-z']]]]],
+            'file type group unknown'   => [['fields' => [['id' => 'f', 'type' => 'file', 'validation' => ['accept' => ['archives']]]]]],
+            'file type groups as text'  => [['fields' => [['id' => 'f', 'type' => 'file', 'validation' => ['accept' => 'images']]]]],
+            'file max_files negative'   => [['fields' => [['id' => 'f', 'type' => 'file', 'validation' => ['max_files' => -1]]]]],
             'max_length not an integer' => [['fields' => [['id' => 'f', 'type' => 'text', 'validation' => ['max_length' => '10']]]]],
             'min not a number'          => [['fields' => [['id' => 'f', 'type' => 'number', 'validation' => ['min' => 'one']]]]],
             'country not a region'      => [['fields' => [['id' => 'f', 'type' => 'phone', 'validation' => ['country' => 'gb']]]]],
@@ -245,6 +260,7 @@ final class FormAnswerValidatorTest extends TestCase
             ['id' => 'born', 'type' => 'date'],
             ['id' => 'team', 'type' => 'select', 'options' => ['HR']],
             ['id' => 'news', 'type' => 'checkbox'],
+            ['id' => 'cv', 'type' => 'file'],
         ], ['name' => '', 'email' => '  ']);
 
         $this->assertTrue($result->passes());
@@ -256,6 +272,7 @@ final class FormAnswerValidatorTest extends TestCase
             'born'  => null,
             'team'  => null,
             'news'  => false,
+            'cv'    => null,
         ], $result->answers());
     }
 

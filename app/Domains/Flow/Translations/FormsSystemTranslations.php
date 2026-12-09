@@ -262,6 +262,54 @@ final class FormsSystemTranslations
                     'uk' => 'Відкрийте форму з повідомлення ще раз.',
                 ],
             ],
+            FormPageText::UploadChoose => [
+                [
+                    'en' => 'Form page, shown on the hosted page and in the Telegram Mini App: the button that opens the file picker of a file field.',
+                    'ru' => 'Форма, показывается на странице по ссылке и в Mini App Telegram: кнопка, открывающая выбор файла в поле для файлов.',
+                    'uk' => 'Форма, показується на сторінці за посиланням і в Mini App Telegram: кнопка, що відкриває вибір файлу в полі для файлів.',
+                ],
+                ['en' => 'Choose a file', 'ru' => 'Выберите файл', 'uk' => 'Виберіть файл'],
+            ],
+            FormPageText::UploadRemove => [
+                [
+                    'en' => 'Form page: the button that removes a file from a file field before the form is sent.',
+                    'ru' => 'Форма: кнопка, убирающая файл из поля для файлов до отправки формы.',
+                    'uk' => 'Форма: кнопка, що прибирає файл із поля для файлів до надсилання форми.',
+                ],
+                ['en' => 'Remove', 'ru' => 'Убрать', 'uk' => 'Прибрати'],
+            ],
+            FormPageText::UploadInProgress => [
+                [
+                    'en' => 'Form page: said when the contact sends the form while a file is still uploading.',
+                    'ru' => 'Форма: сообщение, если контакт отправляет форму, пока файл ещё загружается.',
+                    'uk' => 'Форма: повідомлення, якщо контакт надсилає форму, поки файл ще завантажується.',
+                ],
+                ['en' => 'Wait for the files to finish uploading.', 'ru' => 'Дождитесь окончания загрузки файлов.', 'uk' => 'Дочекайтеся завершення завантаження файлів.'],
+            ],
+            FormPageText::UploadFailed => [
+                [
+                    'en' => 'Form page: said under a file field when a file could not be uploaded and the server gave no reason.',
+                    'ru' => 'Форма: сообщение под полем для файлов, когда файл не удалось загрузить и сервер не назвал причину.',
+                    'uk' => 'Форма: повідомлення під полем для файлів, коли файл не вдалося завантажити і сервер не назвав причину.',
+                ],
+                ['en' => 'The file could not be uploaded. Try again.', 'ru' => 'Не удалось загрузить файл. Попробуйте ещё раз.', 'uk' => 'Не вдалося завантажити файл. Спробуйте ще раз.'],
+            ],
+            FormPageText::UploadTooLarge => [
+                [
+                    'en' => 'Form page: said under a file field when the chosen file is larger than the field allows.',
+                    'ru' => 'Форма: сообщение под полем для файлов, когда выбранный файл больше разрешённого.',
+                    'uk' => 'Форма: повідомлення під полем для файлів, коли вибраний файл більший за дозволений.',
+                ],
+                ['en' => 'This file is too large.', 'ru' => 'Файл слишком большой.', 'uk' => 'Файл завеликий.'],
+            ],
+            FormPageText::UploadTooMany => [
+                [
+                    'en' => 'Form page: said under a file field when the contact picks more files than the field allows.',
+                    'ru' => 'Форма: сообщение под полем для файлов, когда выбрано больше файлов, чем разрешено.',
+                    'uk' => 'Форма: повідомлення під полем для файлів, коли вибрано більше файлів, ніж дозволено.',
+                ],
+                ['en' => 'You cannot add more files.', 'ru' => 'Больше файлов добавить нельзя.', 'uk' => 'Більше файлів додати не можна.'],
+            ],
         };
     }
 
@@ -437,6 +485,54 @@ final class FormsSystemTranslations
                     'en' => 'Please choose one of the options for ":attribute".',
                     'ru' => 'Выберите один из вариантов в поле «:attribute».',
                     'uk' => 'Виберіть один із варіантів у полі «:attribute».',
+                ],
+            ],
+            FormValidationMessage::FileType => [
+                [
+                    'en' => 'Form check: an uploaded file is not of a type the field accepts (judged by its content, not its name).',
+                    'ru' => 'Проверка формы: загруженный файл не того типа, который принимает поле (тип определяется по содержимому, а не по имени).',
+                    'uk' => 'Перевірка форми: завантажений файл не того типу, який приймає поле (тип визначається за вмістом, а не за назвою).',
+                ],
+                [
+                    'en' => 'This file type is not accepted for ":attribute".',
+                    'ru' => 'Файл этого типа не принимается в поле «:attribute».',
+                    'uk' => 'Файл цього типу не приймається в полі «:attribute».',
+                ],
+            ],
+            FormValidationMessage::FileTooLarge => [
+                [
+                    'en' => 'Form check: an uploaded file is larger than the field allows, or the files sent with one link add up to more than the platform allows.',
+                    'ru' => 'Проверка формы: загруженный файл больше, чем разрешает поле, или файлы по одной ссылке в сумме превысили допустимое.',
+                    'uk' => 'Перевірка форми: завантажений файл більший, ніж дозволяє поле, або файли за одним посиланням разом перевищили допустиме.',
+                ],
+                [
+                    'en' => 'The file for ":attribute" is too large.',
+                    'ru' => 'Файл для поля «:attribute» слишком большой.',
+                    'uk' => 'Файл для поля «:attribute» занадто великий.',
+                ],
+            ],
+            FormValidationMessage::FileTooMany => [
+                [
+                    'en' => 'Form check: more files are attached to a field than it allows (:max).',
+                    'ru' => 'Проверка формы: к полю приложено больше файлов, чем оно разрешает (:max).',
+                    'uk' => 'Перевірка форми: до поля додано більше файлів, ніж воно дозволяє (:max).',
+                ],
+                [
+                    'en' => 'Too many files for ":attribute": at most :max.',
+                    'ru' => 'Слишком много файлов в поле «:attribute»: не больше :max.',
+                    'uk' => 'Забагато файлів у полі «:attribute»: не більше :max.',
+                ],
+            ],
+            FormValidationMessage::FileNotFound => [
+                [
+                    'en' => 'Form check: an answer names an upload that is not this link\'s, was already used, or has expired.',
+                    'ru' => 'Проверка формы: ответ ссылается на загрузку, которая не принадлежит этой ссылке, уже использована или истекла.',
+                    'uk' => 'Перевірка форми: відповідь посилається на завантаження, яке не належить цьому посиланню, уже використане або прострочене.',
+                ],
+                [
+                    'en' => 'A file for ":attribute" was not found or has expired. Please attach it again.',
+                    'ru' => 'Файл для поля «:attribute» не найден или истёк. Прикрепите его ещё раз.',
+                    'uk' => 'Файл для поля «:attribute» не знайдено або він прострочений. Прикріпіть його ще раз.',
                 ],
             ],
         };

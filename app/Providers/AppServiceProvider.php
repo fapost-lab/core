@@ -17,9 +17,12 @@ use App\Http\Shell\SolutionUi;
 use App\Http\Shell\SolutionUiMapInterface;
 use Fapost\Foundation\Analytics\Contracts\AnalyticsWriterInterface;
 use Fapost\Foundation\Contracts\ModelAttributeResolverInterface;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -71,6 +74,16 @@ final class AppServiceProvider extends ServiceProvider
 
         // The console root view's import map and Solution bundle map; it must precede `@vite`.
         Blade::directive('solutionImports', static fn (): string => '<?php echo app(\\' . SolutionImportMap::class . '::class)->render(); ?>');
+
+        // Files for a form's file field: 20 a minute for one link (the token's hash, never the token) and 60 for one address.
+        RateLimiter::for('forms-upload', static function (Request $request): array {
+            $token = $request->input('token');
+
+            return [
+                ...is_string($token) && '' !== $token ? [Limit::perMinute(20)->by('token:' . hash('sha256', $token))] : [],
+                Limit::perMinute(60)->by('ip:' . (string) $request->ip()),
+            ];
+        });
 
         $this->app->booted(function (): void {
             $this->app->make(ModelAttributeRegistry::class)->freeze();

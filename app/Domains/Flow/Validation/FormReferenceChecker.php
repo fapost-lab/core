@@ -7,6 +7,7 @@ namespace App\Domains\Flow\Validation;
 use App\Domains\Flow\DTOs\FlowValidationErrorDto;
 use App\Domains\Flow\Handlers\FormNodeHandler;
 use App\Domains\Forms\Repositories\FormRepository;
+use App\Domains\Forms\Validation\FormFieldType;
 use Illuminate\Support\Str;
 
 /**
@@ -18,10 +19,17 @@ use Illuminate\Support\Str;
  * assistant that owns them, so a missing form and another assistant's form are one error: the author of one assistant
  * never learns that an id is a form of another. Without a known assistant nothing is checked; an empty or malformed id
  * is left to the node's own check.
+ *
+ * The same read tells a form's file fields: a `contact_mapping` naming one is refused (`contact_mapping_file_field`),
+ * because the uploaded file would be named by the contact's attributes and so outlive the contact's erasure, and a
+ * profile field cannot hold a file anyway. Only a form of the assistant is read, so a foreign form reports `form_unknown`
+ * and nothing about its fields.
  */
 final readonly class FormReferenceChecker
 {
     public const string CODE_UNKNOWN = 'form_unknown';
+
+    public const string CODE_FILE_FIELD_MAPPED = 'contact_mapping_file_field';
 
     public function __construct(private FormRepository $forms)
     {
@@ -39,7 +47,8 @@ final readonly class FormReferenceChecker
             return [];
         }
 
-        $targets = [];
+        $targets  = [];
+        $mappings = [];
 
         foreach ($nodeMap as $nodeId => $node) {
             if (FormNodeHandler::TYPE !== ($node['type'] ?? null)) {
@@ -54,6 +63,12 @@ final readonly class FormReferenceChecker
             }
 
             $targets[(string) $nodeId] = mb_strtolower(mb_trim($formId));
+
+            $mapping = $config[FormNodeHandler::CONFIG_CONTACT_MAPPING] ?? null;
+
+            if (is_array($mapping) && [] !== $mapping && !array_is_list($mapping)) {
+                $mappings[(string) $nodeId] = $mapping;
+            }
         }
 
         if ([] === $targets) {
@@ -69,6 +84,42 @@ final readonly class FormReferenceChecker
                     path: "nodes.{$nodeId}.config." . FormNodeHandler::CONFIG_FORM_ID,
                     message: (string) __('builder.validation.form_unknown', ['form' => $formId]),
                     code: self::CODE_UNKNOWN,
+                );
+
+                continue;
+            }
+
+            if (isset($mappings[$nodeId])) {
+                array_push($errors, ...$this->fileFieldMappingErrors($nodeId, $formId, $assistantId, $mappings[$nodeId]));
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $mapping  the node's `contact_mapping`, form field id => profile field
+     *
+     * @return list<FlowValidationErrorDto>
+     */
+    private function fileFieldMappingErrors(string $nodeId, string $formId, string $assistantId, array $mapping): array
+    {
+        $form = $this->forms->findForAssistant($formId, $assistantId);
+
+        if (null === $form) {
+            return [];
+        }
+
+        $errors = [];
+
+        foreach (array_filter($form->schema['fields'] ?? [], 'is_array') as $field) {
+            $fieldId = (string) ($field['id'] ?? '');
+
+            if (FormFieldType::File->value === ($field['type'] ?? null) && array_key_exists($fieldId, $mapping)) {
+                $errors[] = new FlowValidationErrorDto(
+                    path: "nodes.{$nodeId}.config." . FormNodeHandler::CONFIG_CONTACT_MAPPING . ".{$fieldId}",
+                    message: (string) __('builder.node_issues.types.form.' . self::CODE_FILE_FIELD_MAPPED, ['field' => $fieldId]),
+                    code: self::CODE_FILE_FIELD_MAPPED,
                 );
             }
         }

@@ -62,8 +62,8 @@ const strings: FormsTranslations = {
     saved: 'Saved', close: 'Close', read_only: 'Read only', download_answers: 'Download answers (CSV)', stale: 'Stale',
     tabs: { fields: 'Fields', translations: 'Translations' },
     fields: { title: 'Fields', add: 'Add field', empty: 'No fields', empty_hint: 'Add one', untitled: 'Untitled field', required: 'Required', move_up: 'Move up', move_down: 'Move down', remove: 'Remove field', has_error: 'Needs attention', limit: 'Limit' },
-    settings: { title: 'Field settings', pick: 'Pick', type: 'Type', label: 'Label', placeholder: 'Placeholder', required: 'Required', options: 'Options', option: 'Option :n', add_option: 'Add option', remove_option: 'Remove option :n', options_limit: 'Limit' },
-    preview: { title: 'Preview', hint: 'Not saved', select_placeholder: 'Select…' },
+    settings: { title: 'Field settings', pick: 'Pick', type: 'Type', label: 'Label', placeholder: 'Placeholder', required: 'Required', options: 'Options', option: 'Option :n', add_option: 'Add option', remove_option: 'Remove option :n', options_limit: 'Limit', type_groups_default: 'Default groups' },
+    preview: { title: 'Preview', hint: 'Not saved', select_placeholder: 'Select…', choose_file: 'Choose a file' },
     translate: { title: 'Texts', pick: 'Pick', empty: 'No texts', base: 'Base language', progress: ':filled/:total translated', label: 'Label', placeholder: 'Placeholder', option: 'Option :n' },
 }
 
@@ -89,6 +89,7 @@ function propsFor(languages: Array<{ code: string; isBase: boolean }>): FormEdit
         rules: { idPattern: '^f_[a-z0-9]{8}$|^f_name$|^f_dept$', maxFields: 50, maxOptions: 100, maxTextLength: 255 },
         languages,
         schemaErrors: { fields_missing: 'Add a field', constraint_invalid: 'Not valid here' },
+        typeGroups: { images: 'Images' },
         readOnly: false,
         can: { exportAnswers: true },
         urls: { save: '/builder/forms/form-1', back: '/console/forms', answers: '/builder/forms/form-1/answers.csv' },

@@ -5,6 +5,7 @@ import {
     addOption,
     changeType,
     constraintFromInput,
+    toggleTypeGroup,
     fill,
     moveField,
     newFieldId,
@@ -199,4 +200,25 @@ describe('options', () => {
 
 it('fills named placeholders', () => {
     expect(fill('Version :version of :name', { version: 3, name: 'Intake' })).toBe('Version 3 of Intake')
+})
+
+describe('toggleTypeGroup', () => {
+    const known = ['images', 'documents', 'audio', 'video']
+    const field: FormFieldSchema = { id: 'f', type: 'file', label: 'x' }
+
+    it('ticks groups in the order they are offered and unticks the last one into no constraint', () => {
+        const withAudio = toggleTypeGroup(field, 'accept', 'audio', true, known)
+        const both = toggleTypeGroup(withAudio, 'accept', 'images', true, known)
+
+        expect(both.validation).toEqual({ accept: ['images', 'audio'] })
+
+        const one = toggleTypeGroup(both, 'accept', 'images', false, known)
+
+        expect(one.validation).toEqual({ accept: ['audio'] })
+        expect('validation' in toggleTypeGroup(one, 'accept', 'audio', false, known)).toBe(false)
+    })
+
+    it('reads a type_groups input as not set', () => {
+        expect(constraintFromInput('type_groups', 'images')).toBeNull()
+    })
 })

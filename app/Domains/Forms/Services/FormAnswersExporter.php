@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
  *
  * A cell that a spreadsheet would run as a formula (it starts with `=`, `+`, `-`, `@`, a tab or a carriage return) gets
  * a leading `'`; numbers are written as they are, so a negative one stays a number. Select values are the stored
- * option values, never translated.
+ * option values, never translated. A file answer is written as the files' names joined by ", ", never as links.
  */
 final readonly class FormAnswersExporter
 {
@@ -161,7 +161,9 @@ final readonly class FormAnswersExporter
                 static fn (mixed $item): string => match (true) {
                     is_bool($item)   => $item ? $texts['yes'] : $texts['no'],
                     is_scalar($item) => (string) $item,
-                    default          => (string) json_encode($item, JSON_UNESCAPED_UNICODE),
+                    // A file answer lists descriptors: the name only, never a link (signed URLs expire).
+                    is_array($item) && is_string($item['media_file_id'] ?? null) => is_string($item['name'] ?? null) ? $item['name'] : '',
+                    default                                                      => (string) json_encode($item, JSON_UNESCAPED_UNICODE),
                 },
                 array_values($answer),
             ));

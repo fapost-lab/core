@@ -59,6 +59,7 @@ final class PickerController extends Controller
 
         $filesQuery = MediaFile::query()
             ->with('blob')
+            ->inLibrary()
             ->where('tenant_id', $tenantId)
             ->where('folder_id', $currentFolder?->id);
 
@@ -70,12 +71,14 @@ final class PickerController extends Controller
 
         $subfolderPayload = $subfolders->map(function (MediaFolder $folder) use ($kind, $tenantId): array {
             $totalCount = MediaFile::query()
+                ->inLibrary()
                 ->where('tenant_id', $tenantId)
                 ->where('folder_id', $folder->id)
                 ->count();
 
             $filteredCount = is_string($kind) && '' !== $kind
                 ? MediaFile::query()
+                    ->inLibrary()
                     ->where('tenant_id', $tenantId)
                     ->where('folder_id', $folder->id)
                     ->where('kind', $kind)

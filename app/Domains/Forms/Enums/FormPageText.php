@@ -38,6 +38,12 @@ enum FormPageText: string
     case ForbiddenBody     = 'forms.page.forbidden_body';
     case IncompleteTitle   = 'forms.page.incomplete_title';
     case IncompleteBody    = 'forms.page.incomplete_body';
+    case UploadChoose      = 'forms.page.upload_choose';
+    case UploadRemove      = 'forms.page.upload_remove';
+    case UploadInProgress  = 'forms.page.upload_in_progress';
+    case UploadFailed      = 'forms.page.upload_failed';
+    case UploadTooLarge    = 'forms.page.upload_too_large';
+    case UploadTooMany     = 'forms.page.upload_too_many';
 
     /**
      * The key the page's script reads the text under: the case's name in snake case, which is what the key ends with.

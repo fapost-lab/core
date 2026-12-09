@@ -450,8 +450,8 @@ final class ErasureRunner
     }
 
     /**
-     * Deletes the files the snapshot found that the erasure may delete: received from a contact, in a message or by an
-     * input node, and used by nothing else. A file an operator uploaded or a flow refers to is never touched.
+     * Deletes the files the snapshot found that the erasure may delete: received from a contact, in a message, by an
+     * input node or for a form's file field, and used by nothing else. A file an operator uploaded or a flow refers to is never touched.
      */
     private function eraseMedia(DataErasure $erasure, float $deadline, int &$batches): bool
     {
@@ -470,13 +470,14 @@ final class ErasureRunner
             $referenced = [
                 ...MediaFileReference::query()->whereIn('media_file_id', $ids)->pluck('media_file_id')->all(),
                 ...$this->namedByContacts($erasure, $ids),
+                ...$this->anchoredByFormUploads($erasure, $ids),
             ];
 
             $files = MediaFile::query()
                 ->withTrashed()
                 ->where('tenant_id', $erasure->tenant_id)
                 ->whereIn('id', $ids)
-                ->whereIn('source', [MediaSource::Conversation->value, MediaSource::InputNode->value])
+                ->whereIn('source', [MediaSource::Conversation->value, MediaSource::InputNode->value, MediaSource::Form->value])
                 ->get();
 
             foreach ($files as $file) {
@@ -510,6 +511,24 @@ final class ErasureRunner
             $this->media->forceDelete($file);
             $this->addCounts($erasure, ['media_files' => 1]);
         });
+    }
+
+    /**
+     * The ids among `$ids` that a surviving `form_uploads` row anchors: a form file lives as long as that row, so a
+     * channel's or a thread's erasure (whose transcript entry lists the file) keeps it. A contact's or an assistant's
+     * erasure has already taken the rows with their contact or form (cascade) before this step, so it deletes them.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    private function anchoredByFormUploads(DataErasure $erasure, array $ids): array
+    {
+        return $this->connection()->table('form_uploads')
+            ->where('tenant_id', $erasure->tenant_id)
+            ->whereIn('media_file_id', $ids)
+            ->pluck('media_file_id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
     }
 
     /**

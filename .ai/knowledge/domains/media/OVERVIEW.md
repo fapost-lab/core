@@ -21,7 +21,7 @@ paths:
   - "app/Http/Requests/Admin/*Media*"
   - "resources/js/pages/Console/Media/**"
   - routes/media-public.php
-reviewed_at: 2026-11-18
+reviewed_at: 2026-12-10
 ---
 # Media
 
@@ -30,7 +30,8 @@ reviewed_at: 2026-11-18
 Media stores tenant files once per unique content, in the tenant's own storage. Staff organise
 files in folders, which are database rows rather than filesystem paths. Media keeps a
 per-channel cache of provider file ids, so a file is uploaded to a messenger once and then
-reused. It also ingests files received from providers, renders previews, and tracks which flow
+reused. It also ingests files received from providers and files contacts upload through a form's file field
+(`MediaIngestorInterface::ingestUpload()`, source `form`), renders previews, and tracks which flow
 definitions reference which file, so a file in use is not deleted silently.
 
 ## Boundaries
@@ -51,7 +52,13 @@ definitions reference which file, so a file in use is not deleted silently.
 - Depends on the `Channel` model; Telegram's media adapters throw Media's exceptions, so Media
   and Channels import each other.
 - Consumers: Flow (dispatcher, ingestor, media service — `InputNodeHandler`, `FlowMessageSender`,
-  `ValidateFlowService`), Conversation (operator replies, media fetch), the console's media library.
+  `ValidateFlowService`, `FormUploadService`), Forms (its file answers' cleanup, `FormFileEraser`), Conversation
+  (operator replies, media fetch), the console's media library.
+- **Sources decide who sees and who deletes a file.** `upload` and `api` are staff files; `input_node`,
+  `conversation` and `form` come from contacts: they fail open on the storage quota (`MediaStorageGate`), the owner
+  erasure deletes them, and `conversation` and `form` are hidden from the library (`MediaFile::inLibrary()`). A `form`
+  file is reached only through its submission (the thread's form card, `ViewContacts`) and lives as long as its
+  `form_uploads` row (`adr-20261210-forms-file-answers`).
 
 ## Entry points
 

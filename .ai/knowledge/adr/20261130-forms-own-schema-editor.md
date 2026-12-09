@@ -12,6 +12,8 @@ paths:
   - "resources/js/builder/pages/FormBuilder/**"
   - "resources/js/shared/forms/**"
   - resources/views/builder.blade.php
+reviewed_at: 2026-12-10
+summary: Why forms are authored in Core's own kit-built schema editor driven by the FormFieldType registry in the Forms domain, instead of a third-party form builder
 ---
 # Forms are authored in Core's own schema editor, a kit-built second page of the builder app, driven by one field type registry in the Forms domain
 
@@ -29,7 +31,7 @@ framework in the console). The owner's worry was not the first version but the c
 
 - **Own editor, small and extensible rather than complete.** MVP is the existing schema
   `{fields: [{id, type, label, required, placeholder, options, validation}]}` and seven types. Conditional logic, steps,
-  computed fields, file/contact/location fields, static text, defaults, radio/multi-select, scales, custom error texts,
+  computed fields, file/contact/location fields (*file fields amended by `adr-20261210-forms-file-answers`: `file` is a type since 2026-12-10*), static text, defaults, radio/multi-select, scales, custom error texts,
   help text, a contact-facing title, templates, version history and JSON import/export are out until needed.
 - **One registry.** `FormFieldType` describes each type once: `constraints()` (`FormFieldConstraint`, each of a
   `FormConstraintKind` that decides both the server check and the editor control), `hasOptions()`, `hasPlaceholder()`,

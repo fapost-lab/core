@@ -86,7 +86,9 @@ final class BuilderFormController extends Controller
             ],
             // The texts of the server's own schema errors, by code, so the editor's check reads the same as a refusal.
             'schemaErrors' => (array) __('forms.schema_errors'),
-            'languages'    => array_map(
+            // The labels of the file type groups a `type_groups` constraint names, by group, in the order they are offered.
+            'typeGroups' => (array) __('forms.file_type_groups'),
+            'languages'  => array_map(
                 static fn (string $code): array => ['code' => $code, 'isBase' => $code === $base],
                 $this->languages->all(),
             ),

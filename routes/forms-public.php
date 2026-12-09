@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Forms\HostedFormPageController;
 use App\Http\Controllers\Forms\HostedFormSubmissionController;
+use App\Http\Controllers\Forms\HostedFormUploadController;
 use App\Http\Middleware\ExpectJsonResponse;
 use App\Http\Middleware\MarkHostedFormPageResponse;
 use App\Http\Middleware\RefuseWritesWhenTenantStopped;
@@ -30,3 +31,8 @@ Route::middleware(['tenant', MarkHostedFormPageResponse::class, 'throttle:60,1,f
 Route::middleware([ExpectJsonResponse::class, 'tenant', 'throttle:30,1', RefuseWritesWhenTenantStopped::class])
     ->post('f/submit', HostedFormSubmissionController::class)
     ->name('forms.hosted.submit');
+
+// A file for a file field, before the submission: the token is in the body here too. Limited per link and per address (`forms-upload`).
+Route::middleware([ExpectJsonResponse::class, 'tenant', 'throttle:forms-upload', RefuseWritesWhenTenantStopped::class])
+    ->post('f/upload', HostedFormUploadController::class)
+    ->name('forms.hosted.upload');

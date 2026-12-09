@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Plus, Trash2 } from '@lucide/vue'
 import { Button } from '@fapost/ui/components/button'
+import { Checkbox } from '@fapost/ui/components/checkbox'
 import { FormField } from '@fapost/ui/components/form-field'
 import { Input } from '@fapost/ui/components/input'
 import { Label } from '@fapost/ui/components/label'
@@ -21,6 +22,7 @@ import {
     setFieldText,
     setOptionLabel,
     setRequired,
+    toggleTypeGroup,
 } from './editor'
 import { messageAt, messageExactly, type Issue } from './errors'
 import type { FormRules, FormsTranslations } from './types'
@@ -37,6 +39,8 @@ const props = defineProps<{
     issues: Issue[]
     base: string
     rules: FormRules
+    /** The staff labels of the file type groups by group name, in the order they are offered. */
+    typeGroups: Record<string, string>
     disabled: boolean
     t: FormsTranslations
 }>()
@@ -46,6 +50,13 @@ const emit = defineEmits<{ 'update:field': [field: FormFieldSchema] }>()
 const descriptor = computed(() => props.fieldTypes.find((candidate) => candidate.type === props.field.type))
 const options = computed(() => optionsOf(props.field))
 const idOf = (name: string): string => `field-${name}`
+const groupNames = computed(() => Object.keys(props.typeGroups))
+
+function isGroupOn(name: string, group: string): boolean {
+    const stored = props.field.validation?.[name]
+
+    return Array.isArray(stored) && stored.includes(group)
+}
 
 function update(field: FormFieldSchema): void {
     emit('update:field', field)
@@ -162,6 +173,21 @@ function onConstraint(name: string, kind: Parameters<typeof constraintFromInput>
                 </div>
                 <p v-if="messageAt(issues, index, `validation.${constraint.name}`)" role="alert" class="text-destructive text-[12.5px]">{{ messageAt(issues, index, `validation.${constraint.name}`) }}</p>
             </div>
+
+            <fieldset v-else-if="constraint.kind === 'type_groups'" class="flex flex-col gap-2">
+                <legend class="mb-1 text-sm font-medium">{{ constraint.label ?? constraint.name }}</legend>
+                <div v-for="group in groupNames" :key="group" class="flex items-center gap-2">
+                    <Checkbox
+                        :id="idOf(`constraint-${constraint.name}-${group}`)"
+                        :model-value="isGroupOn(constraint.name, group)"
+                        :disabled="disabled"
+                        @update:model-value="update(toggleTypeGroup(field, constraint.name, group, $event === true, groupNames))"
+                    />
+                    <Label :for="idOf(`constraint-${constraint.name}-${group}`)">{{ typeGroups[group] }}</Label>
+                </div>
+                <p class="text-muted-foreground text-[13px]">{{ t.settings.type_groups_default }}</p>
+                <p v-if="messageAt(issues, index, `validation.${constraint.name}`)" role="alert" class="text-destructive text-[12.5px]">{{ messageAt(issues, index, `validation.${constraint.name}`) }}</p>
+            </fieldset>
 
             <FormField
                 v-else

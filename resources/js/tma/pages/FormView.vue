@@ -5,6 +5,7 @@ import {useTelegram} from '@tma/composables/useTelegram'
 import {useForm} from '@tma/composables/useForm'
 import FormRenderer from '@shared/forms/FormRenderer.vue'
 import FormResultCard from '@shared/forms/FormResultCard.vue'
+import {tmaUploader} from '@tma/api/tmaUpload'
 
 /**
  * The form screen of the Mini App. Its own words are only the retry button's label and the 401/429 notices, constants by
@@ -19,6 +20,7 @@ const {
     definition,
     answers,
     text,
+    texts,
     loading,
     submitting,
     submitted,
@@ -35,6 +37,9 @@ const {
 } = useForm(formId, token, telegram.languageCode)
 
 const hasAttemptedSubmit = ref(false)
+const uploader = token === null ? undefined : tmaUploader(formId, token)
+/** A file is still being uploaded: sending now would leave it out of the answers. */
+const uploading = ref(false)
 
 /** The server's messages per field, under the label the contact sees; an id the form has no field for keeps the id. */
 const errorList = computed(() => Object.entries(fieldErrors.value).map(([id, messages]) => {
@@ -56,6 +61,11 @@ function showMainButton() {
         }
 
         hasAttemptedSubmit.value = true
+
+        if (uploading.value) {
+            telegram.showAlert(text('upload_in_progress'))
+            return
+        }
 
         if (!isValid.value) {
             telegram.showAlert(text('required_missing'))
@@ -135,6 +145,9 @@ onUnmounted(() => {
                 :language="definition.language ?? ''"
                 :base-language="definition.language ?? ''"
                 :select-placeholder="text('select_placeholder')"
+                :texts="texts"
+                :uploader="uploader"
+                @update:busy="uploading = $event"
             />
             <div v-if="submitFailure" class="mt-4 text-sm text-red-500" role="alert">
                 <p>{{ text(submitFailure) }}</p>

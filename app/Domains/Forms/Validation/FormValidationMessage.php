@@ -27,4 +27,8 @@ enum FormValidationMessage: string
     case Phone         = 'forms.validation.phone';
     case Date          = 'forms.validation.date';
     case Option        = 'forms.validation.option';
+    case FileType      = 'forms.validation.file_type';
+    case FileTooLarge  = 'forms.validation.file_too_large';
+    case FileTooMany   = 'forms.validation.file_too_many';
+    case FileNotFound  = 'forms.validation.file_not_found';
 }

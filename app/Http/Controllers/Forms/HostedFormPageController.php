@@ -42,6 +42,7 @@ final class HostedFormPageController extends Controller
                 'fields'    => $data->fields,
                 'texts'     => $data->texts,
                 'submitUrl' => route('forms.hosted.submit', absolute: false),
+                'uploadUrl' => route('forms.hosted.upload', absolute: false),
             ] : null,
         ], $data->status);
     }
