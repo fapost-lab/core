@@ -8,10 +8,13 @@ use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
 use App\Domains\Forms\Exceptions\FormInUseException;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Services\FormAuthoringService;
+use App\Domains\Grouping\Services\ContentGroupService;
 use App\Http\Controllers\Controller;
 use App\Http\DataTable\DataTable;
+use App\Http\Requests\Console\MoveFormToGroupRequest;
 use App\Http\Requests\Console\StoreFormRequest;
 use App\Http\Requests\FormContentLanguages;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -20,7 +23,8 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
- * An assistant's forms on the Inertia console: the list, creating one by name, deleting one.
+ * An assistant's forms on the Inertia console: the list with its group filter and grouping, creating one by name, filing
+ * one in a group, deleting one.
  *
  * A form's fields are edited in the builder's schema editor (`builder.forms.show`), a separate Inertia app: the list
  * links there with a plain link, and creating a form ends there with a full page load, as creating a flow does.
@@ -29,6 +33,7 @@ final class FormController extends Controller
 {
     public function __construct(
         private readonly FormAuthoringService $forms,
+        private readonly ContentGroupService $groups,
         private readonly CurrentAssistantInterface $assistant,
     ) {
     }
@@ -38,9 +43,15 @@ final class FormController extends Controller
         Gate::authorize('viewAny', Form::class);
 
         $table = new DataTable(
-            sortable: ['name', 'version', 'updated_at'],
+            sortable: ['name', 'version', 'updated_at', 'group_name'],
             searchable: ['name'],
             defaultSort: 'name',
+            filters: [
+                'group' => fn (Builder $query, string $value): bool => $this->forms->filterByGroup($query, $value),
+            ],
+            groups: [
+                'group' => fn (Builder $query) => $this->forms->orderByGroup($query),
+            ],
         );
 
         $probe = $this->forms->abilityProbe();
@@ -59,12 +70,18 @@ final class FormController extends Controller
                         'fieldsCount' => is_array($fields) ? count($fields) : 0,
                         'version'     => $form->version,
                         'updatedAt'   => $form->updated_at?->toIso8601String(),
-                        'editUrl'     => $this->editorUrl($form),
-                        'deleteUrl'   => $this->url('destroy', ['record' => $key]),
+                        // `group_name` is null when the group is gone, and such a form has no group.
+                        'groupId'   => null === $form->getAttribute('group_name') ? null : $form->content_group_id,
+                        'groupName' => $form->getAttribute('group_name'),
+                        'editUrl'   => $this->editorUrl($form),
+                        'groupUrl'  => $this->url('group', ['record' => $key]),
+                        'deleteUrl' => $this->url('destroy', ['record' => $key]),
                     ];
                 },
             ),
-            'can' => [
+            // Offered to anyone who manages forms: filing a form needs no right over the groups themselves.
+            'groups' => $this->groups->options(),
+            'can'    => [
                 'create' => Gate::allows('create', Form::class),
                 'update' => Gate::allows('update', $probe),
                 'delete' => Gate::allows('delete', $probe),
@@ -85,6 +102,7 @@ final class FormController extends Controller
         $form = $this->forms->create(
             $request->formName(),
             FormAuthoringService::starterSchema($languages->base(), (string) __('forms.default_field_label', [], $languages->base())),
+            $request->groupId(),
         );
 
         return Inertia::location($this->editorUrl($form));
@@ -94,6 +112,15 @@ final class FormController extends Controller
      * Route parameters reach an action by position, not by name, so `$assistantKey` (the assistant in the URL, already
      * resolved by the console stack) has to be declared ahead of `$record`.
      */
+    public function updateGroup(MoveFormToGroupRequest $request, string $assistantKey, string $record): RedirectResponse
+    {
+        $this->forms->moveToGroup($this->forms->findForAssistant($record), $request->groupId());
+
+        Inertia::flash('success', trans('console.content_groups.moved'));
+
+        return redirect()->back(fallback: $this->url('index'));
+    }
+
     public function destroy(string $assistantKey, string $record): RedirectResponse
     {
         $form = $this->forms->findForAssistant($record);

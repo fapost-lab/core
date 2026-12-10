@@ -31,6 +31,7 @@ const columns = computed<DataTableColumn[]>(() => [
   { key: 'name', label: t.value.columns.name, sortable: true },
   { key: 'flowsCount', label: t.value.columns.flows, align: 'center' },
   { key: 'templatesCount', label: t.value.columns.templates, align: 'center' },
+  { key: 'formsCount', label: t.value.columns.forms, align: 'center' },
 ])
 
 const hasActions = computed(() => props.can.update || props.can.delete)
@@ -104,11 +105,18 @@ function deleteMany(): void {
       </template>
 
       <template #cell-flowsCount="{ row }">
-        <Badge variant="neutral">{{ row.flowsCount }}</Badge>
+        <Link v-if="row.flowsUrl" :href="row.flowsUrl"><Badge variant="neutral">{{ row.flowsCount }}</Badge></Link>
+        <Badge v-else variant="neutral">{{ row.flowsCount }}</Badge>
       </template>
 
       <template #cell-templatesCount="{ row }">
-        <Badge variant="neutral">{{ row.templatesCount }}</Badge>
+        <Link v-if="row.templatesUrl" :href="row.templatesUrl"><Badge variant="neutral">{{ row.templatesCount }}</Badge></Link>
+        <Badge v-else variant="neutral">{{ row.templatesCount }}</Badge>
+      </template>
+
+      <template #cell-formsCount="{ row }">
+        <Link v-if="row.formsUrl" :href="row.formsUrl"><Badge variant="neutral">{{ row.formsCount }}</Badge></Link>
+        <Badge v-else variant="neutral">{{ row.formsCount }}</Badge>
       </template>
 
       <template #actions="{ row }">

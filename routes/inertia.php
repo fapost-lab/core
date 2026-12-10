@@ -293,12 +293,14 @@ Route::domain(TenantHost::panelDomain())->group(function (): void {
         Route::get('assistant/{assistant}/flow-templates', [FlowTemplateController::class, 'index'])->name('console.flow-templates.index');
         Route::get('assistant/{assistant}/flow-templates/create', [FlowTemplateController::class, 'create'])->name('console.flow-templates.create');
         Route::post('assistant/{assistant}/flow-templates', [FlowTemplateController::class, 'store'])->name('console.flow-templates.store');
+        Route::patch('assistant/{assistant}/flow-templates/{record}/group', [FlowTemplateController::class, 'updateGroup'])->name('console.flow-templates.group');
         Route::delete('assistant/{assistant}/flow-templates', [FlowTemplateController::class, 'destroyMany'])->name('console.flow-templates.destroy-many');
         Route::delete('assistant/{assistant}/flow-templates/{record}', [FlowTemplateController::class, 'destroy'])->name('console.flow-templates.destroy');
 
         // Forms an assistant's flows send. Their fields are edited in the builder (`builder.forms.show`): creating one ends there.
         Route::get('assistant/{assistant}/forms', [FormController::class, 'index'])->name('console.forms.index');
         Route::post('assistant/{assistant}/forms', [FormController::class, 'store'])->name('console.forms.store');
+        Route::patch('assistant/{assistant}/forms/{record}/group', [FormController::class, 'updateGroup'])->name('console.forms.group');
         Route::delete('assistant/{assistant}/forms/{record}', [FormController::class, 'destroy'])->name('console.forms.destroy');
 
         // Broadcasts reach real people. `send` carries the revision the person confirmed and starts a draft at most once;

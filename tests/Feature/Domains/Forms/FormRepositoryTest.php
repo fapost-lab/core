@@ -68,6 +68,45 @@ final class FormRepositoryTest extends FeatureTestCase
         $this->assertNull($this->forms->findVersion((string) $form->getKey(), $assistantId, 3));
     }
 
+    public function test_moving_to_a_group_keeps_the_version_the_snapshots_and_the_update_time(): void
+    {
+        $assistantId = (string) $this->assistant()->getKey();
+        $groupId     = (string) Str::uuid();
+        $form        = $this->forms->create($assistantId, 'Signup', ['fields' => [['name' => 'email']]]);
+        $form->forceFill(['updated_at' => '2026-01-02 03:04:05'])->saveQuietly();
+        $updatedAt = $form->fresh()->updated_at?->toIso8601String();
+
+        $returned = $this->forms->moveToGroup($form, $groupId);
+
+        $this->assertSame($form, $returned);
+        $this->assertSame($groupId, $form->content_group_id);
+        $this->assertFalse($form->isDirty());
+
+        $fresh = $form->fresh();
+        $this->assertSame($groupId, $fresh->content_group_id);
+        $this->assertSame(1, $fresh->version);
+        $this->assertSame($updatedAt, $fresh->updated_at?->toIso8601String());
+        $this->assertSame(1, FormVersion::query()->where('form_id', $form->getKey())->count());
+
+        $this->forms->moveToGroup($form, null);
+        $this->assertNull($form->fresh()->content_group_id);
+    }
+
+    public function test_a_group_is_set_on_creation_and_survives_saving_the_schema(): void
+    {
+        $assistantId = (string) $this->assistant()->getKey();
+        $groupId     = (string) Str::uuid();
+        $form        = $this->forms->create($assistantId, 'Signup', ['fields' => [['name' => 'email']]], $groupId);
+
+        $this->assertSame($groupId, $form->fresh()->content_group_id);
+
+        $this->forms->save($form, 'Signup 2', ['fields' => [['name' => 'email'], ['name' => 'phone']]], 1);
+
+        $fresh = $form->fresh();
+        $this->assertSame(2, $fresh->version);
+        $this->assertSame($groupId, $fresh->content_group_id);
+    }
+
     public function test_a_stale_model_still_gets_the_next_version(): void
     {
         $assistantId = (string) $this->assistant()->getKey();

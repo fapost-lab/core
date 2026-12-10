@@ -110,7 +110,7 @@ A console screen copies the contact-groups pilot; deviate only with a reason.
   keeps the stored value and its type; only an edited or new row is saved as a string, so saving
   another tab never rewrites `3` as `"3"`. Example: `AssistantSettingsService::settingsMap()`.
 - A bulk delete as one query skips model events; say so on the method, and delete model by model
-  where observers matter. A delete with a guard (a content group that still holds flows or templates, a
+  where observers matter. A delete with a guard (a content group that still holds flows, templates or forms, a
   flow with live sessions) is always per record: the service throws a domain exception, the controller turns it
   into `Inertia::flash('error')`, and a bulk delete skips the blocked records and reports both
   counts.

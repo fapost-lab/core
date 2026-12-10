@@ -26,6 +26,12 @@ reviewed_at: 2026-12-10
   row lock and writes the snapshot in the same transaction; `FormVersion` throws on update. Why: a link sent under a
   version is rendered and its answers read against that version's schema
   (`adr-20261130-forms-schema-version-snapshots`). Enforced: `FormRepositoryTest`.
+- **A form's group is not part of its schema.** `forms.content_group_id` is written only by `FormRepository::create()`
+  and `FormRepository::moveToGroup()`, which changes that column alone: no new version, no snapshot, and `updated_at`
+  stays, because the list's "Updated" column describes the form's content. The builder's save re-reads the row under
+  its lock and writes only its own fields, so it never drops the group. Why: filing a form is organisation, and a
+  version bump would tell a sent link's reader the form changed (`adr-20261209-content-groups-shared-domain`).
+  Enforced: `FormRepositoryTest`, `FormsConsoleTest`.
 - **A form and its snapshots are read only within the current tenant and through the assistant that owns the form.**
   The builder's editor, whose URL carries no assistant, is the one reader that finds a form within the tenant
   (`FormRepository::findInTenant`); it opens the form only when `FormPolicy` grants access to the form's own assistant

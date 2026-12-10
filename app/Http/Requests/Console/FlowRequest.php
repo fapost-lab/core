@@ -45,19 +45,11 @@ final class FlowRequest extends FormRequest
         ExpressionEngineRegistry $expressionEngines,
     ): array {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            // Only a group of this assistant: the column has no foreign key to hold it to that.
-            'content_group_id' => [
-                'nullable',
-                'string',
-                'uuid',
-                Rule::exists('content_groups', 'id')
-                    ->where('tenant_id', $tenants->get()->getId())
-                    ->where('assistant_id', (string) $assistant->get()->getKey()),
-            ],
-            'description'     => ['nullable', 'string', 'max:65535'],
-            'is_public'       => ['required', 'boolean'],
-            'logging_enabled' => ['required', 'boolean'],
+            'name'             => ['required', 'string', 'max:255'],
+            'content_group_id' => ContentGroupRules::groupId($tenants, $assistant),
+            'description'      => ['nullable', 'string', 'max:65535'],
+            'is_public'        => ['required', 'boolean'],
+            'logging_enabled'  => ['required', 'boolean'],
             // Sent only while the form shows the choice (more than one engine): absent, the flow keeps its engine.
             'expression_engine' => ['sometimes', 'string', Rule::in($expressionEngines->ids())],
         ];

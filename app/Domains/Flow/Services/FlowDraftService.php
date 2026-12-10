@@ -285,6 +285,20 @@ final readonly class FlowDraftService
     }
 
     /**
+     * Files the flow (or the template) in a group, or takes it out of one (`null`).
+     */
+    public function moveToGroup(FlowDraft $draft, ?string $groupId): FlowDraft
+    {
+        $this->db->connection()->transaction(function () use ($draft, $groupId): void {
+            $draft->update(['content_group_id' => $groupId]);
+
+            $this->recordUpdated($draft);
+        });
+
+        return $draft;
+    }
+
+    /**
      * Sets the state asked for; asking for the state a flow is already in changes nothing.
      */
     public function setActive(FlowDraft $flow, bool $active): FlowDraft
