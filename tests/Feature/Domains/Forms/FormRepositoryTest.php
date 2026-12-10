@@ -10,6 +10,7 @@ use App\Domains\Forms\Models\FormVersion;
 use App\Domains\Forms\Repositories\FormRepository;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use App\Domains\Tenancy\Models\Tenant;
+use Illuminate\Support\Str;
 use LogicException;
 use Tests\Feature\FeatureTestCase;
 
@@ -65,6 +66,45 @@ final class FormRepositoryTest extends FeatureTestCase
             $this->forms->findVersion((string) $form->getKey(), $assistantId, 2)?->schema,
         );
         $this->assertNull($this->forms->findVersion((string) $form->getKey(), $assistantId, 3));
+    }
+
+    public function test_moving_to_a_group_keeps_the_version_the_snapshots_and_the_update_time(): void
+    {
+        $assistantId = (string) $this->assistant()->getKey();
+        $groupId     = (string) Str::uuid();
+        $form        = $this->forms->create($assistantId, 'Signup', ['fields' => [['name' => 'email']]]);
+        $form->forceFill(['updated_at' => '2026-01-02 03:04:05'])->saveQuietly();
+        $updatedAt = $form->fresh()->updated_at?->toIso8601String();
+
+        $returned = $this->forms->moveToGroup($form, $groupId);
+
+        $this->assertSame($form, $returned);
+        $this->assertSame($groupId, $form->content_group_id);
+        $this->assertFalse($form->isDirty());
+
+        $fresh = $form->fresh();
+        $this->assertSame($groupId, $fresh->content_group_id);
+        $this->assertSame(1, $fresh->version);
+        $this->assertSame($updatedAt, $fresh->updated_at?->toIso8601String());
+        $this->assertSame(1, FormVersion::query()->where('form_id', $form->getKey())->count());
+
+        $this->forms->moveToGroup($form, null);
+        $this->assertNull($form->fresh()->content_group_id);
+    }
+
+    public function test_a_group_is_set_on_creation_and_survives_saving_the_schema(): void
+    {
+        $assistantId = (string) $this->assistant()->getKey();
+        $groupId     = (string) Str::uuid();
+        $form        = $this->forms->create($assistantId, 'Signup', ['fields' => [['name' => 'email']]], $groupId);
+
+        $this->assertSame($groupId, $form->fresh()->content_group_id);
+
+        $this->forms->save($form, 'Signup 2', ['fields' => [['name' => 'email'], ['name' => 'phone']]], 1);
+
+        $fresh = $form->fresh();
+        $this->assertSame(2, $fresh->version);
+        $this->assertSame($groupId, $fresh->content_group_id);
     }
 
     public function test_a_stale_model_still_gets_the_next_version(): void
@@ -141,6 +181,30 @@ final class FormRepositoryTest extends FeatureTestCase
         $this->assertNull($this->forms->findVersion((string) $foreign->getKey(), (string) $assistant->getKey(), 1));
     }
 
+    public function test_the_ids_of_an_assistants_forms_are_picked_out_lowercased_within_the_tenant(): void
+    {
+        $first  = $this->assistant();
+        $second = $this->assistant();
+        $mine   = $this->forms->create((string) $first->getKey(), 'Mine', ['fields' => []]);
+        $theirs = $this->forms->create((string) $second->getKey(), 'Theirs', ['fields' => []]);
+        $other  = Form::query()->forceCreate([
+            'tenant_id'    => self::OTHER_TENANT_ID,
+            'assistant_id' => $first->getKey(),
+            'name'         => 'Foreign tenant',
+            'schema'       => [],
+        ]);
+
+        $this->assertSame([(string) $mine->getKey()], $this->forms->idsForAssistant([
+            mb_strtoupper((string) $mine->getKey()),
+            (string) $theirs->getKey(),
+            (string) $other->getKey(),
+            (string) Str::uuid(),
+            'not-a-uuid',
+        ], (string) $first->getKey()));
+        $this->assertSame([], $this->forms->idsForAssistant([], (string) $first->getKey()));
+        $this->assertSame([], $this->forms->idsForAssistant(['not-a-uuid'], (string) $first->getKey()));
+    }
+
     public function test_an_assistants_forms_are_listed_by_name(): void
     {
         $assistant = $this->assistant();
@@ -164,6 +228,25 @@ final class FormRepositoryTest extends FeatureTestCase
 
         $this->assertNull(Form::query()->find($form->getKey()));
         $this->assertSame(0, FormVersion::query()->where('form_id', $form->getKey())->count());
+    }
+
+    public function test_a_forms_versions_are_listed_newest_first_and_not_across_tenants(): void
+    {
+        $assistant = $this->assistant();
+        $form      = $this->forms->create((string) $assistant->getKey(), 'Signup', ['fields' => [['name' => 'a']]]);
+        $this->forms->updateSchema($form, ['fields' => [['name' => 'b']]]);
+
+        $this->assertSame([2, 1], $this->forms->versionsOf($form)->pluck('version')->all());
+
+        $foreign = Form::query()->forceCreate([
+            'tenant_id'    => self::OTHER_TENANT_ID,
+            'assistant_id' => $assistant->getKey(),
+            'name'         => 'Foreign',
+            'schema'       => [],
+        ]);
+        FormVersion::query()->create(['tenant_id' => self::OTHER_TENANT_ID, 'form_id' => $foreign->getKey(), 'version' => 1, 'schema' => []]);
+
+        $this->assertCount(0, $this->forms->versionsOf($foreign));
     }
 
     private function assistant(): Assistant

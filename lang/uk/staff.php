@@ -81,7 +81,7 @@ return [
             'manage_flow_definitions'   => 'Створення / редагування чернеток сценаріїв',
             'publish_flow'              => 'Публікація сценарію',
             'view_flow_sessions'        => 'Перегляд сесій та логів сценаріїв',
-            'manage_flow_groups'        => 'Керування групами сценаріїв',
+            'manage_flow_groups'        => 'Керування групами',
             'manage_translations'       => 'Редагування перекладів',
             'manage_broadcast'          => 'Керування розсилками',
             'manage_rag'                => 'Керування RAG / базою знань',

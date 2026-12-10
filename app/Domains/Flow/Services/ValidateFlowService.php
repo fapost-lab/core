@@ -23,6 +23,7 @@ use App\Domains\Flow\Events\EventTriggerAssistantFilter;
 use App\Domains\Flow\Expression\ExpressionEngineRegistry;
 use App\Domains\Flow\Handlers\AskPersonNodeHandler;
 use App\Domains\Flow\Handlers\EndNodeHandler;
+use App\Domains\Flow\Handlers\FormNodeHandler;
 use App\Domains\Flow\Handlers\LoopEndNodeHandler;
 use App\Domains\Flow\Handlers\LoopNodeHandler;
 use App\Domains\Flow\Handlers\WebhookResponseNodeHandler;
@@ -39,6 +40,7 @@ use App\Domains\Flow\Validation\ButtonLimitChecker;
 use App\Domains\Flow\Validation\ChannelCapabilityChecker;
 use App\Domains\Flow\Validation\ContactContextChecker;
 use App\Domains\Flow\Validation\FlowGraphStructureValidator;
+use App\Domains\Flow\Validation\FormReferenceChecker;
 use App\Domains\Flow\Validation\ListSizeChecker;
 use App\Domains\Flow\Validation\LoopConfigChecker;
 use App\Domains\Flow\Validation\VariablePathConflictChecker;
@@ -78,6 +80,7 @@ final readonly class ValidateFlowService
         private ?ExpressionEngineRegistry $expressionEngines = null,
         private ?TriggerTypeRegistry $triggerTypes = null,
         private ?SolutionAvailabilityInterface $solutions = null,
+        private ?FormReferenceChecker $formReferences = null,
     ) {
     }
 
@@ -175,6 +178,15 @@ final readonly class ValidateFlowService
             array_push($errors, ...$this->variablePaths->check($this->withoutAnnotations($nodeMap)));
         }
 
+        // A form node must name a form of the flow's assistant. Skipped when the checker was not injected (legacy unit tests).
+        if (null !== $this->formReferences) {
+            $formNodes = $this->withoutAnnotations($nodeMap);
+
+            if ($this->hasFormNode($formNodes)) {
+                array_push($errors, ...$this->formReferences->check($formNodes, $this->ownerAssistant($flowId, $assistantId)));
+            }
+        }
+
         if (null !== $assistantId) {
             $channelNodes = $this->withoutAnnotations($nodeMap);
 
@@ -190,6 +202,39 @@ final readonly class ValidateFlowService
             errors: $errors,
             warnings: $warnings,
         );
+    }
+
+    /**
+     * The assistant a flow's references are checked against: the one given, else the one of the flow's draft; null when
+     * neither is known, and the references are then checked for existence only.
+     */
+    private function ownerAssistant(?string $flowId, ?string $assistantId): ?string
+    {
+        if (null !== $assistantId) {
+            return $assistantId;
+        }
+
+        if (null === $flowId) {
+            return null;
+        }
+
+        $value = FlowDraft::query()->where('flow_id', $flowId)->value('assistant_id');
+
+        return is_string($value) && '' !== $value ? $value : null;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $nodeMap
+     */
+    private function hasFormNode(array $nodeMap): bool
+    {
+        foreach ($nodeMap as $node) {
+            if (FormNodeHandler::TYPE === ($node['type'] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -923,12 +968,7 @@ final readonly class ValidateFlowService
             return;
         }
 
-        $owner = $assistantId;
-
-        if (null === $owner && null !== $flowId) {
-            $value = FlowDraft::query()->where('flow_id', $flowId)->value('assistant_id');
-            $owner = is_string($value) && '' !== $value ? $value : null;
-        }
+        $owner = $this->ownerAssistant($flowId, $assistantId);
 
         $drafts = FlowDraft::query()
             ->whereIn('flow_id', array_values(array_unique($targets)))

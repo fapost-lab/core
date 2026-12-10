@@ -6,10 +6,20 @@ namespace Tests\Feature\Forms;
 
 use App\Domains\Assistant\Models\Assistant;
 use App\Domains\Channels\Models\Channel;
+use App\Domains\Contact\Models\ChannelContact;
 use App\Domains\Contact\Models\Contact;
+use App\Domains\Conversation\Contracts\ConversationLoggerInterface;
+use App\Domains\Conversation\DTO\MessageLogEntry;
+use App\Domains\Conversation\Enums\DeliveryStatus;
+use App\Domains\Conversation\Enums\MessageContentType;
+use App\Domains\Conversation\Enums\MessageDirection;
+use App\Domains\Conversation\Enums\MessageOrigin;
+use App\Domains\Conversation\Enums\MessageSenderType;
 use App\Domains\Flow\Concurrency\LockScope;
 use App\Domains\Flow\Contracts\FlowExecutionGuardInterface;
+use App\Domains\Flow\Contracts\FormSubmissionContinuationSchedulerInterface;
 use App\Domains\Flow\Enums\FlowSessionStatus;
+use App\Domains\Flow\Exceptions\OptimisticLockConflictException;
 use App\Domains\Flow\Exceptions\SessionLockTimeoutException;
 use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Models\FlowSession;
@@ -19,6 +29,7 @@ use App\Domains\Forms\DTOs\FormLinkBinding;
 use App\Domains\Forms\Enums\FormLinkAudience;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Models\FormLinkTokenUse;
+use App\Domains\Forms\Models\FormSubmission;
 use App\Domains\Forms\Repositories\FormRepository;
 use App\Domains\Forms\Services\FormLinkTokenService;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
@@ -26,6 +37,8 @@ use App\Domains\Tenancy\Models\Tenant;
 use App\Jobs\Flow\ContinueAfterFormSubmissionJob;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -55,10 +68,15 @@ final class FormSubmissionEndpointsTest extends FeatureTestCase
 
     private Form $form;
 
+    private Channel $channel;
+
     private FlowSession $session;
 
     /** @var list<string> */
     private array $lockedScopes = [];
+
+    /** @var list<MessageLogEntry> */
+    private array $logged = [];
 
     protected function setUp(): void
     {
@@ -78,6 +96,7 @@ final class FormSubmissionEndpointsTest extends FeatureTestCase
         );
 
         $this->recordLocks();
+        $this->recordTranscript();
     }
 
     public function test_a_hosted_submission_is_recorded_under_the_contacts_lock_and_its_continuation_queued(): void
@@ -262,10 +281,195 @@ final class FormSubmissionEndpointsTest extends FeatureTestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_an_accepted_submission_writes_one_system_entry_with_the_labelled_answers(): void
+    {
+        Queue::fake();
+        $this->form = $this->app->make(FormRepository::class)->create(
+            (string) $this->assistant->getKey(),
+            'Signup',
+            ['fields' => [
+                ['id' => 'f_name', 'type' => 'text', 'label' => ['en' => 'Name'], 'required' => true],
+                ['id' => 'f_plan', 'type' => 'select', 'label' => 'Plan', 'options' => [['value' => 'pro', 'label' => ['en' => 'Professional']], 'free']],
+                ['id' => 'f_news', 'type' => 'checkbox', 'label' => 'Newsletter'],
+                ['id' => 'f_age', 'type' => 'number', 'label' => 'Age'],
+            ]],
+        );
+        $this->park(FormLinkAudience::Hosted);
+        $token = $this->token(FormLinkAudience::Hosted);
+
+        $this->hosted($token, ['f_name' => 'Jane', 'f_plan' => 'pro', 'f_news' => true])->assertOk();
+
+        $this->assertCount(1, $this->logged);
+        $entry = $this->logged[0];
+
+        $this->assertSame(self::TENANT_ID, $entry->tenantId);
+        $this->assertSame((string) $this->assistant->getKey(), $entry->assistantId);
+        $this->assertSame((string) $this->contact->getKey(), $entry->contactId);
+        $this->assertSame((string) $this->channel->getKey(), $entry->channelId);
+        $this->assertSame($this->channel->type, $entry->platform);
+        $this->assertSame(MessageDirection::Inbound, $entry->direction);
+        $this->assertSame(MessageSenderType::System, $entry->senderType);
+        $this->assertSame(MessageContentType::Form, $entry->contentType);
+        $this->assertSame(DeliveryStatus::Received, $entry->status);
+        $this->assertSame(MessageOrigin::Flow, $entry->origin);
+        $this->assertSame('Signup', $entry->text);
+        $this->assertSame([], $entry->media);
+        $this->assertNull($entry->providerMessageId);
+        $this->assertSame('form_submission:' . $this->tokenId($token, FormLinkAudience::Hosted), $entry->idempotencyKey);
+        $this->assertSame(['flow_session_id' => (string) $this->session->getKey(), 'node_id' => self::NODE_ID], $entry->originRef);
+        $this->assertSame([
+            'form'          => ['id' => (string) $this->form->getKey(), 'name' => 'Signup', 'version' => 1],
+            'submission_id' => $this->tokenId($token, FormLinkAudience::Hosted),
+            'fields'        => [
+                ['id' => 'f_name', 'type' => 'text', 'label' => 'Name', 'value' => 'Jane'],
+                ['id' => 'f_plan', 'type' => 'select', 'label' => 'Plan', 'value' => 'Professional'],
+                ['id' => 'f_news', 'type' => 'checkbox', 'label' => 'Newsletter', 'value' => true],
+                ['id' => 'f_age', 'type' => 'number', 'label' => 'Age', 'value' => null],
+            ],
+        ], $entry->payload);
+    }
+
+    public function test_a_mini_app_submission_is_written_to_the_channel_that_vouched_for_it(): void
+    {
+        Queue::fake();
+        $this->park(FormLinkAudience::Telegram, linkContact: false);
+
+        $this->telegram($this->token(FormLinkAudience::Telegram), ['f_name' => 'Jane'])->assertOk();
+
+        $this->assertCount(1, $this->logged);
+        $this->assertSame((string) $this->channel->getKey(), $this->logged[0]->channelId);
+    }
+
+    public function test_a_repeat_of_an_accepted_submission_is_not_written_again(): void
+    {
+        Queue::fake();
+        $this->park(FormLinkAudience::Hosted);
+        $token = $this->token(FormLinkAudience::Hosted);
+
+        $this->hosted($token, ['f_name' => 'Jane'])->assertOk();
+        $this->hosted($token, ['f_name' => 'Mallory'])->assertOk();
+
+        $this->assertCount(1, $this->logged);
+        $this->assertSame('Jane', $this->logged[0]->payload['fields'][0]['value']);
+    }
+
+    public function test_a_submission_that_is_invalid_refused_or_has_no_channel_to_write_to_logs_nothing(): void
+    {
+        Queue::fake();
+        $this->park(FormLinkAudience::Hosted);
+
+        $this->hosted($this->token(FormLinkAudience::Hosted), ['f_age' => 'not a number'])->assertUnprocessable();
+        $this->hosted($this->token(FormLinkAudience::Hosted, 60) . 'x', ['f_name' => 'Jane'])->assertNotFound();
+        $this->assertSame([], $this->logged);
+
+        ChannelContact::query()->delete();
+        $this->hosted($this->token(FormLinkAudience::Hosted), ['f_name' => 'Jane'])->assertOk();
+        $this->assertSame([], $this->logged);
+    }
+
+    public function test_a_lost_optimistic_lock_writes_no_entry(): void
+    {
+        Queue::fake();
+        $this->park(FormLinkAudience::Hosted);
+        $token = $this->token(FormLinkAudience::Hosted);
+
+        // Another worker writes the session right after the token is marked used, before the session is saved.
+        $moved = false;
+        DB::listen(function (QueryExecuted $query) use (&$moved): void {
+            if (! $moved && str_contains($query->sql, 'form_link_token_uses') && str_starts_with(mb_ltrim($query->sql), 'insert')) {
+                $moved = true;
+                DB::table('flow_sessions')->where('id', $this->session->getKey())->increment('version');
+            }
+        });
+
+        $this->hosted($token, ['f_name' => 'Jane'])->assertStatus(503);
+
+        $this->assertSame([], $this->logged);
+        $this->assertSame(0, FormLinkTokenUse::query()->count());
+    }
+
+    public function test_the_entry_reads_labels_and_options_in_the_contacts_language(): void
+    {
+        Queue::fake();
+        $this->contact->forceFill(['language' => 'ru'])->save();
+        $this->form = $this->app->make(FormRepository::class)->create(
+            (string) $this->assistant->getKey(),
+            'Signup',
+            ['fields' => [
+                ['id' => 'f_name', 'type' => 'text', 'label' => ['ru' => 'Имя', 'en' => 'Name'], 'required' => true],
+                ['id' => 'f_plan', 'type' => 'select', 'label' => 'Plan', 'options' => [['value' => 'pro', 'label' => ['ru' => 'Профессиональный', 'en' => 'Professional']]]],
+            ]],
+        );
+        $this->park(FormLinkAudience::Hosted);
+
+        $this->hosted($this->token(FormLinkAudience::Hosted), ['f_name' => 'Jane', 'f_plan' => 'pro'])->assertOk();
+
+        $this->assertCount(1, $this->logged);
+        $fields = $this->logged[0]->payload['fields'];
+        $this->assertSame('Имя', $fields[0]['label']);
+        $this->assertSame('Профессиональный', $fields[1]['value']);
+    }
+
+    public function test_a_rollback_after_the_entry_was_registered_leaves_none(): void
+    {
+        Queue::fake();
+        $this->park(FormLinkAudience::Hosted);
+        $this->app->instance(FormSubmissionContinuationSchedulerInterface::class, new class () implements FormSubmissionContinuationSchedulerInterface {
+            public function schedule(string $tenantId, string $sessionId, string $nodeId, string $submissionId): void
+            {
+                throw new OptimisticLockConflictException('conflict');
+            }
+        });
+
+        $this->hosted($this->token(FormLinkAudience::Hosted), ['f_name' => 'Jane'])->assertStatus(503);
+
+        $this->assertSame([], $this->logged);
+        $this->assertSame(0, FormLinkTokenUse::query()->count());
+    }
+
+    public function test_an_accepted_submission_stores_its_answers_once_and_an_invalid_or_repeated_one_stores_nothing(): void
+    {
+        Queue::fake();
+        $this->park(FormLinkAudience::Hosted);
+        $token = $this->token(FormLinkAudience::Hosted);
+
+        $this->hosted($token, ['f_age' => 'not a number'])->assertUnprocessable();
+        $this->assertSame(0, FormSubmission::query()->count());
+
+        $this->hosted($token, ['f_name' => 'Jane', 'f_age' => '31', 'extra' => 'dropped'])->assertOk();
+        $this->hosted($token, ['f_name' => 'Mallory'])->assertOk();
+
+        $row = FormSubmission::query()->sole();
+        $this->assertSame($this->tokenId($token, FormLinkAudience::Hosted), $row->submission_id);
+        $this->assertSame(self::TENANT_ID, $row->tenant_id);
+        $this->assertSame((string) $this->form->getKey(), $row->form_id);
+        $this->assertSame(1, $row->form_version);
+        $this->assertSame((string) $this->contact->getKey(), $row->contact_id);
+        $this->assertEquals(['f_name' => 'Jane', 'f_age' => 31], $row->answers);
+    }
+
+    public function test_a_lost_optimistic_lock_stores_no_answers(): void
+    {
+        Queue::fake();
+        $this->park(FormLinkAudience::Hosted);
+        $token = $this->token(FormLinkAudience::Hosted);
+
+        $this->app->instance(FormSubmissionContinuationSchedulerInterface::class, new class () implements FormSubmissionContinuationSchedulerInterface {
+            public function schedule(string $tenantId, string $sessionId, string $nodeId, string $submissionId): void
+            {
+                throw new OptimisticLockConflictException('conflict');
+            }
+        });
+
+        $this->hosted($token, ['f_name' => 'Jane'])->assertStatus(503);
+
+        $this->assertSame(0, FormSubmission::query()->count());
+    }
+
     /**
      * Parks the session `waiting_input` at the form node with the marker the node writes when it sends the link.
      */
-    private function park(FormLinkAudience $audience): void
+    private function park(FormLinkAudience $audience, bool $linkContact = true): void
     {
         $definition = FlowDefinition::query()->create([
             'tenant_id' => self::TENANT_ID,
@@ -303,7 +507,15 @@ final class FormSubmissionEndpointsTest extends FeatureTestCase
             'version' => 1,
         ]);
 
-        $this->createChannel(['token' => self::BOT_TOKEN, 'assistant_id' => $this->assistant->getKey()]);
+        $this->channel = $this->createChannel(['token' => self::BOT_TOKEN, 'assistant_id' => $this->assistant->getKey(), 'is_active' => true]);
+
+        if ($linkContact) {
+            ChannelContact::query()->create([
+                'contact_id'          => $this->contact->getKey(),
+                'channel_id'          => $this->channel->getKey(),
+                'last_interaction_at' => now(),
+            ]);
+        }
     }
 
     private function token(FormLinkAudience $audience, int $ttlSeconds = 3600): string
@@ -371,6 +583,27 @@ final class FormSubmissionEndpointsTest extends FeatureTestCase
                 $this->scopes[] = $scope->key();
 
                 return $callback();
+            }
+        });
+    }
+
+    private function recordTranscript(): void
+    {
+        $logged = &$this->logged;
+
+        $this->app->instance(ConversationLoggerInterface::class, new class ($logged) implements ConversationLoggerInterface {
+            /** @param  list<MessageLogEntry>  $logged */
+            public function __construct(private array &$logged)
+            {
+            }
+
+            public function log(MessageLogEntry $entry): void
+            {
+                $this->logged[] = $entry;
+            }
+
+            public function updateDeliveryStatus(string $channelId, string $providerMessageId, DeliveryStatus $status): void
+            {
             }
         });
     }

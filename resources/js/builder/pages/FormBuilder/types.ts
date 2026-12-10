@@ -27,8 +27,12 @@ export interface FormEditorProps {
     languages: LanguageEntry[]
     /** The server's texts of the schema errors, by code (`forms.schema_errors`). */
     schemaErrors: Record<string, string>
+    /** The staff labels of the file type groups by group name (`forms.file_type_groups`), in the order they are offered. */
+    typeGroups: Record<string, string>
     readOnly: boolean
-    urls: { save: string; back: string }
+    /** What the person may do beyond editing. */
+    can: { exportAnswers: boolean }
+    urls: { save: string; back: string; answers: string }
 }
 
 /** `builder.forms` of the lang files. */
@@ -42,6 +46,7 @@ export interface FormsTranslations {
     saved: string
     close: string
     read_only: string
+    download_answers: string
     stale: string
     tabs: { fields: string; translations: string }
     fields: {
@@ -69,8 +74,9 @@ export interface FormsTranslations {
         add_option: string
         remove_option: string
         options_limit: string
+        type_groups_default: string
     }
-    preview: { title: string; hint: string; select_placeholder: string }
+    preview: { title: string; hint: string; select_placeholder: string; choose_file: string }
     translate: {
         title: string
         pick: string

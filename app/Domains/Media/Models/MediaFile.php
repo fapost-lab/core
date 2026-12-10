@@ -8,6 +8,8 @@ use App\Domains\Media\Enums\MediaSource;
 use Fapost\Foundation\Media\Enums\MediaKind;
 use Fapost\Support\Concerns\HasUlidPrimaryKey;
 use Fapost\Support\Models\BaseModel;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -75,6 +77,18 @@ final class MediaFile extends BaseModel
     public function references(): HasMany
     {
         return $this->hasMany(MediaFileReference::class, 'media_file_id');
+    }
+
+    /**
+     * The files staff manage as a library: everything except what contacts and conversations bring in (a form's file
+     * is reached from the submission with the right to see contacts, a transcript attachment from its thread).
+     *
+     * @param  Builder<MediaFile>  $query
+     */
+    #[Scope]
+    protected function inLibrary(Builder $query): void
+    {
+        $query->whereNotIn('source', [MediaSource::Conversation->value, MediaSource::Form->value]);
     }
 
     /**

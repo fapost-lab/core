@@ -50,17 +50,18 @@ final readonly class FormRepository
     /**
      * @param  array<array-key, mixed>  $schema
      */
-    public function create(string $assistantId, string $name, array $schema): Form
+    public function create(string $assistantId, string $name, array $schema, ?string $groupId = null): Form
     {
         $tenantId = $this->tenantId();
 
-        return $this->db->connection()->transaction(function () use ($tenantId, $assistantId, $name, $schema): Form {
+        return $this->db->connection()->transaction(function () use ($tenantId, $assistantId, $name, $schema, $groupId): Form {
             $form = Form::query()->forceCreate([
-                'tenant_id'    => $tenantId,
-                'assistant_id' => $assistantId,
-                'name'         => $name,
-                'schema'       => $schema,
-                'version'      => 1,
+                'tenant_id'        => $tenantId,
+                'assistant_id'     => $assistantId,
+                'name'             => $name,
+                'content_group_id' => $groupId,
+                'schema'           => $schema,
+                'version'          => 1,
             ]);
 
             $this->snapshot($form);
@@ -97,6 +98,36 @@ final readonly class FormRepository
             ->where('assistant_id', $assistantId)
             ->whereKey($formId)
             ->first();
+    }
+
+    /**
+     * Which of the given ids are forms of the assistant in the current tenant, in one query: their ids, lowercased. A
+     * form of another assistant or tenant, a missing one and an id that is not a UUID are left out alike, so the caller
+     * cannot tell another assistant's form from no form at all.
+     *
+     * @param  list<string>  $formIds
+     *
+     * @return list<string>
+     */
+    public function idsForAssistant(array $formIds, string $assistantId): array
+    {
+        $ids = array_values(array_unique(array_map(
+            static fn (string $id): string => mb_strtolower($id),
+            array_filter($formIds, static fn (string $id): bool => Str::isUuid($id)),
+        )));
+
+        if ([] === $ids) {
+            return [];
+        }
+
+        return Form::query()
+            ->where('tenant_id', $this->tenantId())
+            ->where('assistant_id', $assistantId)
+            ->whereIn('id', $ids)
+            ->pluck('id')
+            ->map(static fn (mixed $id): string => mb_strtolower((string) $id))
+            ->values()
+            ->all();
     }
 
     /**
@@ -208,6 +239,26 @@ final readonly class FormRepository
     }
 
     /**
+     * Files the form in a group, or takes it out of one (`null`). Only `content_group_id` is written: a group is not
+     * part of the schema, so the version stays, no snapshot is made, and `updated_at` is left alone, because the list's
+     * "Updated" column describes the form's content. That is why this is a query-builder update without timestamps.
+     * The given model is brought in line with the row.
+     */
+    public function moveToGroup(Form $form, ?string $groupId): Form
+    {
+        Form::query()
+            ->where('tenant_id', $this->tenantId())
+            ->whereKey($form->getKey())
+            ->toBase()
+            ->update(['content_group_id' => $groupId]);
+
+        $form->setAttribute('content_group_id', $groupId);
+        $form->syncOriginalAttribute('content_group_id');
+
+        return $form;
+    }
+
+    /**
      * Deletes the form; its snapshots go with it (foreign key `cascadeOnDelete`).
      */
     public function delete(Form $form): void
@@ -237,6 +288,26 @@ final readonly class FormRepository
                 $form->where('tenant_id', $tenantId)->where('assistant_id', $assistantId);
             })
             ->first();
+    }
+
+    /**
+     * Every snapshot of a form, newest version first, read within the current tenant and only if the form belongs to
+     * the assistant the given form record names.
+     *
+     * @return Collection<int, FormVersion>
+     */
+    public function versionsOf(Form $form): Collection
+    {
+        $tenantId = $this->tenantId();
+
+        return FormVersion::query()
+            ->where('tenant_id', $tenantId)
+            ->where('form_id', $form->getKey())
+            ->whereHas('form', function (Builder $owner) use ($tenantId, $form): void {
+                $owner->where('tenant_id', $tenantId)->where('assistant_id', $form->assistant_id);
+            })
+            ->orderByDesc('version')
+            ->get();
     }
 
     /**

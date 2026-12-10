@@ -65,7 +65,7 @@
             "group": "Flows",
             "pages": [
               "using/flows",
-              "using/flow-groups",
+              "using/groups",
               "using/flow-builder",
               "using/webhook-trigger",
               "using/api-trigger",
@@ -269,5 +269,11 @@
   "banner": {
     "content": "FaPost is pre-1.0 and this documentation is still being written. Sections say where they are incomplete.",
     "dismissible": true
-  }
+  },
+  "redirects": [
+    {
+      "source": "/using/flow-groups",
+      "destination": "/using/groups"
+    }
+  ]
 }

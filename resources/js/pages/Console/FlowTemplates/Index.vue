@@ -7,38 +7,57 @@ export default { layout: AppShell }
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
-import { EllipsisVertical, Plus, SearchX, SquarePen, Trash2 } from '@lucide/vue'
+import { EllipsisVertical, FolderInput, Plus, SearchX, SquarePen, Trash2 } from '@lucide/vue'
 import { EmptyState } from '@fapost/ui/components/empty-state'
 import { Button } from '@fapost/ui/components/button'
 import { ConfirmDialog } from '@fapost/ui/components/confirm-dialog'
 import { DataTable, type DataTableColumn, type TableDefaults, type TableMeta, type TableState } from '@fapost/ui/components/data-table'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@fapost/ui/components/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@fapost/ui/components/dropdown-menu'
 import { interpolate } from '@console/shell'
+import GroupListControls from '../ContentGroups/GroupListControls.vue'
+import MoveToGroupDialog from '../ContentGroups/MoveToGroupDialog.vue'
+import type { ContentGroupOption } from '../ContentGroups/types'
+import type { ContentGroupsPageProps } from '../ContentGroups/types'
 import type { FlowTemplateRow, FlowTemplatesPageProps } from './types'
 
 const props = defineProps<{
   table: { rows: FlowTemplateRow[]; meta: TableMeta; state: TableState; defaults: TableDefaults & { perPageOptions: number[] } }
+  groups: ContentGroupOption[]
   limit: { reached: boolean; hint: string | null }
-  can: { create: boolean; delete: boolean }
+  can: { create: boolean; update: boolean; delete: boolean }
   urls: { index: string; create: string; destroyMany: string }
 }>()
 
-const page = usePage<FlowTemplatesPageProps>()
+const page = usePage<FlowTemplatesPageProps & ContentGroupsPageProps>()
 const t = computed(() => page.props.translations.console.flow_templates)
 const common = computed(() => page.props.translations.console.form)
 const tableLabels = computed(() => page.props.translations.console.table)
 
 const columns = computed<DataTableColumn[]>(() => [
   { key: 'name', label: t.value.columns.name, sortable: true },
+  { key: 'groupName', sortKey: 'group_name', label: t.value.columns.group, sortable: true, class: 'hidden md:table-cell' },
   { key: 'publishedVersion', label: t.value.columns.version, class: 'hidden sm:table-cell' },
   { key: 'usedBy', label: t.value.columns.used_by, class: 'hidden sm:table-cell' },
 ])
 
+const hasMenu = computed(() => props.can.update || props.can.delete)
+
+function groupOf(row: FlowTemplateRow): { key: string; label: string } {
+  return { key: row.groupId ?? '', label: row.groupName ?? t.value.ungrouped }
+}
+
 // The targets stay set while a dialog closes, so its text does not change under the closing animation.
+const moveOpen = ref(false)
+const rowToMove = ref<FlowTemplateRow | null>(null)
 const deleteOneOpen = ref(false)
 const deleteManyOpen = ref(false)
 const rowToDelete = ref<FlowTemplateRow | null>(null)
 const idsToDelete = ref<string[]>([])
+
+function askAboutMove(row: FlowTemplateRow): void {
+  rowToMove.value = row
+  moveOpen.value = true
+}
 
 function askAboutOne(row: FlowTemplateRow): void {
   rowToDelete.value = row
@@ -82,8 +101,18 @@ function deleteMany(): void {
       :selectable="can.delete"
       has-actions
       :search-label="t.search_label"
+      :group-of="groupOf"
     >
-      <template #toolbar>
+      <template #toolbar="{ filters, setFilter, group, setGroup }">
+        <GroupListControls
+          :groups="groups"
+          :filter="filters.group"
+          :grouped="group !== ''"
+          :labels="{ filter: t.filters.group, all: t.filters.group_all, rows: t.group_rows }"
+          @update:filter="(value) => setFilter('group', value)"
+          @update:grouped="(value) => setGroup(value ? 'group' : '')"
+        >        </GroupListControls>
+
         <Button v-if="can.create" as-child>
           <Link :href="urls.create">
             <Plus aria-hidden="true" />
@@ -101,6 +130,11 @@ function deleteMany(): void {
 
       <template #cell-name="{ row }">
         <span class="font-medium">{{ row.name }}</span>
+      </template>
+
+      <template #cell-groupName="{ row }">
+        <span v-if="row.groupName">{{ row.groupName }}</span>
+        <span v-else class="text-muted-foreground">—</span>
       </template>
 
       <template #cell-publishedVersion="{ row }">
@@ -122,17 +156,24 @@ function deleteMany(): void {
             </a>
           </Button>
 
-          <DropdownMenu v-if="can.delete">
+          <DropdownMenu v-if="hasMenu">
             <DropdownMenuTrigger as-child>
               <Button variant="ghost" size="icon-sm" :aria-label="interpolate(t.actions_for, { name: row.name })">
                 <EllipsisVertical aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem variant="destructive" @select="askAboutOne(row)">
-                <Trash2 aria-hidden="true" />
-                {{ common.delete }}
+              <DropdownMenuItem v-if="can.update" @select="askAboutMove(row)">
+                <FolderInput aria-hidden="true" />
+                {{ page.props.translations.console.content_groups.move }}
               </DropdownMenuItem>
+              <template v-if="can.delete">
+                <DropdownMenuSeparator v-if="can.update" />
+                <DropdownMenuItem variant="destructive" @select="askAboutOne(row)">
+                  <Trash2 aria-hidden="true" />
+                  {{ common.delete }}
+                </DropdownMenuItem>
+              </template>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -143,6 +184,14 @@ function deleteMany(): void {
         <EmptyState v-else :title="t.empty" :description="t.empty_hint" />
       </template>
     </DataTable>
+
+    <MoveToGroupDialog
+      v-model:open="moveOpen"
+      :name="rowToMove?.name ?? ''"
+      :groups="groups"
+      :group-id="rowToMove?.groupId ?? null"
+      :submit-url="rowToMove?.groupUrl ?? ''"
+    />
 
     <ConfirmDialog
       v-model:open="deleteOneOpen"

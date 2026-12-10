@@ -169,7 +169,7 @@ export function setRequired(field: FormFieldSchema, required: boolean): FormFiel
 }
 
 /** The field with a constraint set, or removed when `value` is null; an empty validation is removed altogether. */
-export function setConstraint(field: FormFieldSchema, name: string, value: number | string | boolean | null): FormFieldSchema {
+export function setConstraint(field: FormFieldSchema, name: string, value: number | string | boolean | string[] | null): FormFieldSchema {
     const validation = { ...(field.validation ?? {}) }
 
     if (value === null) {
@@ -193,6 +193,10 @@ export function setConstraint(field: FormFieldSchema, name: string, value: numbe
  * NaN and the empty string are never sent.
  */
 export function constraintFromInput(kind: ConstraintKind, raw: string): number | string | boolean | null {
+    if (kind === 'type_groups') {
+        return null
+    }
+
     const text = raw.trim()
 
     if (text === '') {
@@ -213,6 +217,18 @@ export function constraintFromInput(kind: ConstraintKind, raw: string): number |
         case 'pattern':
             return raw
     }
+}
+
+/**
+ * The field with one group of a `type_groups` constraint ticked or unticked; the list keeps the order of `known`, and
+ * is removed altogether when no group is left, which means the field's default groups.
+ */
+export function toggleTypeGroup(field: FormFieldSchema, name: string, group: string, on: boolean, known: string[]): FormFieldSchema {
+    const stored = field.validation?.[name]
+    const current = Array.isArray(stored) ? (stored as string[]) : []
+    const next = known.filter((candidate) => (candidate === group ? on : current.includes(candidate)))
+
+    return setConstraint(field, name, next.length === 0 ? null : next)
 }
 
 /** The text an input shows for a stored constraint value. */

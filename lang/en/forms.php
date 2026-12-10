@@ -22,6 +22,7 @@ return [
         'date'     => 'Date',
         'select'   => 'Choice',
         'checkbox' => 'Checkbox',
+        'file'     => 'File',
     ],
     'constraints' => [
         'min_length'   => 'Minimum length',
@@ -31,6 +32,15 @@ return [
         'max'          => 'Maximum',
         'integer_only' => 'Whole numbers only',
         'country'      => 'Default country (ISO code)',
+        'max_files'    => 'Maximum files',
+        'max_size_mb'  => 'Maximum file size (MB)',
+        'accept'       => 'Accepted file types',
+    ],
+    'file_type_groups' => [
+        'images'    => 'Images',
+        'documents' => 'Documents',
+        'audio'     => 'Audio',
+        'video'     => 'Video',
     ],
     'schema_errors' => [
         'fields_missing'         => 'Add at least one field.',

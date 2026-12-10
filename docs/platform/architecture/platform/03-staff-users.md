@@ -31,7 +31,7 @@ tables (`HasRoles` on the `User` model); the platform adds columns to them.
 | Role | Priority | Scope |
 | --- | --- | --- |
 | `admin` | 100 | Every permission |
-| `content_manager` | 50 | Assistants, channels, flows (including publish), flow groups, translations, broadcasts, RAG, media, contacts (view only), conversations (`ViewConversations` and `ReplyConversations`), analytics |
+| `content_manager` | 50 | Assistants, channels, flows (including publish), content groups, translations, broadcasts, RAG, media, contacts (view only), conversations (`ViewConversations` and `ReplyConversations`), analytics |
 | `analyst` | 30 | Read-only: analytics, flow sessions, contacts |
 
 ---

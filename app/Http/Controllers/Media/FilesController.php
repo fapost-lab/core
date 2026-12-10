@@ -29,6 +29,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class FilesController extends Controller
 {
+    /** The only types a contact's form file may be shown inline as: raster images a browser cannot run. */
+    private const array INLINE_FORM_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
     public function __construct(
         private readonly MediaUploaderInterface $uploader,
         private readonly MediaServiceInterface $mediaService,
@@ -45,6 +48,7 @@ final class FilesController extends Controller
 
         $query = MediaFile::query()
             ->with('blob')
+            ->inLibrary()
             ->where('tenant_id', $tenantId);
 
         if ($request->has('folder_id')) {
@@ -70,7 +74,7 @@ final class FilesController extends Controller
 
     public function show(string $fileId): MediaFileResource
     {
-        $file = $this->resolveFile($fileId, withTrashed: true);
+        $file = $this->resolveFile($fileId, withTrashed: true, library: true);
         $this->authorize('view', $file);
 
         return MediaFileResource::make($file->loadMissing('blob'));
@@ -121,7 +125,7 @@ final class FilesController extends Controller
 
     public function update(UpdateFileRequest $request, string $fileId): MediaFileResource
     {
-        $file = $this->resolveFile($fileId);
+        $file = $this->resolveFile($fileId, library: true);
         $this->authorize('update', $file);
 
         if ($request->has('name')) {
@@ -138,7 +142,7 @@ final class FilesController extends Controller
 
     public function destroy(string $fileId): JsonResponse
     {
-        $file = $this->resolveFile($fileId);
+        $file = $this->resolveFile($fileId, library: true);
         $this->authorize('delete', $file);
 
         $this->mediaService->softDelete($file);
@@ -148,7 +152,7 @@ final class FilesController extends Controller
 
     public function restore(string $fileId): MediaFileResource
     {
-        $file = $this->resolveFile($fileId, withTrashed: true);
+        $file = $this->resolveFile($fileId, withTrashed: true, library: true);
         $this->authorize('restore', $file);
 
         $file = $this->mediaService->restore($file);
@@ -158,7 +162,7 @@ final class FilesController extends Controller
 
     public function forceDestroy(Request $request, string $fileId): JsonResponse
     {
-        $file = $this->resolveFile($fileId, withTrashed: true);
+        $file = $this->resolveFile($fileId, withTrashed: true, library: true);
         $this->authorize('forceDelete', $file);
 
         $referenceCount = $file->references()->count();
@@ -192,20 +196,31 @@ final class FilesController extends Controller
         }
 
         // The browser must take the stored type as given and never guess a script out of the bytes.
-        return $disk->response(
-            $blob->storage_path,
-            $file->name,
-            ['Content-Type' => $blob->mime_type, 'X-Content-Type-Options' => 'nosniff'],
-        );
+        $headers = ['Content-Type' => $blob->mime_type, 'X-Content-Type-Options' => 'nosniff'];
+
+        // A file an anonymous contact uploaded through a form is served from the panel's origin: it is downloaded, never
+        // rendered, and only a raster image of the allowlist may show inline (the thread's preview).
+        if (MediaSource::Form === $file->source && ! in_array(mb_strtolower((string) $blob->mime_type), self::INLINE_FORM_TYPES, true)) {
+            return $disk->response($blob->storage_path, $file->name, $headers, 'attachment');
+        }
+
+        return $disk->response($blob->storage_path, $file->name, $headers);
     }
 
-    private function resolveFile(string $fileId, bool $withTrashed = false): MediaFile
+    /**
+     * @param bool $library only files the library shows; the signed download takes any file of the tenant
+     */
+    private function resolveFile(string $fileId, bool $withTrashed = false, bool $library = false): MediaFile
     {
         $tenantId = $this->tenantContext->get()->getId();
         $query    = MediaFile::query()->where('tenant_id', $tenantId)->whereKey($fileId);
 
         if ($withTrashed) {
             $query->withTrashed();
+        }
+
+        if ($library) {
+            $query->inLibrary();
         }
 
         $file = $query->first();

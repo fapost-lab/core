@@ -19,8 +19,11 @@ use App\Domains\Forms\Repositories\FormRepository;
 use App\Domains\Forms\Services\FormLinkTokenService;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use App\Domains\Tenancy\Models\Tenant;
+use App\Domains\Tenancy\Settings\TenantSettings;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\FeatureTestCase;
@@ -64,6 +67,7 @@ final class TmaFormShowTest extends FeatureTestCase
             ['fields' => [
                 ['id' => 'f_name', 'type' => 'text', 'label' => ['en' => 'Name', 'de' => 'Name DE'], 'required' => true],
                 ['id' => 'f_age', 'type' => 'number', 'label' => ['en' => 'Age']],
+                ['id' => 'f_cv', 'type' => 'file', 'label' => ['en' => 'CV'], 'validation' => ['accept' => ['documents']]],
             ]],
         );
 
@@ -82,11 +86,23 @@ final class TmaFormShowTest extends FeatureTestCase
         $response->assertOk()
             ->assertJsonPath('id', (string) $this->form->getKey())
             ->assertJsonPath('language', 'en')
-            ->assertJsonCount(2, 'fields')
+            ->assertJsonCount(3, 'fields')
             ->assertJsonPath('fields.0.id', 'f_name')
             ->assertJsonPath('fields.0.label', 'Name')
             ->assertJsonPath('fields.1.id', 'f_age')
             ->assertJsonMissingPath('title');
+    }
+
+    public function test_a_file_field_carries_the_mime_types_the_server_takes_for_it(): void
+    {
+        $response = $this->open($this->token())->assertOk();
+
+        $accepted = $response->json('accept.f_cv');
+
+        $this->assertIsArray($accepted);
+        $this->assertContains('application/pdf', $accepted);
+        $this->assertNotContains('image/png', $accepted);
+        $this->assertSame(['f_cv'], array_keys($response->json('accept')));
     }
 
     public function test_the_texts_come_in_the_contacts_language(): void
@@ -130,6 +146,32 @@ final class TmaFormShowTest extends FeatureTestCase
         CarbonImmutable::setTestNow();
     }
 
+    public function test_an_expired_link_speaks_the_contacts_language_not_the_tenants(): void
+    {
+        $this->contact->forceFill(['language' => 'ru'])->save();
+        $token = $this->token(FormLinkAudience::Telegram, 60);
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinutes(2));
+        $this->open($token)
+            ->assertStatus(410)
+            ->assertJsonPath('language', 'ru')
+            ->assertJsonPath('texts.expired_title', 'Срок действия ссылки истёк');
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_an_expired_link_of_another_tenant_is_not_found(): void
+    {
+        $foreign = $this->app->make(FormLinkTokenService::class)->issue(
+            new FormLinkBinding('00000000-0000-0000-0000-000000000002', (string) $this->session->getKey(), self::NODE_ID, 1),
+            FormLinkAudience::Telegram,
+            60,
+        )->token;
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinutes(2));
+        $this->open($foreign)->assertNotFound();
+        CarbonImmutable::setTestNow();
+    }
+
     public function test_a_session_that_moved_on_or_a_link_already_answered_is_a_conflict(): void
     {
         $token = $this->token();
@@ -152,6 +194,77 @@ final class TmaFormShowTest extends FeatureTestCase
         $this->postJson('/tma/api/forms/' . $this->form->getKey() . '/submit', ['token' => $token, 'answers' => ['f_name' => 'Jane']], $this->headers())->assertOk();
         // Taken by the run or not, the answered link is no longer a form to fill in.
         $this->open($token)->assertConflict();
+    }
+
+    public function test_a_shown_form_carries_the_screens_texts_in_the_contacts_language(): void
+    {
+        $this->open($this->token())
+            ->assertOk()
+            ->assertJsonPath('language', 'en')
+            ->assertJsonPath('texts.submit', 'Send')
+            ->assertJsonPath('texts.required_missing', 'Fill in all required fields to send the form.')
+            ->assertJsonPath('texts.forbidden_body', 'This form was sent to someone else.');
+
+        $this->contact->forceFill(['language' => 'ru'])->save();
+
+        $this->open($this->token())
+            ->assertOk()
+            ->assertJsonPath('language', 'ru')
+            ->assertJsonPath('texts.submit', 'Отправить')
+            ->assertJsonPath('texts.incomplete_body', 'Откройте форму из сообщения ещё раз.');
+    }
+
+    public function test_a_refusal_after_the_link_is_read_carries_the_texts_in_the_contacts_language(): void
+    {
+        $token = $this->token();
+        $this->contact->forceFill(['language' => 'uk'])->save();
+        $this->session->forceFill(['status' => FlowSessionStatus::Completed])->save();
+
+        $this->open($token)
+            ->assertConflict()
+            ->assertJsonPath('status', 'closed')
+            ->assertJsonPath('language', 'uk')
+            ->assertJsonPath('texts.closed_title', 'Ця форма закрита');
+    }
+
+    public function test_a_refusal_before_the_contact_is_known_speaks_the_tenants_base_language(): void
+    {
+        $this->contentBaseLanguage('ru');
+
+        $this->open('v1.garbage.token')
+            ->assertNotFound()
+            ->assertJsonPath('language', 'ru')
+            ->assertJsonPath('texts.not_found_title', 'Эта ссылка не работает');
+
+        $this->contact->forceFill(['external_id' => '777'])->save();
+        $this->open($this->token())
+            ->assertForbidden()
+            ->assertJsonPath('status', 'forbidden')
+            ->assertJsonPath('language', 'ru')
+            ->assertJsonPath('texts.forbidden_title', 'Эта форма не для вас');
+    }
+
+    public function test_a_missing_token_is_refused_with_the_texts_in_the_base_language(): void
+    {
+        $this->getJson('/tma/api/forms/' . $this->form->getKey(), $this->headers())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['token'])
+            ->assertJsonPath('language', 'en')
+            ->assertJsonPath('texts.incomplete_title', 'This link is incomplete')
+            ->assertJsonPath('texts.incomplete_body', 'Open the form from the message again.');
+
+        $this->contentBaseLanguage('uk');
+
+        $this->getJson('/tma/api/forms/' . $this->form->getKey(), $this->headers())
+            ->assertUnprocessable()
+            ->assertJsonPath('texts.incomplete_body', 'Відкрийте форму з повідомлення ще раз.');
+    }
+
+    public function test_the_open_route_is_throttled(): void
+    {
+        $route = Route::getRoutes()->match(Request::create('/tma/api/forms/x', 'GET'));
+
+        $this->assertContains('throttle:60,1,forms-open', $route->gatherMiddleware());
     }
 
     public function test_it_asks_for_the_token(): void
@@ -187,6 +300,11 @@ final class TmaFormShowTest extends FeatureTestCase
         )->assertOk()->assertJsonPath('status', 'accepted');
 
         $this->assertSame('Jane', data_get($this->session->refresh()->state, self::MARKER . '.submission.answers.f_name'));
+    }
+
+    private function contentBaseLanguage(string $language): void
+    {
+        TenantSettings::fake(['content_base_language' => $language]);
     }
 
     private function park(FormLinkAudience $audience): void

@@ -7,6 +7,7 @@ namespace App\Domains\Flow\Models;
 use App\Domains\Assistant\Models\Assistant;
 use App\Domains\Flow\Enums\FlowKind;
 use App\Domains\Flow\Support\FlowTriggerComparison;
+use App\Domains\Grouping\Models\ContentGroup;
 use Database\Factories\FlowDraftFactory;
 use Fapost\Support\Concerns\HasUlidPrimaryKey;
 use Fapost\Support\Models\BaseModel;
@@ -24,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string                  $flow_id
  * @property FlowKind                $kind
  * @property string                  $assistant_id
- * @property string|null             $flow_group_id
+ * @property string|null             $content_group_id
  * @property int                     $draft_version
  * @property string                  $name
  * @property string|null             $description
@@ -38,14 +39,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read Assistant|null     $assistant
- * @property-read FlowGroup|null     $group
+ * @property-read ContentGroup|null     $group
  * @property-read \Illuminate\Database\Eloquent\Collection<int, FlowTrigger> $triggerRows  The flow's live triggers
  * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereAssistantId($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereCreatedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereDescription($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereDraftVersion($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereFlowId($value)
- * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereFlowGroupId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereContentGroupId($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereId($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereIsActive($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|FlowDraft whereIsPublic($value)
@@ -84,7 +85,7 @@ final class FlowDraft extends BaseModel
         'flow_id',
         'kind',
         'assistant_id',
-        'flow_group_id',
+        'content_group_id',
         'draft_version',
         'name',
         'description',
@@ -116,7 +117,7 @@ final class FlowDraft extends BaseModel
 
     public function group(): BelongsTo
     {
-        return $this->belongsTo(FlowGroup::class, 'flow_group_id');
+        return $this->belongsTo(ContentGroup::class, 'content_group_id');
     }
 
     /**

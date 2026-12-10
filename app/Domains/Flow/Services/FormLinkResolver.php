@@ -16,6 +16,7 @@ use App\Domains\Flow\Enums\FormSubmissionStatus;
 use App\Domains\Flow\Handlers\FormNodeHandler;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Forms\DTOs\FormLinkBinding;
+use App\Domains\Forms\DTOs\FormLinkClaims;
 use App\Domains\Forms\Enums\FormLinkAudience;
 use App\Domains\Forms\Enums\FormLinkCheck;
 use App\Domains\Forms\Repositories\FormRepository;
@@ -25,8 +26,10 @@ use SensitiveParameter;
 
 /**
  * Reads a form link back to the session that sent it, for the two paths that take a link: opening the form
- * ({@see FormDisplayService}) and submitting it ({@see FormSubmissionService}). Both refuse in the same order and
- * with the same status, because the checks are these.
+ * ({@see FormDisplayService}) and submitting it ({@see FormSubmissionService}). Both run these checks in the same
+ * order. The one difference is a link that was already used: opening it is refused 409 closed
+ * ({@see FormDisplayService} checks `isUsed`), while submitting it again is answered as an accepted repeat
+ * ({@see FormSubmissionService}).
  *
  * It writes nothing and takes no lock. {@see resolve()} is the part that needs only the token and the person opening
  * it; {@see snapshot()} is the part that reads the marker of the context's session, as fresh as the caller left
@@ -58,34 +61,52 @@ final readonly class FormLinkResolver
         $inspection = $this->tokens->inspect($token, $audience);
         $claims     = $inspection->claims;
 
+        $tenantId = $this->tenants->get()->getId();
+
+        if (null === $claims || ! hash_equals($tenantId, $claims->binding->tenantId)) {
+            return FormSubmissionStatus::NotFound;
+        }
+
         if (FormLinkCheck::Expired === $inspection->check) {
             return FormSubmissionStatus::Expired;
         }
 
-        $tenantId = $this->tenants->get()->getId();
-
-        if (! $inspection->isValid() || null === $claims || ! hash_equals($tenantId, $claims->binding->tenantId)) {
+        if (! $inspection->isValid()) {
             return FormSubmissionStatus::NotFound;
         }
 
-        $session = $this->sessions->findById($claims->binding->sessionId);
+        $context = $this->contextOf($claims);
 
-        if (null === $session || $tenantId !== (string) $session->tenant_id || null === $session->contact_id) {
+        if (null === $context) {
             return FormSubmissionStatus::NotFound;
         }
 
-        $contact   = Contact::query()->find($session->contact_id);
-        $assistant = Assistant::query()->find($session->assistant_id);
-
-        if (! $contact instanceof Contact || ! $assistant instanceof Assistant) {
-            return FormSubmissionStatus::NotFound;
-        }
-
-        if (FormLinkAudience::Telegram === $audience && ! $this->isTheContact($submitter, $contact, $session)) {
+        if (FormLinkAudience::Telegram === $audience && ! $this->isTheContact($submitter, $context->contact, $context->session)) {
             return FormSubmissionStatus::Forbidden;
         }
 
-        return new FormLinkContext($claims, $session, $contact, $assistant);
+        return $context;
+    }
+
+    /**
+     * The session, contact and assistant an expired link of this tenant names, so its refusal can be in the contact's
+     * language; null when the link is not expired, not this tenant's, or names no session of it. It only reads: the
+     * link stays refused as expired and nobody is vouched for.
+     */
+    public function expiredContext(
+        #[SensitiveParameter]
+        string $token,
+        FormLinkAudience $audience,
+    ): ?FormLinkContext {
+        $inspection = $this->tokens->inspect($token, $audience);
+        $claims     = $inspection->claims;
+
+        if (FormLinkCheck::Expired !== $inspection->check || null === $claims
+            || ! hash_equals($this->tenants->get()->getId(), $claims->binding->tenantId)) {
+            return null;
+        }
+
+        return $this->contextOf($claims);
     }
 
     /**
@@ -131,6 +152,24 @@ final readonly class FormLinkResolver
         $version = $this->forms->findVersion($marker['form_id'], (string) $session->assistant_id, $marker['form_version']);
 
         return null === $version ? FormSubmissionStatus::Closed : new FormLinkSnapshot($version, $expected);
+    }
+
+    private function contextOf(FormLinkClaims $claims): ?FormLinkContext
+    {
+        $session = $this->sessions->findById($claims->binding->sessionId);
+
+        if (null === $session || $this->tenants->get()->getId() !== (string) $session->tenant_id || null === $session->contact_id) {
+            return null;
+        }
+
+        $contact   = Contact::query()->find($session->contact_id);
+        $assistant = Assistant::query()->find($session->assistant_id);
+
+        if (! $contact instanceof Contact || ! $assistant instanceof Assistant) {
+            return null;
+        }
+
+        return new FormLinkContext($claims, $session, $contact, $assistant);
     }
 
     /**

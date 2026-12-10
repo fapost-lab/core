@@ -12,11 +12,14 @@ use App\Domains\Audit\Enums\AuditAction;
 use App\Domains\Forms\Contracts\FormUsageInterface;
 use App\Domains\Forms\Exceptions\FormInUseException;
 use App\Domains\Forms\Exceptions\StaleFormVersionException;
+use App\Domains\Forms\Jobs\DeleteFormFilesJob;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Repositories\FormRepository;
+use App\Domains\Forms\Repositories\FormUploadRepository;
 use App\Domains\Forms\Validation\FormFieldType;
 use App\Domains\Forms\Validation\FormSchemaRules;
 use App\Domains\Forms\Validation\InvalidFormSchemaException;
+use App\Domains\Grouping\Support\MemberGroupColumn;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -41,6 +44,7 @@ final readonly class FormAuthoringService
         private AuditTrailInterface $audit,
         private ConnectionResolverInterface $db,
         private FormUsageInterface $usage,
+        private FormUploadRepository $uploads,
     ) {
     }
 
@@ -70,11 +74,39 @@ final readonly class FormAuthoringService
     }
 
     /**
+     * The forms of the current assistant for the list, with the group's name (`group_name`, to sort by; null when the
+     * form has no group or the group is gone).
+     *
      * @return Builder<Form>
      */
     public function query(): Builder
     {
-        return $this->forms->queryForAssistant($this->assistantId());
+        return $this->forms->queryForAssistant($this->assistantId())->addSelect([
+            MemberGroupColumn::NAME_ALIAS => self::groupColumn()->nameQuery(),
+        ]);
+    }
+
+    /**
+     * Keeps the forms of one group. Anything that is not a group id is no filter at all.
+     *
+     * @param  Builder<Form>  $query
+     *
+     * @return bool whether the filter was applied
+     */
+    public function filterByGroup(Builder $query, string $groupId): bool
+    {
+        return self::groupColumn()->filter($query, $groupId);
+    }
+
+    /**
+     * Gathers the forms of a group next to each other, groups by name, forms without a group (or whose group is gone)
+     * last. The list's own sort orders the forms inside a group.
+     *
+     * @param  Builder<Form>  $query
+     */
+    public function orderByGroup(Builder $query): void
+    {
+        self::groupColumn()->orderByGroup($query);
     }
 
     /**
@@ -116,17 +148,21 @@ final readonly class FormAuthoringService
      *
      * @throws InvalidFormSchemaException
      */
-    public function create(string $name, array $schema): Form
+    public function create(string $name, array $schema, ?string $groupId = null): Form
     {
         FormSchemaRules::fromSchema($schema);
 
-        return $this->db->connection()->transaction(function () use ($name, $schema): Form {
-            $form = $this->forms->create($this->assistantId(), $name, $schema);
+        return $this->db->connection()->transaction(function () use ($name, $schema, $groupId): Form {
+            $form = $this->forms->create($this->assistantId(), $name, $schema, $groupId);
 
             $this->record(
                 AuditAction::FormCreated,
                 $form,
-                AuditChanges::created(['name' => $form->name, 'version' => $form->version])->merge(AuditChanges::markers(['schema'])),
+                AuditChanges::created([
+                    'name'             => $form->name,
+                    'content_group_id' => $form->content_group_id,
+                    'version'          => $form->version,
+                ])->merge(AuditChanges::markers(['schema'])),
             );
 
             return $form;
@@ -164,23 +200,59 @@ final readonly class FormAuthoringService
     }
 
     /**
-     * Deletes the form and its snapshots, unless a flow sends it or a live session waits for it.
+     * Files the form in a group or takes it out of one (`null`). Not a change of the form's content: no new version
+     * and no snapshot ({@see FormRepository::moveToGroup()}); the audit log records it as an update of the form.
+     */
+    public function moveToGroup(Form $form, ?string $groupId): Form
+    {
+        return $this->db->connection()->transaction(function () use ($form, $groupId): Form {
+            $before = ['content_group_id' => $form->content_group_id];
+
+            $this->forms->moveToGroup($form, $groupId);
+
+            $changes = AuditChanges::between($before, ['content_group_id' => $form->content_group_id], ['content_group_id']);
+
+            if (!$changes->isEmpty()) {
+                $this->record(AuditAction::FormUpdated, $form, $changes);
+            }
+
+            return $form;
+        });
+    }
+
+    /**
+     * Deletes the form and its snapshots, unless a flow sends it or a live session waits for it. The files contacts
+     * uploaded for its file fields go with it: their rows are removed with the form, so the transaction collects the
+     * media files first and a job deletes them once it has committed.
      *
      * @throws FormInUseException
      */
     public function delete(Form $form): void
     {
-        $this->db->connection()->transaction(function () use ($form): void {
+        $mediaFileIds = $this->db->connection()->transaction(function () use ($form): array {
             $usage = $this->usage->usageOf($form);
 
             if ($usage->isUsed()) {
                 throw new FormInUseException((string) $form->getKey(), $usage);
             }
 
+            $mediaFileIds = $this->uploads->mediaFileIdsOfForm((string) $form->getKey());
+
             $this->forms->delete($form);
 
             $this->record(AuditAction::FormDeleted, $form);
+
+            return $mediaFileIds;
         });
+
+        if ([] !== $mediaFileIds) {
+            DeleteFormFilesJob::dispatch((string) $form->tenant_id, $mediaFileIds);
+        }
+    }
+
+    private static function groupColumn(): MemberGroupColumn
+    {
+        return new MemberGroupColumn('forms.content_group_id');
     }
 
     private function record(AuditAction $action, Form $form, ?AuditChanges $changes = null): void

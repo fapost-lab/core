@@ -46,6 +46,7 @@ final readonly class MediaLibraryService
             ->withTrashed()
             ->with('blob')
             ->withCount('references')
+            ->inLibrary()
             ->where('tenant_id', $this->tenantId())
             ->where('folder_id', $folder?->id);
     }
@@ -63,6 +64,7 @@ final readonly class MediaLibraryService
 
         return MediaFile::query()
             ->withTrashed()
+            ->inLibrary()
             ->where('tenant_id', $this->tenantId())
             ->whereKey($id)
             ->firstOrFail();
@@ -81,6 +83,7 @@ final readonly class MediaLibraryService
 
         return MediaFile::query()
             ->withTrashed()
+            ->inLibrary()
             ->where('tenant_id', $this->tenantId())
             ->whereKey($ids)
             ->get();

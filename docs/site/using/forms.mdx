@@ -1,25 +1,44 @@
 ---
-title: "Forms"
-description: "Building a form an assistant's flows send, translating it, and what saving a version means."
+title: "Forms: collecting data in a chatbot"
+sidebarTitle: "Forms"
+description: "Building a form that a FaPost assistant's flows send to contacts, translating it into other languages, and what saving a new form version means."
 ---
 
 A form collects several answers on one screen instead of one message per answer. An
 assistant owns its forms; its flows send them. This page covers building a form. Sending
-one from a flow works in Telegram: the flow's **Form** node sends a button that opens the form
-in a Telegram Mini App, and a submitted form continues the flow past it. The Mini App shows the
-version of the form the flow sent, in the contact's language, and only to that contact. The page
-for other messengers has not shipped yet.
+one from a flow works in every channel: the flow's **Form** node sends a button that opens the
+form in a Telegram Mini App, and a contact on any other messenger gets a link to a form page in
+the browser. A submitted form continues the flow past it. Either way the contact sees the
+version of the form the flow sent, in their own language.
+
+## How a contact opens it
+
+In Telegram, on a workspace served over https, the contact taps the button and the form opens
+inside the app, for that contact only. Everywhere else, other messengers and Telegram on a
+workspace without https, the message carries a link to the form page. The link works once:
+after the answers are sent it shows a page saying the form is closed, and the same page
+appears if the flow has moved on without an answer. A link past the time the **Form** node
+allows shows a page saying it has expired, and a link that is not a form of this workspace
+says it does not work. Opening the link changes nothing, so a messenger previewing it does no
+harm. The page asks for the required fields before it sends anything, shows which answers the
+server did not accept, and asks to try again if sending failed.
 
 ## The list
 
 **Forms** sits in the assistant's menu, next to the flows. Each form shows its **name**,
-how many **fields** it has, its **version**, and when it was last **updated**.
+its [group](/using/groups), how many **fields** it has, its **version**, and when it was last
+**updated**. The **Group** filter and **Show by group** narrow and arrange the list.
 
-**New form** asks for a name, creates the form with one text field, and opens it in the
-form editor. **Edit** opens the editor; **Delete** removes the form together with every
+**New form** asks for a name and, optionally, a group, creates the form with one text field, and opens it in the
+form editor. **Edit** opens the editor; **Group…** in the row's menu moves the form to another group, or
+to none, without creating a new version; **Delete** removes the form together with every
 version of it. A form that a flow sends — in its draft or its published version — or that a
 running conversation still waits for cannot be deleted: the console says how many flows and
 conversations use it. Remove it from those flows first.
+
+Publishing a flow is refused when its **Form** node points at a form that no longer exists or
+belongs to another assistant. The builder marks the node; pick a form of this assistant and
+publish again. A flow that is already published keeps running until its next publish.
 
 ## The editor
 
@@ -43,10 +62,97 @@ type:
 | **Date** | — |
 | **Choice** | Placeholder, the options to choose from |
 | **Checkbox** | — |
+| **File** | Maximum files, maximum file size (MB), accepted file types |
 
-A form needs at least one field, and a choice at least one option. The editor marks what
+A form needs at least one field, and a choice at least one option. A file field is described in
+[File fields](#file-fields). The editor marks what
 it would refuse as you type; the server checks the form again when you save, and a refused
 setting is shown next to its field.
+
+## File fields
+
+A **File** field lets a contact attach files to the form: in the Telegram Mini App and on the form
+page in the browser. A file is uploaded as soon as the contact picks it, before the form is sent, and
+the form is submitted with the uploaded files. A contact can remove a file and pick another before
+sending.
+
+The platform sets the limits, and the field can only narrow them:
+
+- **Maximum file size:** 10 MB per file by default. Set a smaller number in the field's
+  **Maximum file size (MB)**.
+- **Maximum files:** 5 files per field by default, and never more than 10. Set a smaller number in
+  **Maximum files**.
+- **Accepted file types:** pick any of **Images**, **Documents**, **Audio** and **Video**. A field that
+  picks none accepts images and documents. The type is checked from the file's content, not from its
+  name, so renaming a file does not get it past the check. Archives, SVG and HTML files are never
+  accepted.
+- **Per link:** the files uploaded through one form link may total 50 MB, including files the contact
+  removed again.
+
+A file field cannot be copied to a contact's profile: the builder marks a **Form** node that maps one
+and refuses to publish it.
+
+The platform does not scan uploaded files for malware. Treat a file from a contact as untrusted and
+open it as you would an email attachment.
+
+### Where operators see the files
+
+A submission's files appear on the **Form submitted** entry in the conversation: each file with its
+name and size, and raster images with a preview. The links to the files are shown only to staff with the
+**View contacts** permission, and a file is downloaded as an attachment, never opened in the panel. The
+files are not part of the media library. The CSV download has the file names only, joined with commas, not
+the files.
+
+### How long the files are kept
+
+A file lives as long as the submission, the contact and the form do. A file that was uploaded but never
+submitted is removed about an hour after its link expires. Deleting a contact deletes the files that
+contact uploaded, and deleting the form deletes the files uploaded to it.
+
+## Saving answers to the contact's profile
+
+The **Form** node's **Profile fields** section copies answers into the contact's profile. Next to
+each field of the chosen form, write the profile field it fills: `name` or `group.name`. When the
+contact submits the form, each mapped answer is written to their profile and the conversation
+continues past the node. A mapping needs a node of version 2: a node added to a flow before that
+version keeps ignoring the mapping, and the panel says so. Add the node again to apply it.
+
+- An empty answer is skipped, so a field the contact left blank never erases what the profile
+  already holds.
+- File answers are never copied: a file field cannot be mapped.
+- A profile field the platform owns is refused: the contact's identity, `meta.*`,
+  `is_authenticated` and `language`. The builder marks `is_authenticated` and `language` before
+  you publish. Any other refusal is logged and the remaining answers are still saved.
+- A list of answers goes to a profile variable declared as a list one item at a time; to any
+  other variable it is saved as one value.
+
+## Submissions in the conversation
+
+When a contact's submission is accepted, the conversation transcript gets one system entry:
+**Form submitted: the form's name**, with each field's label and the answer given, in the form's
+field order. The labels and choice texts are the ones the contact saw, so the entry stays readable
+after you edit or delete the form. A submission is recorded once: opening the link again or
+sending it twice adds nothing, and a submission refused as invalid is not recorded. The entry is
+erased with the conversation or the contact, like any other transcript entry, and everyone who
+can read the conversation sees the answers. For a file field the entry shows the file names, and the
+files themselves are available as described in [File fields](#file-fields).
+
+## Downloading the answers
+
+Open the form in the editor and choose **Download answers (CSV)**. The file has one row per accepted
+submission, oldest first, and opens in a spreadsheet. The first columns are when the answers were
+submitted, the contact's ID and name, and the version of the form the contact filled in; then comes one
+column per field. A field that you removed in a later version keeps its column, so older answers are
+not lost, and a column is named by the newest version that has the field, in the workspace's base
+language. Several chosen options are joined with commas, a checkbox is Yes or No in your language, and a
+choice is written as its stored value, not its label. A text that would run as a formula in a spreadsheet,
+such as one starting with `=`, `+`, `-` or `@`, gets a leading apostrophe.
+
+Only submissions accepted after this feature was released are stored: earlier ones remain in the
+conversation transcript only. The answers are kept as long as the contact and the form exist. Deleting a
+contact deletes the answers that contact submitted, and deleting the form, or the assistant that owns it,
+deletes all of its answers. Downloading needs both the **Manage forms** and the **View contacts**
+permissions, because the answers are contact data.
 
 ## Languages
 
@@ -57,7 +163,11 @@ in, and gives a field per language. A text left untranslated shows the base-lang
 
 A contact sees the form in their own language. When an answer does not pass the server's
 check, the message they read is a system text in their language too: the `forms.validation.*`
-keys on the [Translations](/using/translations) screen, which you can override there.
+keys on the [Translations](/using/translations) screen, which you can override there. The same
+goes for the form page's own words in the browser and in the Mini App (the send button, the
+thank-you, the closed and expired messages): the `forms.page.*` keys on that screen. When the
+page does not know the contact, such as a link that is not a form, it speaks the workspace's
+base language.
 
 What a contact's answer to a choice holds does not depend on the language: renaming or
 translating an option does not change the answers to it.
@@ -73,5 +183,5 @@ changes stay in the editor. Reload to see their version — saving after that re
 
 ## Who can use forms
 
-Forms need the **Manage forms** permission and an assignment to the form's assistant; see
+Forms need the **Manage forms** permission and an assignment to the form's assistant; downloading the answers also needs **View contacts**. See
 [Roles and permissions](/using/roles-and-permissions).

@@ -1,6 +1,6 @@
 ---
 title: "Technology stack"
-description: "What Core is built with, layer by layer, and why each piece is there."
+description: "What FaPost Core is built with — Laravel, PostgreSQL, Redis, Inertia and Vue — layer by layer, and why each piece is there."
 ---
 
 A map, not a manual: each entry names what Core uses, the major version it is on,
@@ -82,7 +82,9 @@ configuration forms are rendered from the schema a handler declares, not written
 per node — see [Builder UI](/extending/builder-ui).
 
 `resources/js/tma` is a third entry: a small Vue Router app served as a Telegram
-Mini App for forms.
+Mini App for forms. A fourth, `resources/js/forms/hosted.ts`, draws the hosted form page a
+contact opens from a link outside Telegram: a Blade view with a small plain Vue script, no Inertia
+and no session.
 
 ## Extensions
 

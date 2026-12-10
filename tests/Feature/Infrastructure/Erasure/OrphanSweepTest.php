@@ -11,10 +11,10 @@ use App\Domains\Flow\Enums\FlowSessionStatus;
 use App\Domains\Flow\Enums\FlowTriggerType;
 use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Models\FlowDraft;
-use App\Domains\Flow\Models\FlowGroup;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Flow\Models\FlowTrigger;
 use App\Domains\Flow\Models\FlowWebhookEndpoint;
+use App\Domains\Grouping\Models\ContentGroup;
 use App\Domains\Media\Enums\MediaSource;
 use App\Domains\Media\Models\MediaFileReference;
 use App\Domains\Tenancy\Contracts\TenantRepositoryInterface;
@@ -85,7 +85,7 @@ final class OrphanSweepTest extends OwnerErasureTestCase
         $this->assertSame(0, FlowDraft::query()->where('flow_id', $gone['flow_id'])->count());
         $this->assertSame(0, FlowTrigger::query()->where('flow_id', $gone['flow_id'])->count());
         $this->assertNull(FlowDefinition::query()->find($gone['definition']));
-        $this->assertNull(FlowGroup::query()->find($gone['group']));
+        $this->assertNull(ContentGroup::query()->find($gone['group']));
         $this->assertNull(FlowWebhookEndpoint::query()->find($gone['endpoint']));
         $this->assertNotNull(FlowDefinition::query()->find($w['held']), 'A version a surviving session runs stays.');
 
@@ -94,14 +94,14 @@ final class OrphanSweepTest extends OwnerErasureTestCase
         // Another tenant's rows are never named, counted or touched.
         $this->assertSame(1, DB::table('conversation_messages')->where('id', $w['otherMessage'])->count());
         $this->assertNotNull(FlowDraft::query()->find($w['otherDraft']));
-        $this->assertNotNull(FlowGroup::query()->find($w['otherGroup']));
+        $this->assertNotNull(ContentGroup::query()->find($w['otherGroup']));
         $this->assertNotNull(FlowTrigger::query()->find($w['otherTrigger']));
 
         $live = $w['liveFlow'];
         $this->assertSame(1, FlowDraft::query()->where('flow_id', $live['flow_id'])->count());
         $this->assertSame(2, FlowTrigger::query()->where('flow_id', $live['flow_id'])->where('is_active', true)->count());
         $this->assertNotNull(FlowDefinition::query()->find($live['definition']));
-        $this->assertNotNull(FlowGroup::query()->find($live['group']));
+        $this->assertNotNull(ContentGroup::query()->find($live['group']));
         $this->assertNotNull(FlowWebhookEndpoint::query()->find($live['endpoint']));
         $this->assertNotNull(FlowTrigger::query()->find($w['ambiguousTrigger']), 'A trigger with no assistant and no draft is not provably an orphan.');
 
@@ -266,7 +266,7 @@ final class OrphanSweepTest extends OwnerErasureTestCase
         $this->assertGreaterThanOrEqual(1, $done->counts['not_finished_skipped']);
         $this->assertNull(FlowSession::query()->find($w['s2']), 'The finished runs of the same flow still go.');
         $this->assertSame(1, FlowDraft::query()->where('flow_id', $w['goneFlow']['flow_id'])->count(), 'Its flow waits for the next sweep.');
-        $this->assertNotNull(FlowGroup::query()->find($w['goneFlow']['group']), 'The group of a remaining draft stays.');
+        $this->assertNotNull(ContentGroup::query()->find($w['goneFlow']['group']), 'The group of a remaining draft stays.');
     }
 
     public function test_a_root_that_appears_after_the_snapshot_keeps_its_flow(): void
@@ -282,7 +282,7 @@ final class OrphanSweepTest extends OwnerErasureTestCase
 
         $this->assertNotNull(FlowSession::query()->find($late));
         $this->assertSame(1, FlowDraft::query()->where('flow_id', $w['goneFlow']['flow_id'])->count());
-        $this->assertNotNull(FlowGroup::query()->find($w['goneFlow']['group']));
+        $this->assertNotNull(ContentGroup::query()->find($w['goneFlow']['group']));
     }
 
     public function test_beginning_cancels_only_the_pending_runs_with_no_assistant(): void
@@ -527,7 +527,7 @@ final class OrphanSweepTest extends OwnerErasureTestCase
         $otherThread  = $this->orphanThread();
         $otherMessage = $this->message($otherThread, null, self::OTHER_TENANT_ID);
         $otherDraft   = FlowDraft::factory()->create(['tenant_id' => self::OTHER_TENANT_ID, 'assistant_id' => (string) Str::uuid()]);
-        $otherGroup   = FlowGroup::query()->create(['tenant_id' => self::OTHER_TENANT_ID, 'assistant_id' => (string) Str::uuid(), 'name' => 'Other']);
+        $otherGroup   = ContentGroup::query()->create(['tenant_id' => self::OTHER_TENANT_ID, 'assistant_id' => (string) Str::uuid(), 'name' => 'Other']);
         $otherTrigger = new FlowTrigger();
         $otherTrigger->forceFill([
             'id'           => mb_strtolower(Str::ulid()->toRfc4122()),
@@ -627,12 +627,12 @@ final class OrphanSweepTest extends OwnerErasureTestCase
      */
     private function flowOf(string $draftAssistantId, ?string $triggerAssistantId): array
     {
-        $group = FlowGroup::query()->create(['tenant_id' => self::TENANT_ID, 'assistant_id' => $draftAssistantId, 'name' => 'Group']);
+        $group = ContentGroup::query()->create(['tenant_id' => self::TENANT_ID, 'assistant_id' => $draftAssistantId, 'name' => 'Group']);
 
         $draft = FlowDraft::factory()->create([
-            'tenant_id'     => self::TENANT_ID,
-            'assistant_id'  => $draftAssistantId,
-            'flow_group_id' => $group->getKey(),
+            'tenant_id'        => self::TENANT_ID,
+            'assistant_id'     => $draftAssistantId,
+            'content_group_id' => $group->getKey(),
         ]);
 
         $flowId     = (string) $draft->flow_id;
@@ -743,7 +743,7 @@ final class OrphanSweepTest extends OwnerErasureTestCase
     {
         $counts = [];
 
-        foreach (['conversation_messages', 'notifications', 'flow_sessions', 'flow_session_history', 'flow_logs', 'flow_drafts', 'flow_definitions', 'flow_groups', 'media_files'] as $table) {
+        foreach (['conversation_messages', 'notifications', 'flow_sessions', 'flow_session_history', 'flow_logs', 'flow_drafts', 'flow_definitions', 'content_groups', 'media_files'] as $table) {
             $counts[$table] = DB::table($table)->count();
         }
 

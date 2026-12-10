@@ -1,8 +1,9 @@
 # 10. Registered Nodes Catalog
 
 Reflects the handlers actually registered in `FlowServiceProvider::registerCoreNodeHandlers()`
-(called from the `NodeHandlerRegistry` singleton factory in `register()`). All 22 are Core
-handlers, at `v1` except `auth_request@2` (`auth_request@1` stays registered beside it).
+(called from the `NodeHandlerRegistry` singleton factory in `register()`). All 24 are Core
+handlers, at `v1` except `auth_request@2` and `form@2` (`auth_request@1` and `form@1` stay registered
+beside them).
 
 | Type | Version | Category | Class | Purpose | Spec |
 |---|---:|---|---|---|---|
@@ -28,7 +29,8 @@ handlers, at `v1` except `auth_request@2` (`auth_request@1` stays registered bes
 | `auth_request` | 2 | `Contact` | `AuthRequestV2NodeHandler` | `basic`, `phone` (the contact's own shared number), `sms_code`, `email_code` (a one-time code through the channel's `OneTimeCodeSenderInterface`). Raises the flag and exits `authenticated`, else `failed` with a reason. | [auth-request.md](../../../reference/specs/flow-engine/nodes/auth-request.md) |
 | `request_operator` | 1 | `Conversation` | `RequestOperatorNodeHandler` | Places an operator request on the conversation thread (bot to `queued`), notifies the operators and the contact, and waits; leaves by `returned`, `cancelled` or `timeout`. | [request-operator.md](../../../reference/specs/flow-engine/nodes/request-operator.md) |
 | `ask_person` | 1 | `Conversation` | `AskPersonNodeHandler` | Asks a contact (the addressee, by expression) a question with buttons through the run's assistant and parks until an answer or the timeout; leaves by the pressed button's handle, `timeout` or `error`. Context-free: works in contactless runs. | [ask-person.md](../../../reference/specs/flow-engine/nodes/ask-person.md) |
-| `form` | 1 | `Conversation` | `FormNodeHandler` | Sends the run's contact a form (a web-app button where the channel opens one over `https`, else the hosted-page link) with a signed link token and waits; leaves by `submitted` (answers saved to the `save_to` json variable), `timeout` or `error`. Needs a contact. | — |
+| `form` | 1 | `Conversation` | `FormNodeHandler` | Sends the run's contact a form (a web-app button where the channel opens one over `https`, else the hosted-page link) with a signed link token and waits; leaves by `submitted` (answers saved to the `save_to` json variable), `timeout` or `error`. Needs a contact. Stores and validates `contact_mapping` but never applies it. Kept for nodes published as version 1. | — |
+| `form` | 2 | `Conversation` | `FormV2NodeHandler` | `form@1` plus the profile field mapping: on `submitted` each answer named in `contact_mapping` is written to the contact through `ContactWriter`. Blank, empty and object-shaped answers are skipped; `contact.is_authenticated` and `contact.language` are refused; an unwritable target is logged without the answer and skipped; a list is appended element by element to an array variable. Same exits as `form@1`. Needs a contact. | — |
 
 `category()` values above come from each handler's own override; `SendMessageNodeHandler` and
 `InputNodeHandler` don't override it and fall back to `AbstractVersionedHandler::category()`,
@@ -37,7 +39,7 @@ which returns `'Core'`.
 ## How registration works
 
 `FlowServiceProvider::register()` binds `NodeHandlerRegistry` as a singleton whose factory calls
-`registerCoreNodeHandlers()`, which lists the 22 handler classes above and calls
+`registerCoreNodeHandlers()`, which lists the 24 handler classes above and calls
 `$registry->register($handlerClass)` for each. Per
 [ADR-0001](../../../../.ai/knowledge/adr/0001-node-handlers-built-per-scope.md), the registry
 keeps only the handler **class** (a throwaway instance is built once at registration to read and

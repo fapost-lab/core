@@ -60,6 +60,7 @@ export function useTelegram() {
 
     const initData = tg?.initData ?? ''
     const initDataUnsafe = tg?.initDataUnsafe ?? {}
+    const languageCode = (initDataUnsafe.user as { language_code?: string } | undefined)?.language_code ?? null
     const colorScheme = tg?.colorScheme ?? 'light'
     const themeParams = tg?.themeParams ?? {}
 
@@ -72,6 +73,7 @@ export function useTelegram() {
         showAlert,
         initData,
         initDataUnsafe,
+        languageCode,
         colorScheme,
         themeParams,
     }

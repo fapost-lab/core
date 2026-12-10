@@ -8,6 +8,7 @@ use App\Domains\Conversation\Contracts\ConversationEraserInterface;
 use App\Domains\Flow\Retention\AssistantFlowEraser;
 use App\Domains\Flow\Retention\OrphanedFlowFinder;
 use App\Domains\Flow\Retention\OrphanedSessionFinder;
+use App\Domains\Grouping\Retention\ContentGroupEraser;
 use App\Infrastructure\Erasure\Enums\ErasureOwnerType;
 use App\Infrastructure\Erasure\Enums\ErasureStatus;
 use App\Infrastructure\Erasure\Jobs\EraseOwnerDataJob;
@@ -38,6 +39,7 @@ final readonly class OrphanSweep
         private OrphanedSessionFinder $sessions,
         private OrphanedFlowFinder $flows,
         private AssistantFlowEraser $flowEraser,
+        private ContentGroupEraser $groups,
         private CacheFactory $cache,
         private LoggerInterface $logger,
     ) {
@@ -88,7 +90,7 @@ final readonly class OrphanSweep
             notFinishedSkipped: $sessions->notFinishedSkipped,
             flowsOfDeletedAssistants: $this->flows->countFlows($tenantId),
             activeTriggersOfDeletedAssistants: $this->flows->countActiveTriggers($tenantId),
-            groupsOfDeletedAssistants: $this->flows->countGroups($tenantId),
+            groupsOfDeletedAssistants: $this->groups->countOrphans($tenantId),
             ambiguousTriggersKept: $this->flows->countAmbiguousTriggers($tenantId),
             seconds: round(microtime(true) - $started, 2),
         );

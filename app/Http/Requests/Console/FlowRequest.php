@@ -45,38 +45,30 @@ final class FlowRequest extends FormRequest
         ExpressionEngineRegistry $expressionEngines,
     ): array {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            // Only a group of this assistant: the column has no foreign key to hold it to that.
-            'flow_group_id' => [
-                'nullable',
-                'string',
-                'uuid',
-                Rule::exists('flow_groups', 'id')
-                    ->where('tenant_id', $tenants->get()->getId())
-                    ->where('assistant_id', (string) $assistant->get()->getKey()),
-            ],
-            'description'     => ['nullable', 'string', 'max:65535'],
-            'is_public'       => ['required', 'boolean'],
-            'logging_enabled' => ['required', 'boolean'],
+            'name'             => ['required', 'string', 'max:255'],
+            'content_group_id' => ContentGroupRules::groupId($tenants, $assistant),
+            'description'      => ['nullable', 'string', 'max:65535'],
+            'is_public'        => ['required', 'boolean'],
+            'logging_enabled'  => ['required', 'boolean'],
             // Sent only while the form shows the choice (more than one engine): absent, the flow keeps its engine.
             'expression_engine' => ['sometimes', 'string', Rule::in($expressionEngines->ids())],
         ];
     }
 
     /**
-     * @return array{name: string, flow_group_id: string|null, description: string|null, is_public: bool, logging_enabled: bool, expression_engine?: string}
+     * @return array{name: string, content_group_id: string|null, description: string|null, is_public: bool, logging_enabled: bool, expression_engine?: string}
      */
     public function fields(): array
     {
-        /** @var array{name: string, flow_group_id?: string|null, description?: string|null, expression_engine?: string} $data */
+        /** @var array{name: string, content_group_id?: string|null, description?: string|null, expression_engine?: string} $data */
         $data = $this->validated();
 
         $fields = [
-            'name'            => $data['name'],
-            'flow_group_id'   => $data['flow_group_id'] ?? null,
-            'description'     => $data['description'] ?? null,
-            'is_public'       => $this->boolean('is_public'),
-            'logging_enabled' => $this->boolean('logging_enabled'),
+            'name'             => $data['name'],
+            'content_group_id' => $data['content_group_id'] ?? null,
+            'description'      => $data['description'] ?? null,
+            'is_public'        => $this->boolean('is_public'),
+            'logging_enabled'  => $this->boolean('logging_enabled'),
         ];
 
         if (isset($data['expression_engine'])) {

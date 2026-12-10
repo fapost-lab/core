@@ -10,6 +10,8 @@ use App\Domains\Conversation\Jobs\FetchConversationMediaJob;
 use App\Domains\Conversation\Jobs\NotifyOperatorRequestJob;
 use App\Domains\Conversation\Jobs\PersistConversationMessageJob;
 use App\Domains\Conversation\Jobs\UpdateConversationDeliveryStatusJob;
+use App\Domains\Forms\Jobs\DeleteFormFilesJob;
+use App\Domains\Forms\Jobs\PruneFormUploadsJob;
 use App\Domains\Staff\Jobs\SendActivationEmailJob;
 use App\Domains\Staff\Jobs\SendLimitNoticeJob;
 use App\Domains\Staff\Jobs\SendStaffNotificationJob;
@@ -86,6 +88,8 @@ final class RuntimeJobAccessModeTest extends TestCase
         SendBroadcastRecipientJob::class,
         // An erasure is owed, not dropped: it waits for the tenant to run again.
         EraseOwnerDataJob::class,
+        // Deleting a deleted form's files is owed, not dropped: it waits for the tenant to run again.
+        DeleteFormFilesJob::class,
     ];
 
     /**
@@ -102,6 +106,8 @@ final class RuntimeJobAccessModeTest extends TestCase
         SendActivationEmailJob::class,
         SendLimitNoticeJob::class,
         CleanupSoftDeletedMediaJob::class,
+        // Removes uploads no submission claimed: media cleanup, like the soft-deleted media sweep.
+        PruneFormUploadsJob::class,
         // Deleting a tenant: its owner may delete a stopped tenant, and the operator's retention deletes stopped tenants.
         DecommissionTenantJob::class,
         // Prepares a Solution's tables in the tenant's schema: no tenant code runs, and repeating it is harmless.

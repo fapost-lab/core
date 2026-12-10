@@ -1,6 +1,7 @@
 ---
-title: "Idempotency and retries"
-description: "Making a handler safe to run more than once."
+title: "Flow node idempotency and retries"
+sidebarTitle: "Idempotency and retries"
+description: "Making a FaPost flow node handler safe to run more than once, so retries after a failure never send a message or call an API twice."
 ---
 
 Node execution happens on queues. Queues retry. A handler will therefore be run

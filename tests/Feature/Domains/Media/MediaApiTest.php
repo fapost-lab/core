@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Domains\Media;
 
 use App\Domains\Media\Contracts\MediaUploaderInterface;
+use App\Domains\Media\Enums\MediaSource;
 use App\Domains\Media\Exceptions\MediaFolderRuleException;
 use App\Domains\Media\Models\MediaBlob;
 use App\Domains\Media\Models\MediaFile;
@@ -21,6 +22,7 @@ use Fapost\Foundation\Media\Enums\MediaKind;
 use Fapost\Foundation\Quota\Contracts\TenantLimitsInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Testing\TestResponse;
 use Tests\Feature\FeatureTestCase;
 use Tests\Support\FakeTenantLimits;
 
@@ -639,6 +641,60 @@ final class MediaApiTest extends FeatureTestCase
         $relative = parse_url($previewUrl, PHP_URL_PATH) . '?' . parse_url($previewUrl, PHP_URL_QUERY);
 
         $this->get($relative)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function test_a_form_file_is_served_as_an_attachment_and_only_an_allow_listed_raster_image_inline(): void
+    {
+        $this->actingAs($this->makeAdmin());
+
+        $serve = function (UploadedFile $upload, MediaSource $source): TestResponse {
+            $created = $this->postJson('/media/files', ['file' => $upload])->assertCreated();
+            MediaFile::query()->whereKey($created->json('data.id'))->update(['source' => $source->value]);
+
+            $url = $created->json('data.preview_url');
+
+            return $this->get(parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY));
+        };
+
+        $document = $serve(UploadedFile::fake()->createWithContent('cv.txt', 'plain bytes'), MediaSource::Form);
+        $document->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringStartsWith('attachment', (string) $document->headers->get('Content-Disposition'));
+
+        $image = $serve(UploadedFile::fake()->image('me.png'), MediaSource::Form);
+        $image->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringStartsWith('inline', (string) $image->headers->get('Content-Disposition'));
+
+        // Files of the library are served as they were.
+        $library = $serve(UploadedFile::fake()->createWithContent('own.txt', 'library bytes'), MediaSource::Upload);
+        $this->assertStringStartsWith('inline', (string) $library->headers->get('Content-Disposition'));
+    }
+
+    public function test_staff_with_view_media_cannot_list_see_or_delete_a_form_file_through_the_library(): void
+    {
+        $staff = User::factory()->create();
+        $staff->givePermissionTo(Permission::ViewMedia->value);
+        $staff->givePermissionTo(Permission::ManageMedia->value);
+        $this->actingAs($staff);
+
+        $own = $this->postJson('/media/files', ['file' => UploadedFile::fake()->createWithContent('own.txt', 'own')])
+            ->assertCreated()->json('data');
+        $created = $this->postJson('/media/files', ['file' => UploadedFile::fake()->createWithContent('cv.txt', 'cv')])
+            ->assertCreated();
+        $formId = (string) $created->json('data.id');
+        MediaFile::query()->whereKey($formId)->update(['source' => MediaSource::Form->value]);
+
+        $this->getJson('/media/files')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $own['id']);
+        $this->getJson('/media/picker/contents')->assertOk()->assertJsonCount(1, 'files');
+        $this->getJson("/media/files/{$formId}")->assertForbidden();
+        $this->getJson("/media/files/{$formId}/references")->assertForbidden();
+        $this->deleteJson("/media/files/{$formId}")->assertForbidden();
+        $this->deleteJson("/media/files/{$formId}/force")->assertForbidden();
+        $this->patchJson("/media/files/{$formId}", ['name' => 'x.txt'])->assertForbidden();
+        $this->assertNull(MediaFile::query()->whereKey($formId)->firstOrFail()->deleted_at);
+
+        // The signed download, which the thread's form card links to, keeps working.
+        $url = $created->json('data.preview_url');
+        $this->get(parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY))->assertOk();
     }
 
     public function test_unsigned_raw_url_is_rejected(): void

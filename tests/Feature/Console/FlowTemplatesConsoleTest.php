@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Console;
 
 use App\Domains\Assistant\Models\Assistant;
+use App\Domains\Audit\Models\ActivityEntry;
 use App\Domains\Flow\Enums\FlowKind;
 use App\Domains\Flow\Models\FlowDefinition;
 use App\Domains\Flow\Models\FlowDraft;
 use App\Domains\Flow\Services\TenantFlowActivity;
+use App\Domains\Grouping\Models\ContentGroup;
+use App\Domains\Staff\Enums\Permission;
 use App\Domains\Staff\Enums\RoleEnum;
 use App\Domains\Staff\Models\User;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
@@ -62,12 +65,15 @@ final class FlowTemplatesConsoleTest extends FeatureTestCase
                     'flowId'           => $template->flow_id,
                     'name'             => 'Greeting part',
                     'description'      => null,
+                    'groupId'          => null,
+                    'groupName'        => null,
                     'publishedVersion' => 2,
                     'usedBy'           => 1,
                     'deleteUrl'        => "/assistant/{$this->assistant->getKey()}/flow-templates/{$template->getKey()}",
+                    'groupUrl'         => "/assistant/{$this->assistant->getKey()}/flow-templates/{$template->getKey()}/group",
                     'builderUrl'       => "/builder/flows/{$template->flow_id}",
                 ])
-                ->where('can', ['create' => true, 'delete' => true])
+                ->where('can', ['create' => true, 'update' => true, 'delete' => true])
                 ->where('urls.create', "/assistant/{$this->assistant->getKey()}/flow-templates/create")
                 ->etc());
 
@@ -263,6 +269,133 @@ final class FlowTemplatesConsoleTest extends FeatureTestCase
         $this->assertSame($one, $three, 'the number of queries does not grow with the number of templates');
     }
 
+    public function test_the_create_screen_offers_the_groups_of_the_assistant(): void
+    {
+        $mine = $this->group('Mine');
+        $this->group('Theirs', Assistant::factory()->create());
+
+        $this->actingAs($this->admin())
+            ->get($this->url('/create'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('groups', [['id' => (string) $mine->getKey(), 'name' => 'Mine']])
+                ->where('can.createGroup', true)
+                ->where('urls.storeGroup', "/assistant/{$this->assistant->getKey()}/content-groups/inline")
+                ->etc());
+    }
+
+    public function test_a_template_is_created_in_a_group(): void
+    {
+        $group = $this->group('Parts');
+
+        $this->actingAs($this->admin())
+            ->post($this->url(), ['name' => 'Shared part', 'content_group_id' => $group->getKey()], ['X-Inertia' => 'true'])
+            ->assertStatus(409);
+
+        $this->assertSame((string) $group->getKey(), FlowDraft::query()->where('name', 'Shared part')->sole()->content_group_id);
+    }
+
+    public function test_a_group_of_another_assistant_is_refused_when_creating(): void
+    {
+        $foreign = $this->group('Theirs', Assistant::factory()->create());
+
+        $this->actingAs($this->admin())
+            ->post($this->url(), ['name' => 'Shared part', 'content_group_id' => $foreign->getKey()])
+            ->assertSessionHasErrors('content_group_id');
+
+        $this->assertSame(0, FlowDraft::query()->count());
+    }
+
+    public function test_a_template_is_moved_into_a_group_and_out_again_and_the_audit_log_records_it(): void
+    {
+        $template = $this->template('Greeting part');
+        $group    = $this->group('Parts');
+        $this->actingAs($this->admin());
+
+        $this->from($this->url())
+            ->patch($this->url("/{$template->getKey()}/group"), ['content_group_id' => $group->getKey()])
+            ->assertRedirect($this->url())
+            ->assertInertiaFlash('success', trans('console.content_groups.moved'));
+
+        $this->assertSame((string) $group->getKey(), $template->fresh()->content_group_id);
+
+        $entry = ActivityEntry::query()->where('description', 'flow.updated')->latest('id')->firstOrFail();
+        $this->assertSame((string) $group->getKey(), data_get($entry->attribute_changes?->toArray(), 'attributes.content_group_id'));
+        $this->assertNull(data_get($entry->attribute_changes?->toArray(), 'old.content_group_id'));
+
+        $this->patch($this->url("/{$template->getKey()}/group"), ['content_group_id' => null])->assertRedirect();
+
+        $this->assertNull($template->fresh()->content_group_id);
+        $this->assertSame(2, ActivityEntry::query()->where('description', 'flow.updated')->count());
+    }
+
+    public function test_moving_validates_the_group_and_finds_only_templates_of_the_assistant(): void
+    {
+        $template = $this->template('Greeting part');
+        $foreign  = $this->group('Theirs', Assistant::factory()->create());
+        $theirs   = $this->template('Elsewhere', Assistant::factory()->create());
+        $flow     = FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey()]);
+        $this->actingAs($this->admin());
+
+        $this->patch($this->url("/{$template->getKey()}/group"), ['content_group_id' => $foreign->getKey()])->assertSessionHasErrors('content_group_id');
+        $this->patch($this->url("/{$template->getKey()}/group"), ['content_group_id' => 'not-a-uuid'])->assertSessionHasErrors('content_group_id');
+        $this->patch($this->url("/{$theirs->getKey()}/group"), ['content_group_id' => null])->assertNotFound();
+        $this->patch($this->url("/{$flow->getKey()}/group"), ['content_group_id' => null])->assertNotFound();
+
+        $this->assertNull($template->fresh()->content_group_id);
+    }
+
+    public function test_moving_needs_the_right_to_update_flows(): void
+    {
+        $template = $this->template('Greeting part');
+        $group    = $this->group('Parts');
+        $user     = User::factory()->create();
+        $user->givePermissionTo([Permission::ManageAssistants->value, Permission::ManageForms->value]);
+        $user->assistants()->attach($this->assistant);
+
+        $this->actingAs($user)
+            ->patch($this->url("/{$template->getKey()}/group"), ['content_group_id' => $group->getKey()])
+            ->assertForbidden();
+
+        $this->assertNull($template->fresh()->content_group_id);
+    }
+
+    public function test_the_list_shows_the_group_filters_by_it_and_groups_rows(): void
+    {
+        $parts = $this->group('Parts');
+        $other = $this->group('Other');
+        $in    = $this->template('In parts');
+        $in->update(['content_group_id' => $parts->getKey()]);
+        $this->template('Loose');
+        $dangling = $this->template('Dangling');
+        $dangling->update(['content_group_id' => '00000000-0000-0000-0000-00000000dead']);
+        $this->actingAs($this->admin());
+
+        $this->get($this->url())
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('groups', [['id' => (string) $other->getKey(), 'name' => 'Other'], ['id' => (string) $parts->getKey(), 'name' => 'Parts']])
+                ->where('table.rows.0.name', 'Dangling')
+                ->where('table.rows.0.groupId', null)
+                ->where('table.rows.0.groupName', null)
+                ->where('table.rows.1.name', 'In parts')
+                ->where('table.rows.1.groupId', (string) $parts->getKey())
+                ->where('table.rows.1.groupName', 'Parts')
+                ->etc());
+
+        $this->get($this->url('?filter[group]=' . $parts->getKey()))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('table.meta.total', 1)
+                ->where('table.rows.0.name', 'In parts')
+                ->where('table.state.filters.group', (string) $parts->getKey())
+                ->etc());
+
+        $this->get($this->url('?group=group'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('table.rows.0.name', 'In parts')
+                ->where('table.rows.1.name', 'Dangling')
+                ->where('table.rows.2.name', 'Loose')
+                ->etc());
+    }
+
     /**
      * @param  callable(): mixed  $action
      */
@@ -277,6 +410,13 @@ final class FlowTemplatesConsoleTest extends FeatureTestCase
         DB::disableQueryLog();
 
         return $count;
+    }
+
+    private function group(string $name, ?Assistant $assistant = null): ContentGroup
+    {
+        $assistant ??= $this->assistant;
+
+        return ContentGroup::query()->create(['tenant_id' => $assistant->tenant_id, 'assistant_id' => $assistant->getKey(), 'name' => $name]);
     }
 
     private function url(string $suffix = ''): string

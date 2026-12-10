@@ -6,6 +6,7 @@ namespace App\Domains\Forms\Validation;
 
 use App\Domains\Forms\Contracts\FormTextsInterface;
 use Closure;
+use Illuminate\Support\Str;
 
 /**
  * One field of a form schema, read from its stored shape and turned into the Laravel rules its answer must pass.
@@ -32,6 +33,8 @@ final readonly class FormField
      * @param  list<string>                             $options       the accepted values of a select; empty for every
      *                                                                 other type
      * @param  string|array<array-key, mixed>|null      $labelContent  the label as stored, in every language it has
+     * @param  array<string, string|array<array-key, mixed>>  $optionLabels  the label of each option that has one, as
+     *                                                                       stored, by option value
      */
     public function __construct(
         public string $id,
@@ -41,6 +44,7 @@ final readonly class FormField
         public array $validation,
         public array $options,
         public string|array|null $labelContent = null,
+        public array $optionLabels = [],
     ) {
     }
 
@@ -97,6 +101,7 @@ final readonly class FormField
             validation: self::checkedValidation($id, $index, $type, $validation),
             options: $type->hasOptions() ? self::optionValues($id, $index, $field['options'] ?? null) : [],
             labelContent: is_string($field['label'] ?? null) || is_array($field['label'] ?? null) ? $field['label'] : null,
+            optionLabels: $type->hasOptions() ? self::optionLabelContents($field['options'] ?? null) : [],
         );
     }
 
@@ -121,6 +126,21 @@ final readonly class FormField
     }
 
     /**
+     * What a select's option reads as in the contact's language, or null when the value is not one of the options or
+     * the option has no text of its own (a plain string option is its value, which the caller already holds).
+     */
+    public function optionLabel(string $value, FormTextsInterface $texts): ?string
+    {
+        if (! array_key_exists($value, $this->optionLabels)) {
+            return null;
+        }
+
+        $text = $texts->text($this->optionLabels[$value]);
+
+        return '' === mb_trim($text) ? null : $text;
+    }
+
+    /**
      * The name the contact's messages give the field: its label in their language, else {@see $label}.
      */
     public function attribute(FormTextsInterface $texts): string
@@ -137,7 +157,7 @@ final readonly class FormField
      *
      * @return list<mixed>
      */
-    public function rules(FormTextsInterface $texts): array
+    public function rules(FormTextsInterface $texts, FormUploadLimits $limits): array
     {
         $rules = ['bail'];
 
@@ -154,6 +174,7 @@ final readonly class FormField
             FormFieldType::Phone  => ['string', $this->phoneRule($texts->message(FormValidationMessage::Phone))],
             FormFieldType::Date   => ['string', 'date_format:Y-m-d'],
             FormFieldType::Select => ['string', $this->optionRule($texts->message(FormValidationMessage::Option))],
+            FormFieldType::File   => $this->fileRules($texts->message(FormValidationMessage::Invalid), $limits),
         }];
     }
 
@@ -187,8 +208,12 @@ final readonly class FormField
                 'min'     => $message(FormValidationMessage::NumberMin),
                 'max'     => $message(FormValidationMessage::NumberMax),
             ],
-            FormFieldType::Email                                                 => ['email' => $message(FormValidationMessage::Email)],
-            FormFieldType::Date                                                  => ['date_format' => $message(FormValidationMessage::Date)],
+            FormFieldType::Email => ['email' => $message(FormValidationMessage::Email)],
+            FormFieldType::Date  => ['date_format' => $message(FormValidationMessage::Date)],
+            FormFieldType::File  => [
+                'array' => $message(FormValidationMessage::Invalid),
+                'max'   => $message(FormValidationMessage::FileTooMany),
+            ],
             FormFieldType::Phone, FormFieldType::Select, FormFieldType::Checkbox => [],
         }];
     }
@@ -211,6 +236,7 @@ final readonly class FormField
         return match ($this->type) {
             FormFieldType::Number => true === ($this->validation['integer_only'] ?? false) ? (int)$value : (float)$value,
             FormFieldType::Phone  => PhoneAnswer::toE164((string)$value, $this->country()),
+            FormFieldType::File   => is_array($value) && [] !== $value ? array_values($value) : null,
             default               => $value,
         };
     }
@@ -310,6 +336,24 @@ final readonly class FormField
     }
 
     /**
+     * The label of each option that has one, by its value; read after {@see optionValues()} has accepted the options.
+     *
+     * @return array<string, string|array<array-key, mixed>>
+     */
+    private static function optionLabelContents(mixed $options): array
+    {
+        $labels = [];
+
+        foreach (is_array($options) ? $options : [] as $option) {
+            if (is_array($option) && is_string($option['value'] ?? null) && (is_string($option['label'] ?? null) || is_array($option['label'] ?? null))) {
+                $labels[$option['value']] = $option['label'];
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
      * @return list<mixed>
      */
     private function textRules(): array
@@ -329,6 +373,41 @@ final readonly class FormField
         }
 
         return $rules;
+    }
+
+    /**
+     * A file field's answer is the list of handles the uploads returned, never a file: this checks its shape only (a
+     * list of distinct ids, at most the field's limit, one at least when required). Whether each handle is an upload
+     * of this link and this field is the submission path's, which knows the link.
+     *
+     * @return list<mixed>
+     */
+    private function fileRules(string $notHandles, FormUploadLimits $limits): array
+    {
+        return [
+            'array',
+            'max:' . $limits->maxFiles($this->validation),
+            static function (string $attribute, mixed $value, Closure $fail) use ($notHandles): void {
+                $list = is_array($value) ? $value : [];
+
+                // Handles are read case-insensitively by the claim, so two spellings of one handle are a repeat.
+                $folded = array_map(static fn (mixed $handle): mixed => is_string($handle) ? mb_strtolower($handle) : $handle, $list);
+
+                if (!array_is_list($list) || count($folded) !== count(array_unique($folded, SORT_REGULAR))) {
+                    $fail($notHandles);
+
+                    return;
+                }
+
+                foreach ($list as $handle) {
+                    if (!is_string($handle) || !Str::isUuid($handle)) {
+                        $fail($notHandles);
+
+                        return;
+                    }
+                }
+            },
+        ];
     }
 
     /**

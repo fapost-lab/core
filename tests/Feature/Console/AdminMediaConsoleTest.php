@@ -431,6 +431,35 @@ final class AdminMediaConsoleTest extends FeatureTestCase
         $this->assertSame(0, MediaFile::query()->whereNull('folder_id')->count());
     }
 
+    public function test_files_contacts_and_conversations_bring_in_never_show_in_the_library(): void
+    {
+        $viewer = User::factory()->create();
+        $viewer->givePermissionTo(Permission::ViewMedia->value);
+        $admin  = $this->admin();
+        $own    = $this->upload('own.txt');
+        $form   = $this->upload('cv.pdf');
+        $thread = $this->upload('voice.txt');
+        $form->forceFill(['source' => MediaSource::Form])->save();
+        $thread->forceFill(['source' => MediaSource::Conversation])->save();
+
+        $this->actingAs($viewer)->get($this->url())
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('table.rows', fn ($rows): bool => [$own->id] === collect($rows)->pluck('id')->all())
+                ->etc());
+
+        $this->actingAs($viewer)->get($this->url("/{$form->id}"))->assertNotFound();
+
+        $this->actingAs($admin)->patch($this->url("/{$form->id}"), ['name' => 'x.pdf'])->assertNotFound();
+        $this->actingAs($admin)->put($this->url('/move'), ['ids' => [$form->id, $thread->id], 'folder_id' => null]);
+        $this->actingAs($admin)->delete($this->url("/{$form->id}"))->assertNotFound();
+        $this->actingAs($admin)->delete($this->url(), ['ids' => [$form->id, $thread->id]]);
+        $this->actingAs($admin)->delete($this->url("/{$form->id}/force"))->assertNotFound();
+
+        $this->assertFalse(MediaFile::withTrashed()->findOrFail($form->id)->trashed());
+        $this->assertFalse(MediaFile::withTrashed()->findOrFail($thread->id)->trashed());
+        $this->assertSame('cv.pdf', $form->fresh()?->name);
+    }
+
     private function url(string $suffix = ''): string
     {
         return $this->panelUrl("/admin/media{$suffix}");

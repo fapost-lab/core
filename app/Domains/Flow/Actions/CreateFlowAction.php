@@ -54,7 +54,7 @@ final readonly class CreateFlowAction
             'flow_id'           => (string)Str::uuid(),
             'kind'              => $kind,
             'assistant_id'      => $data['assistant_id'],
-            'flow_group_id'     => $data['flow_group_id'] ?? null,
+            'content_group_id'  => $data['content_group_id'] ?? null,
             'name'              => $data['name'],
             'description'       => $data['description'] ?? null,
             'is_public'         => $data['is_public'] ?? true,

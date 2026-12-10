@@ -14,18 +14,19 @@ import {useBuilderStore} from '@builder/store/builderStore'
 const SIGNUP = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const SURVEY = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 
-function mountConfig(config: Record<string, unknown>) {
+function mountConfig(config: Record<string, unknown>, version = 2) {
     const builder = useBuilderStore()
     builder.contentBaseLanguage = 'en'
     builder.availableForms = [
         {id: SIGNUP, name: 'Signup', version: 3, fields: [
             {id: 'email', type: 'email', label: {en: 'E-mail', uk: 'Пошта'}},
             {id: 'city', type: 'text', label: 'City'},
+            {id: 'cv', type: 'file', label: 'CV'},
         ]},
         {id: SURVEY, name: 'Survey', version: 1, fields: []},
     ]
 
-    return mount(FormConfig, {props: {node: {id: 'n1', type: 'form', version: 1, config}, schema: {}}})
+    return mount(FormConfig, {props: {node: {id: 'n1', type: 'form', version, config}, schema: {}}})
 }
 
 function lastPatch(wrapper: ReturnType<typeof mountConfig>): Record<string, unknown> {
@@ -85,6 +86,14 @@ describe('FormConfig', () => {
         expect(rows[1].text()).toContain('City')
     })
 
+    it('does not offer a file field a profile row', () => {
+        const wrapper = mountConfig({form_id: SIGNUP})
+
+        const rows = wrapper.findAll('[data-test=profile-row]')
+        expect(rows).toHaveLength(2)
+        expect(rows.map((row) => row.text()).join(' ')).not.toContain('CV')
+    })
+
     it('stores a typed profile field with the contact prefix and drops the key when cleared', async () => {
         const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {email: 'contact.email'}})
         const inputs = wrapper.findAll('[data-test=profile-target]')
@@ -101,6 +110,36 @@ describe('FormConfig', () => {
         expect(lastPatch(single).contact_mapping).toBeUndefined()
     })
 
+    it('never stores the contact prefix twice', async () => {
+        const wrapper = mountConfig({form_id: SIGNUP})
+        const input = wrapper.findAll('[data-test=profile-target]')[0]
+
+        await input.setValue('contact.contact.email')
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.email'})
+
+        await input.setValue('  contact.address.city ')
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.address.city'})
+
+        await input.setValue('contact.')
+        expect(lastPatch(wrapper).contact_mapping).toBeUndefined()
+    })
+
+    it('says that a node of the first version does not apply the mapping', () => {
+        expect(mountConfig({form_id: SIGNUP}, 1).find('[data-test=profile-unapplied]').exists()).toBe(true)
+        expect(mountConfig({form_id: SIGNUP}, 2).find('[data-test=profile-unapplied]').exists()).toBe(false)
+    })
+
+    it('does not double the contact prefix when it is typed in the profile field', async () => {
+        const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {email: 'contact.email'}})
+        const inputs = wrapper.findAll('[data-test=profile-target]')
+
+        await inputs[1].setValue('contact.email')
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.email', city: 'contact.email'})
+
+        await inputs[1].setValue('contact.address.city')
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.email', city: 'contact.address.city'})
+    })
+
     it('warns about an invalid profile field', () => {
         const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {email: 'contact.a.b.c'}})
 
@@ -109,6 +148,16 @@ describe('FormConfig', () => {
 
     it('lists a mapping of an unknown field as stale and removes it on request', async () => {
         const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {gone: 'contact.old', email: 'contact.email'}})
+
+        expect(wrapper.findAll('[data-test=profile-stale]')).toHaveLength(1)
+
+        await wrapper.find('[data-test=profile-stale-remove]').trigger('click')
+
+        expect(lastPatch(wrapper).contact_mapping).toEqual({email: 'contact.email'})
+    })
+
+    it('lists a mapping of a file field as stale so the author can remove it', async () => {
+        const wrapper = mountConfig({form_id: SIGNUP, contact_mapping: {cv: 'contact.cv', email: 'contact.email'}})
 
         expect(wrapper.findAll('[data-test=profile-stale]')).toHaveLength(1)
 

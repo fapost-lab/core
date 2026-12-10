@@ -15,6 +15,7 @@ use App\Domains\Flow\Retention\OrphanedFlowFinder;
 use App\Domains\Flow\Retention\OrphanedSessionFinder;
 use App\Domains\Flow\Schedule\ScheduleClock;
 use App\Domains\Flow\Schedule\ScheduleRegistrySync;
+use App\Domains\Grouping\Retention\ContentGroupEraser;
 use App\Domains\Media\Contracts\MediaServiceInterface;
 use App\Domains\Tenancy\Contracts\FlowScheduleRegistryInterface;
 use App\Infrastructure\Erasure\DataErasure;
@@ -154,7 +155,7 @@ final class OrphanSweepPgsqlTest extends TestCase
         $this->assertEqualsCanonicalizing([$this->uuid(52), $this->uuid(53)], DB::table('flow_drafts')->pluck('flow_id')->all(), 'The flow of a run still going waits for the next sweep.');
         $this->assertSame(0, DB::table('flow_triggers')->where('flow_id', $this->uuid(51))->count());
         $this->assertSame(1, DB::table('flow_triggers')->where('flow_id', $this->uuid(52))->count());
-        $this->assertEqualsCanonicalizing([$this->uuid(62), $this->uuid(63)], DB::table('flow_groups')->pluck('id')->all(), 'A group of a remaining draft stays.');
+        $this->assertEqualsCanonicalizing([$this->uuid(62), $this->uuid(63)], DB::table('content_groups')->pluck('id')->all(), 'A group of a remaining draft stays.');
 
         $counts = $erasure->fresh()->counts;
         $this->assertSame(3003, $counts['messages']);
@@ -193,22 +194,22 @@ final class OrphanSweepPgsqlTest extends TestCase
             ['id' => $this->uuid(42), 'tenant_id' => self::TENANT, 'flow_id' => $this->uuid(52), 'version' => 1, 'is_active' => true],
         ]);
         DB::table('flow_drafts')->insert([
-            ['id' => $this->uuid(71), 'tenant_id' => self::TENANT, 'flow_id' => $this->uuid(51), 'assistant_id' => $this->uuid(6), 'flow_group_id' => null],
-            ['id' => $this->uuid(72), 'tenant_id' => self::TENANT, 'flow_id' => $this->uuid(52), 'assistant_id' => $this->uuid(5), 'flow_group_id' => null],
+            ['id' => $this->uuid(71), 'tenant_id' => self::TENANT, 'flow_id' => $this->uuid(51), 'assistant_id' => $this->uuid(6), 'content_group_id' => null],
+            ['id' => $this->uuid(72), 'tenant_id' => self::TENANT, 'flow_id' => $this->uuid(52), 'assistant_id' => $this->uuid(5), 'content_group_id' => null],
         ]);
         DB::table('flow_triggers')->insert([
             ['id' => $this->uuid(81), 'tenant_id' => self::TENANT, 'assistant_id' => null, 'flow_id' => $this->uuid(51), 'is_active' => true],
             ['id' => $this->uuid(82), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(5), 'flow_id' => $this->uuid(52), 'is_active' => true],
         ]);
-        DB::table('flow_groups')->insert([
+        DB::table('content_groups')->insert([
             ['id' => $this->uuid(61), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(6)],
             ['id' => $this->uuid(62), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(5)],
         ]);
 
         // A flow whose run is still going (kept with the run for the next sweep) and a pending run of the erased flow.
         DB::table('flow_definitions')->insert(['id' => $this->uuid(43), 'tenant_id' => self::TENANT, 'flow_id' => $this->uuid(53), 'version' => 1, 'is_active' => true]);
-        DB::table('flow_drafts')->insert(['id' => $this->uuid(73), 'tenant_id' => self::TENANT, 'flow_id' => $this->uuid(53), 'assistant_id' => $this->uuid(6), 'flow_group_id' => $this->uuid(63)]);
-        DB::table('flow_groups')->insert(['id' => $this->uuid(63), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(6)]);
+        DB::table('flow_drafts')->insert(['id' => $this->uuid(73), 'tenant_id' => self::TENANT, 'flow_id' => $this->uuid(53), 'assistant_id' => $this->uuid(6), 'content_group_id' => $this->uuid(63)]);
+        DB::table('content_groups')->insert(['id' => $this->uuid(63), 'tenant_id' => self::TENANT, 'assistant_id' => $this->uuid(6)]);
 
         // Sessions: S1 (a contact, no assistant), a run about a contact with no row and its child, an ambiguous
         // contactless root (its flow's assistant is alive) and a live session.
@@ -252,7 +253,7 @@ final class OrphanSweepPgsqlTest extends TestCase
             ),
         );
 
-        return new OrphanSweep(app('db'), $conversations, new OrphanedSessionFinder(app('db')), new OrphanedFlowFinder(app('db')), $flows, app('cache'), new NullLogger());
+        return new OrphanSweep(app('db'), $conversations, new OrphanedSessionFinder(app('db')), new OrphanedFlowFinder(app('db')), $flows, app(ContentGroupEraser::class), app('cache'), new NullLogger());
     }
 
     private function runToDone(DataErasure $erasure): void
@@ -264,6 +265,7 @@ final class OrphanSweepPgsqlTest extends TestCase
             $conversations,
             new FlowSessionEraser(app('db')),
             app(AssistantFlowEraser::class),
+            app(ContentGroupEraser::class),
             Mockery::mock(MediaServiceInterface::class),
             new NullLogger(),
             new ErasureTuning(40.0, 90, 500, 10, 10, 10, 10, 0, 15, 10),
@@ -357,15 +359,19 @@ final class OrphanSweepPgsqlTest extends TestCase
         DB::statement('CREATE TABLE flow_definitions (
             id uuid PRIMARY KEY, tenant_id uuid NOT NULL, flow_id uuid NOT NULL, version integer NOT NULL DEFAULT 1, is_active boolean NOT NULL DEFAULT false
         )');
-        DB::statement('CREATE TABLE flow_drafts (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, flow_id uuid NOT NULL UNIQUE, assistant_id uuid NOT NULL, flow_group_id uuid NULL)');
+        DB::statement('CREATE TABLE flow_drafts (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, flow_id uuid NOT NULL UNIQUE, assistant_id uuid NOT NULL, content_group_id uuid NULL, kind varchar(20) NOT NULL DEFAULT \'flow\')');
         DB::statement('CREATE TABLE flow_triggers (
             id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NULL, flow_id uuid NOT NULL, is_active boolean NOT NULL DEFAULT true,
             next_run_at timestamp NULL, updated_at timestamp NULL
         )');
-        DB::statement('CREATE TABLE flow_groups (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NULL)');
+        DB::statement('CREATE TABLE content_groups (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NULL)');
         DB::statement('CREATE TABLE flow_webhook_endpoints (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, flow_id uuid NOT NULL)');
         DB::statement('CREATE TABLE persistent_inline_buttons (id uuid PRIMARY KEY, tenant_id varchar NOT NULL, flow_definition_id uuid NOT NULL)');
         DB::statement('CREATE TABLE media_file_references (id uuid PRIMARY KEY, media_file_id uuid NOT NULL, reference_type varchar NOT NULL, reference_id uuid NOT NULL)');
+        DB::statement('CREATE TABLE media_files (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, source varchar NOT NULL, created_at timestamp NULL)');
+        DB::statement('CREATE TABLE form_uploads (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, media_file_id uuid NOT NULL)');
+        // Asked by Forms' group members when the sweep counts what an orphan group still holds.
+        DB::statement('CREATE TABLE forms (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, assistant_id uuid NOT NULL, content_group_id uuid NULL)');
 
         // The erasure's own tables come from their migration, so the statements run against the real columns.
         (require base_path('database/migrations/tenant/2026_11_30_300001_create_data_erasures_table.php'))->up();

@@ -51,6 +51,9 @@ const forms = computed(() => builderStore.availableForms)
 const selectedId = computed(() => (typeof config.value.form_id === 'string' ? config.value.form_id : ''))
 const selectedForm = computed(() => forms.value.find((form) => form.id === selectedId.value) ?? null)
 // A stored id that is not one of the assistant's forms is flagged and kept: only the author's pick replaces it.
+// A file field never maps to a contact attribute (the publish check refuses it), so it is not offered.
+const mappableFields = computed(() => (selectedForm.value?.fields ?? []).filter((field) => field.type !== 'file'))
+
 const isMissing = computed(() => selectedId.value !== '' && selectedForm.value === null)
 
 function onPickForm(event: Event) {
@@ -120,6 +123,9 @@ const mapping = computed((): Record<string, unknown> => {
     return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
 })
 
+// A node added before `form@2` stores the mapping but never applies it.
+const mappingIgnored = computed(() => typeof props.node.version === 'number' && props.node.version < 2)
+
 function labelOf(field: AvailableFormField): string {
     const text = plain(field.label)
     return text !== '' ? text : field.id
@@ -137,7 +143,7 @@ function isInvalidTarget(fieldId: string): boolean {
 }
 
 const staleKeys = computed(() => {
-    const known = new Set((selectedForm.value?.fields ?? []).map((field) => field.id))
+    const known = new Set(mappableFields.value.map((field) => field.id))
     return Object.keys(mapping.value).filter((key) => !known.has(key))
 })
 
@@ -145,8 +151,15 @@ function emitMapping(next: Record<string, unknown>) {
     update({contact_mapping: Object.keys(next).length > 0 ? next : undefined})
 }
 
+/** The author may type the prefix the panel hides (`contact.email`, even `contact.contact.email`): none is ever stored twice. */
+function withoutPrefix(raw: string): string {
+    let target = raw.trim()
+    while (target.startsWith(CONTACT_PREFIX)) target = target.slice(CONTACT_PREFIX.length).trim()
+    return target
+}
+
 function setTarget(fieldId: string, raw: string) {
-    const target = raw.trim()
+    const target = withoutPrefix(raw)
     const next = {...mapping.value}
     if (target === '') {
         delete next[fieldId]
@@ -250,11 +263,12 @@ function removeKey(fieldId: string) {
 
         <AccordionSection :title="t('nodes.form.section_profile')" :badge="Object.keys(mapping).length > 0 ? Object.keys(mapping).length : null">
             <p class="field-help">{{ t('nodes.form.profile_help') }}</p>
+            <p v-if="mappingIgnored" class="field-help form-config-warn" data-test="profile-unapplied">{{ t('nodes.form.profile_unapplied') }}</p>
 
             <p v-if="selectedForm === null" class="field-help" data-test="profile-pick-first">{{ t('nodes.form.profile_pick_first') }}</p>
 
             <template v-else>
-                <div v-for="field in selectedForm.fields" :key="field.id" class="config-field" data-test="profile-row">
+                <div v-for="field in mappableFields" :key="field.id" class="config-field" data-test="profile-row">
                     <div class="field-label">
                         {{ labelOf(field) }}
                         <code class="form-config-id">{{ field.id }}</code>

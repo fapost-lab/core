@@ -32,7 +32,14 @@ return [
         'location' => 'Location',
         'contact'  => 'Contact card',
         'callback' => 'Button press',
+        'form'     => 'Form submitted',
         'unknown'  => 'Attachment',
+    ],
+
+    'form' => [
+        'yes'   => 'Yes',
+        'no'    => 'No',
+        'empty' => '—',
     ],
 
     'delivery' => [

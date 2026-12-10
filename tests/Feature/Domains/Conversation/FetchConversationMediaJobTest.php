@@ -14,6 +14,7 @@ use App\Domains\Media\Exceptions\StorageLimitReachedException;
 use App\Domains\Media\Models\MediaFile;
 use App\Domains\Media\Models\MediaFolder;
 use ArrayObject;
+use LogicException;
 use Mockery;
 use Tests\Feature\FeatureTestCase;
 
@@ -29,6 +30,11 @@ final class FetchConversationMediaJobTest extends FeatureTestCase
         ]));
 
         $this->app->instance(MediaIngestorInterface::class, new class () implements MediaIngestorInterface {
+            public function ingestUpload(\Illuminate\Http\UploadedFile $file, MediaSource $source, ?MediaFolder $folder = null): MediaFile
+            {
+                throw new LogicException('Not used here.');
+            }
+
             public function ingestFromChannel(
                 Channel $channel,
                 string $providerFileId,
@@ -73,6 +79,11 @@ final class FetchConversationMediaJobTest extends FeatureTestCase
 
         $seen = new ArrayObject();
         $this->app->instance(MediaIngestorInterface::class, new class ($seen) implements MediaIngestorInterface {
+            public function ingestUpload(\Illuminate\Http\UploadedFile $file, MediaSource $source, ?MediaFolder $folder = null): MediaFile
+            {
+                throw new LogicException('Not used here.');
+            }
+
             public function __construct(private readonly ArrayObject $seen)
             {
             }

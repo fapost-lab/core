@@ -14,6 +14,8 @@ use Spatie\Activitylog\Models\Activity;
  *
  * `description` holds the action's machine key ({@see \App\Domains\Audit\Enums\AuditAction}), `log_name` its area.
  * `subject_type` and `causer_type` are class names (Core has no morph map); nothing filters by them.
+ * An entry written before a class moved keeps the old name (`subject_type` of the `flow_group.*` entries before 2026-12-09
+ * names `App\Domains\Flow\Models\FlowGroup`): harmless, because the subject is never loaded, only its label is shown.
  *
  * @property string $id
  * @property AuditActorKind $actor_kind

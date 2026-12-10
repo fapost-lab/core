@@ -7,9 +7,13 @@ export interface FlowTemplatesTranslations {
   new: string
   create_title: string
   create_and_open: string
-  columns: { name: string; version: string; used_by: string }
+  columns: { name: string; group: string; version: string; used_by: string }
   sections: { general: { title: string; description: string } }
-  fields: { name: string; description: string }
+  fields: { name: string; group: string; group_none: string; description: string }
+  new_group: string
+  filters: { group: string; group_all: string }
+  group_rows: string
+  ungrouped: string
   search_label: string
   empty: string
   empty_hint: string
@@ -34,8 +38,11 @@ export interface FlowTemplateRow extends Record<string, unknown> {
   flowId: string
   name: string
   description: string | null
+  groupId: string | null
+  groupName: string | null
   publishedVersion: number | null
   usedBy: number
   deleteUrl: string
+  groupUrl: string
   builderUrl: string
 }

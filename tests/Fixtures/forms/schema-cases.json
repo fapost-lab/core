@@ -1,5 +1,6 @@
 {
   "_comment": "Shared by the server (tests/Unit/Domains/Forms/FormSchemaCasesTest.php) and the client (resources/js/shared/forms/schema.test.ts). `fieldTypes` is the field type registry as FormFieldType describes it; every type needs a renderer on the client. Every invalid case is refused by both sides with the same first error at the same place; a case marked serverOnly is one the client cannot check faithfully (a PCRE pattern) and leaves to the server.",
+  "fileTypeGroups": ["images", "documents", "audio", "video"],
   "idPattern": "^(?!-?[0-9]+$)[A-Za-z0-9_-]+$",
   "fieldTypes": [
     {
@@ -81,6 +82,26 @@
       "hasOptions": false,
       "hasPlaceholder": false,
       "constraints": []
+    },
+    {
+      "type": "file",
+      "inputType": null,
+      "hasOptions": false,
+      "hasPlaceholder": false,
+      "constraints": [
+        {
+          "name": "max_files",
+          "kind": "count"
+        },
+        {
+          "name": "max_size_mb",
+          "kind": "count"
+        },
+        {
+          "name": "accept",
+          "kind": "type_groups"
+        }
+      ]
     }
   ],
   "valid": [
@@ -176,6 +197,46 @@
             "id": "f1",
             "type": "text",
             "label": "Full name"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a file field with its limits",
+      "schema": {
+        "fields": [
+          {
+            "id": "cv",
+            "type": "file",
+            "label": {
+              "en": "CV"
+            },
+            "required": true,
+            "validation": {
+              "max_files": 2,
+              "max_size_mb": 5,
+              "accept": [
+                "documents",
+                "images"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a file field that names no accepted groups",
+      "schema": {
+        "fields": [
+          {
+            "id": "cv",
+            "type": "file",
+            "label": {
+              "en": "CV"
+            },
+            "validation": {
+              "accept": []
+            }
           }
         ]
       }
@@ -299,7 +360,7 @@
         "fields": [
           {
             "id": "a",
-            "type": "file",
+            "type": "location",
             "label": {
               "en": "Label a"
             }
@@ -617,6 +678,77 @@
         "code": "option_value_duplicate",
         "field": 1,
         "attribute": "options.1.value"
+      }
+    },
+    {
+      "name": "a file field with an unknown type group",
+      "schema": {
+        "fields": [
+          {
+            "id": "cv",
+            "type": "file",
+            "label": {
+              "en": "CV"
+            },
+            "validation": {
+              "accept": [
+                "archives"
+              ]
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.accept"
+      }
+    },
+    {
+      "name": "a file field with a type group repeated",
+      "schema": {
+        "fields": [
+          {
+            "id": "cv",
+            "type": "file",
+            "label": {
+              "en": "CV"
+            },
+            "validation": {
+              "accept": [
+                "images",
+                "images"
+              ]
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.accept"
+      }
+    },
+    {
+      "name": "a file field with a negative file limit",
+      "schema": {
+        "fields": [
+          {
+            "id": "cv",
+            "type": "file",
+            "label": {
+              "en": "CV"
+            },
+            "validation": {
+              "max_files": -1
+            }
+          }
+        ]
+      },
+      "error": {
+        "code": "constraint_invalid",
+        "field": 0,
+        "attribute": "validation.max_files"
       }
     }
   ]

@@ -1,6 +1,6 @@
 ---
 title: "Migration isolation"
-description: "Why migrations must not depend on runtime state."
+description: "Why FaPost database migrations must not depend on runtime state, and how to write a migration that runs the same on every installation."
 ---
 
 A migration is a DDL operation. `up()` and `down()` must not depend on runtime

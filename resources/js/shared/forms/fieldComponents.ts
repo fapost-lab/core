@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import CheckboxField from './fields/CheckboxField.vue'
+import FileField from './fields/FileField.vue'
 import InputField from './fields/InputField.vue'
 import SelectField from './fields/SelectField.vue'
 
@@ -12,6 +13,7 @@ export type FieldRenderer =
     | { kind: 'input'; component: Component; inputType: string }
     | { kind: 'select'; component: Component }
     | { kind: 'checkbox'; component: Component }
+    | { kind: 'file'; component: Component }
 
 export const FIELD_RENDERERS: Record<string, FieldRenderer> = {
     text: { kind: 'input', component: InputField, inputType: 'text' },
@@ -21,6 +23,7 @@ export const FIELD_RENDERERS: Record<string, FieldRenderer> = {
     date: { kind: 'input', component: InputField, inputType: 'date' },
     select: { kind: 'select', component: SelectField },
     checkbox: { kind: 'checkbox', component: CheckboxField },
+    file: { kind: 'file', component: FileField },
 }
 
 /** The renderer of a type; an unknown type (a newer schema than this build) is drawn as a plain text input. */

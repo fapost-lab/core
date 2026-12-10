@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Console;
 
+use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
 use App\Domains\Forms\Models\Form;
+use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -18,12 +20,15 @@ final class StoreFormRequest extends FormRequest
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<mixed>>
      */
-    public function rules(): array
+    public function rules(TenantContextInterface $tenants, CurrentAssistantInterface $assistant): array
     {
         // The table has no unique index on the name, so two forms may share one, as segments may.
-        return ['name' => ['required', 'string', 'max:255']];
+        return [
+            'name'             => ['required', 'string', 'max:255'],
+            'content_group_id' => ContentGroupRules::groupId($tenants, $assistant),
+        ];
     }
 
     /**
@@ -37,5 +42,10 @@ final class StoreFormRequest extends FormRequest
     public function formName(): string
     {
         return mb_trim((string) $this->validated('name'));
+    }
+
+    public function groupId(): ?string
+    {
+        return ContentGroupRules::validatedGroupId($this);
     }
 }

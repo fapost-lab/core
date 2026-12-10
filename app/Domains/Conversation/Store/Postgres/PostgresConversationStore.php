@@ -116,7 +116,8 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
         // One statement: the guarded update and the owner of the row it moved, with no second read to race.
         $placeholders = implode(', ', array_fill(0, count($allowedFrom), '?'));
 
-        $rows = DB::select(
+        // A write that returns rows: it has to reach the write connection, which `select()` would not with a read replica.
+        $rows = DB::selectFromWriteConnection(
             'UPDATE conversation_messages SET status = ? WHERE channel_id = ? AND provider_message_id = ? AND direction = ? AND status IN (' . $placeholders . ') RETURNING assistant_id',
             [$status->value, $channelId, $providerMessageId, MessageDirection::Outbound->value, ...$allowedFrom],
         );
@@ -186,11 +187,26 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
 
     private function preview(MessageLogEntry $entry): string
     {
-        $text = $entry->text ?? (MessageContentType::Callback === $entry->contentType
-            ? trans('conversation.content_types.callback')
-            : "[{$entry->contentType->value}]");
+        if (MessageContentType::Form === $entry->contentType) {
+            return Str::limit($this->formPreview($entry->text), self::PREVIEW_LENGTH, '');
+        }
+
+        $text = $entry->text ?? match ($entry->contentType) {
+            MessageContentType::Callback => trans('conversation.content_types.callback'),
+            default                      => "[{$entry->contentType->value}]",
+        };
 
         return Str::limit($text, self::PREVIEW_LENGTH, '');
+    }
+
+    /**
+     * The list line of a form entry: the label of the kind, then the form's name when the entry carries one.
+     */
+    private function formPreview(?string $formName): string
+    {
+        $label = trans('conversation.content_types.form');
+
+        return null === $formName || '' === mb_trim($formName) ? $label : $label . ': ' . $formName;
     }
 
     /**

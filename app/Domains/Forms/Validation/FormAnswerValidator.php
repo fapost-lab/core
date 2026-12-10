@@ -20,7 +20,7 @@ use Illuminate\Contracts\Validation\Factory as ValidationFactory;
  */
 final readonly class FormAnswerValidator
 {
-    public function __construct(private ValidationFactory $validation)
+    public function __construct(private ValidationFactory $validation, private FormUploadLimits $limits)
     {
     }
 
@@ -47,7 +47,7 @@ final readonly class FormAnswerValidator
             }
         }
 
-        $validator = $this->validation->make($input, $schema->rules($texts), $schema->messages($texts), $schema->attributes($texts));
+        $validator = $this->validation->make($input, $schema->rules($texts, $this->limits), $schema->messages($texts), $schema->attributes($texts));
 
         if ($validator->fails()) {
             /** @var array<string, list<string>> $errors */

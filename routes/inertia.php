@@ -41,10 +41,10 @@ use App\Http\Controllers\Console\ChannelController;
 use App\Http\Controllers\Console\ContactController;
 use App\Http\Controllers\Console\ContactGroupController;
 use App\Http\Controllers\Console\ContactSegmentController;
+use App\Http\Controllers\Console\ContentGroupController;
 use App\Http\Controllers\Console\ConversationController;
 use App\Http\Controllers\Console\DashboardController;
 use App\Http\Controllers\Console\FlowController;
-use App\Http\Controllers\Console\FlowGroupController;
 use App\Http\Controllers\Console\FlowLogController;
 use App\Http\Controllers\Console\FlowSessionController;
 use App\Http\Controllers\Console\FlowTemplateController;
@@ -267,16 +267,16 @@ Route::domain(TenantHost::panelDomain())->group(function (): void {
         // A recount writes the size snapshot, so it is a POST.
         Route::post('assistant/{assistant}/contact-segments/{record}/count', [ContactSegmentController::class, 'refreshCount'])->name('console.contact-segments.count');
 
-        // Flow groups and flows: both belong to the assistant in the URL. Creating a flow ends in the builder.
-        Route::get('assistant/{assistant}/flow-groups', [FlowGroupController::class, 'index'])->name('console.flow-groups.index');
-        Route::get('assistant/{assistant}/flow-groups/create', [FlowGroupController::class, 'create'])->name('console.flow-groups.create');
-        Route::get('assistant/{assistant}/flow-groups/{record}/edit', [FlowGroupController::class, 'edit'])->name('console.flow-groups.edit');
-        Route::post('assistant/{assistant}/flow-groups', [FlowGroupController::class, 'store'])->name('console.flow-groups.store');
-        // A group made from a flow's form, without leaving it.
-        Route::post('assistant/{assistant}/flow-groups/inline', [FlowGroupController::class, 'storeInline'])->name('console.flow-groups.store-inline');
-        Route::delete('assistant/{assistant}/flow-groups', [FlowGroupController::class, 'destroyMany'])->name('console.flow-groups.destroy-many');
-        Route::put('assistant/{assistant}/flow-groups/{record}', [FlowGroupController::class, 'update'])->name('console.flow-groups.update');
-        Route::delete('assistant/{assistant}/flow-groups/{record}', [FlowGroupController::class, 'destroy'])->name('console.flow-groups.destroy');
+        // Content groups, flows and templates: all belong to the assistant in the URL. Creating a flow ends in the builder.
+        Route::get('assistant/{assistant}/content-groups', [ContentGroupController::class, 'index'])->name('console.content-groups.index');
+        Route::get('assistant/{assistant}/content-groups/create', [ContentGroupController::class, 'create'])->name('console.content-groups.create');
+        Route::get('assistant/{assistant}/content-groups/{record}/edit', [ContentGroupController::class, 'edit'])->name('console.content-groups.edit');
+        Route::post('assistant/{assistant}/content-groups', [ContentGroupController::class, 'store'])->name('console.content-groups.store');
+        // A group made from the form of a flow, without leaving it.
+        Route::post('assistant/{assistant}/content-groups/inline', [ContentGroupController::class, 'storeInline'])->name('console.content-groups.store-inline');
+        Route::delete('assistant/{assistant}/content-groups', [ContentGroupController::class, 'destroyMany'])->name('console.content-groups.destroy-many');
+        Route::put('assistant/{assistant}/content-groups/{record}', [ContentGroupController::class, 'update'])->name('console.content-groups.update');
+        Route::delete('assistant/{assistant}/content-groups/{record}', [ContentGroupController::class, 'destroy'])->name('console.content-groups.destroy');
 
         Route::get('assistant/{assistant}/flows', [FlowController::class, 'index'])->name('console.flows.index');
         Route::get('assistant/{assistant}/flows/create', [FlowController::class, 'create'])->name('console.flows.create');
@@ -293,12 +293,14 @@ Route::domain(TenantHost::panelDomain())->group(function (): void {
         Route::get('assistant/{assistant}/flow-templates', [FlowTemplateController::class, 'index'])->name('console.flow-templates.index');
         Route::get('assistant/{assistant}/flow-templates/create', [FlowTemplateController::class, 'create'])->name('console.flow-templates.create');
         Route::post('assistant/{assistant}/flow-templates', [FlowTemplateController::class, 'store'])->name('console.flow-templates.store');
+        Route::patch('assistant/{assistant}/flow-templates/{record}/group', [FlowTemplateController::class, 'updateGroup'])->name('console.flow-templates.group');
         Route::delete('assistant/{assistant}/flow-templates', [FlowTemplateController::class, 'destroyMany'])->name('console.flow-templates.destroy-many');
         Route::delete('assistant/{assistant}/flow-templates/{record}', [FlowTemplateController::class, 'destroy'])->name('console.flow-templates.destroy');
 
         // Forms an assistant's flows send. Their fields are edited in the builder (`builder.forms.show`): creating one ends there.
         Route::get('assistant/{assistant}/forms', [FormController::class, 'index'])->name('console.forms.index');
         Route::post('assistant/{assistant}/forms', [FormController::class, 'store'])->name('console.forms.store');
+        Route::patch('assistant/{assistant}/forms/{record}/group', [FormController::class, 'updateGroup'])->name('console.forms.group');
         Route::delete('assistant/{assistant}/forms/{record}', [FormController::class, 'destroy'])->name('console.forms.destroy');
 
         // Broadcasts reach real people. `send` carries the revision the person confirmed and starts a draft at most once;

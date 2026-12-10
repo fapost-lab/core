@@ -29,11 +29,21 @@ export interface FormSchema {
     fields: FormFieldSchema[]
 }
 
-/** An answer per field id: text for a text input or a select, a tick for a checkbox. */
-export type FormAnswers = Record<string, string | boolean>
+/** An answer per field id: text for a text input or a select, a tick for a checkbox, the handles of the uploaded files for a file field. */
+export type FormAnswers = Record<string, string | boolean | string[]>
 
 /** How a constraint's value is checked, and which control an editor draws for it. */
-export type ConstraintKind = 'count' | 'number' | 'flag' | 'pattern' | 'country'
+export type ConstraintKind = 'count' | 'number' | 'flag' | 'pattern' | 'country' | 'type_groups'
+
+/**
+ * The names of the file type groups of `App\Domains\Forms\Enums\FormFileTypeGroup`, which a `type_groups` constraint
+ * names. The MIME types of a group are the server's (`config/forms.php`, `forms.uploads.groups`) and reach the file
+ * picker with the form, per field, so the picker's `accept` hint is never a copy of them.
+ */
+export const FILE_TYPE_GROUP_NAMES: readonly string[] = ['images', 'documents', 'audio', 'video']
+
+/** The MIME types each file field takes, by field id, as the server computed them for the form it sent. */
+export type FormAccept = Record<string, string[]>
 
 export interface ConstraintDescriptor {
     name: string
@@ -92,6 +102,12 @@ export function acceptsConstraint(kind: ConstraintKind, value: unknown): boolean
             return typeof value === 'string' && value !== ''
         case 'country':
             return typeof value === 'string' && /^[A-Z]{2}$/.test(value)
+        case 'type_groups':
+            return (
+                Array.isArray(value)
+                && value.every((name) => typeof name === 'string' && FILE_TYPE_GROUP_NAMES.includes(name))
+                && new Set(value).size === value.length
+            )
     }
 }
 

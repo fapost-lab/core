@@ -21,15 +21,20 @@ enum FormFieldConstraint: string
     case Max         = 'max';
     case IntegerOnly = 'integer_only';
     case Country     = 'country';
+    case MaxFiles    = 'max_files';
+    case MaxSizeMb   = 'max_size_mb';
+    case Accept      = 'accept';
 
     public function kind(): FormConstraintKind
     {
         return match ($this) {
-            self::MinLength, self::MaxLength => FormConstraintKind::Count,
-            self::Pattern                    => FormConstraintKind::Pattern,
-            self::Min, self::Max             => FormConstraintKind::Number,
-            self::IntegerOnly                => FormConstraintKind::Flag,
-            self::Country                    => FormConstraintKind::Country,
+            self::MinLength, self::MaxLength,
+            self::MaxFiles, self::MaxSizeMb => FormConstraintKind::Count,
+            self::Pattern                   => FormConstraintKind::Pattern,
+            self::Min, self::Max            => FormConstraintKind::Number,
+            self::IntegerOnly               => FormConstraintKind::Flag,
+            self::Country                   => FormConstraintKind::Country,
+            self::Accept                    => FormConstraintKind::TypeGroups,
         };
     }
 }

@@ -11,7 +11,7 @@ namespace App\Domains\Forms\Validation;
  *
  * `text`, `select` and `checkbox` are the mini app renderer's own; `number`, `email`, `phone` and `date` are the textual
  * kinds an `input` node already accepts, carried over by name (Forms does not depend on Flow, so the enum is not
- * shared). File, contact and location answers are not form fields yet: files come through the media pipeline later.
+ * shared). `file` is the one field whose answer is not typed in: the contact uploads each file first and the answer lists the handles the uploads returned (`FormUpload`). Contact and location answers are not form fields yet.
  *
  * A case is never renamed or removed: snapshots are immutable and are read against the type names they were saved with.
  * A new case also needs its arm in {@see FormField::rules()}, a renderer in `resources/js/shared/forms/fieldComponents.ts`,
@@ -27,6 +27,7 @@ enum FormFieldType: string
     case Date     = 'date';
     case Select   = 'select';
     case Checkbox = 'checkbox';
+    case File     = 'file';
 
     /**
      * The constraints a field of this type reads from its `validation`; any other key there is ignored.
@@ -39,6 +40,7 @@ enum FormFieldType: string
             self::Text   => [FormFieldConstraint::MinLength, FormFieldConstraint::MaxLength, FormFieldConstraint::Pattern],
             self::Number => [FormFieldConstraint::Min, FormFieldConstraint::Max, FormFieldConstraint::IntegerOnly],
             self::Phone  => [FormFieldConstraint::Country],
+            self::File   => [FormFieldConstraint::MaxFiles, FormFieldConstraint::MaxSizeMb, FormFieldConstraint::Accept],
             default      => [],
         };
     }
@@ -57,8 +59,8 @@ enum FormFieldType: string
     public function hasPlaceholder(): bool
     {
         return match ($this) {
-            self::Checkbox, self::Date => false,
-            default                    => true,
+            self::Checkbox, self::Date, self::File => false,
+            default                                => true,
         };
     }
 
@@ -68,12 +70,12 @@ enum FormFieldType: string
     public function inputType(): ?string
     {
         return match ($this) {
-            self::Text                   => 'text',
-            self::Number                 => 'number',
-            self::Email                  => 'email',
-            self::Phone                  => 'tel',
-            self::Date                   => 'date',
-            self::Select, self::Checkbox => null,
+            self::Text                               => 'text',
+            self::Number                             => 'number',
+            self::Email                              => 'email',
+            self::Phone                              => 'tel',
+            self::Date                               => 'date',
+            self::Select, self::Checkbox, self::File => null,
         };
     }
 }

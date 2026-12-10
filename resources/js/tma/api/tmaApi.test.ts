@@ -34,6 +34,14 @@ describe('the Mini App form api', () => {
         expect(options.headers['X-Telegram-Init-Data']).toBe('signed-init-data')
     })
 
+    it('asks for a form without a token too, leaving the query out', async () => {
+        fetchMock.mockResolvedValue(reply(200, { id: 'f1', language: 'en', fields: [], texts: {} }))
+
+        await fetchFormDefinition('f1', null)
+
+        expect((fetchMock.mock.calls[0] as [string])[0]).toBe('/tma/api/forms/f1')
+    })
+
     it('sends the token in the body of the submission', async () => {
         fetchMock.mockResolvedValue(reply(200, { status: 'accepted', submission_id: 's1' }))
 
@@ -54,5 +62,31 @@ describe('the Mini App form api', () => {
             status: 422,
             body: { errors: { f_name: ['Required'] } },
         })
+    })
+
+    it('asks without a token for a link that carries none, so the refusal brings its texts', async () => {
+        fetchMock.mockResolvedValue(reply(422, { message: 'x', texts: { incomplete_title: 'Неполная ссылка' } }))
+
+        await expect(fetchFormDefinition('f1', null)).rejects.toMatchObject({
+            status: 422,
+            body: { texts: { incomplete_title: 'Неполная ссылка' } },
+        })
+
+        expect(fetchMock.mock.calls[0][0]).toBe('/tma/api/forms/f1')
+    })
+
+    it('keeps the language and the texts a refusal carries', async () => {
+        fetchMock.mockResolvedValue(reply(403, { status: 'forbidden', language: 'ru', texts: { forbidden_title: 'Эта форма не для вас' } }))
+
+        await expect(fetchFormDefinition('f1', 't')).rejects.toMatchObject({
+            status: 403,
+            body: { language: 'ru', texts: { forbidden_title: 'Эта форма не для вас' } },
+        })
+    })
+
+    it('throws status 0 when no answer comes at all', async () => {
+        fetchMock.mockRejectedValue(new TypeError('offline'))
+
+        await expect(fetchFormDefinition('f1', 't')).rejects.toMatchObject({ status: 0, body: {} })
     })
 })

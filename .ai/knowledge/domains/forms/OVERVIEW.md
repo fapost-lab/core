@@ -2,7 +2,7 @@
 id: domain-forms
 type: domain
 status: active
-summary: "Forms an assistant owns: current schema, immutable version snapshots, the schema format the server reads, the server-side check of answers and the signed form link token; the runtime depends on it"
+summary: "Forms an assistant owns: current schema, immutable version snapshots, the schema format the server reads, the server-side check of answers, the signed form link token, stored submissions and the form_uploads rows that anchor file answers; the runtime depends on it"
 domains:
   - forms
 topics: []
@@ -13,7 +13,13 @@ paths:
   - "tests/Feature/Domains/Forms/**"
   - tests/Architecture/FormsBoundariesTest.php
   - "database/migrations/tenant/*form_link_token*"
-reviewed_at: 2026-12-09
+  - "resources/js/forms/**"
+  - "resources/js/tma/**"
+  - "database/migrations/tenant/*form_submissions*"
+  - "tests/Feature/Forms/**"
+  - "database/migrations/tenant/*form_uploads*"
+  - config/forms.php
+reviewed_at: 2026-12-10
 ---
 # Forms
 
@@ -31,11 +37,11 @@ the mini app, built in later phases on top of it. Forms are authored in the buil
 
 The schema is `{fields: [{id, type, label, required?, placeholder?, options?, validation?}]}` (task
 `forms-answer-validation`), written by the builder's form editor (task `forms-editor-screen`).
-Types: `text`, `select`, `checkbox` (the renderer's) and `number`, `email`, `phone`, `date` (the textual kinds of an
-`input` node, by name: Forms does not share Flow's enum). `options` holds strings or `{value, label}`; the value is
+Types: `text`, `select`, `checkbox` (the renderer's), `number`, `email`, `phone`, `date` (the textual kinds of an
+`input` node, by name: Forms does not share Flow's enum) and `file` (below). `options` holds strings or `{value, label}`; the value is
 what an answer holds, whatever the label's language. `validation` uses the `input` node's constraint names
-(`min_length`, `max_length`, `pattern`, `min`, `max`, `integer_only`, `country`). File, contact and location answers
-are not form fields: files come through the media pipeline in phase 4.
+(`min_length`, `max_length`, `pattern`, `min`, `max`, `integer_only`, `country`); a `file` field has `max_files`,
+`max_size_mb` and `accept` (a list of `FormFileTypeGroup` names). Contact and location answers are not form fields.
 
 A text (`label`, `placeholder`, an option's `label`) is a string or a map of language code to text, as flow content
 is, and both shapes are read forever because snapshots are never rewritten; the editor writes maps, the base
@@ -81,11 +87,22 @@ hosted-page token is the only protection of that path, so it is single-use: `con
 token id into the tenant table `form_link_token_uses`. A Telegram token is backed by initData HMAC and may be opened
 again. The domain issues the primitive only; the `form` node, the submission endpoint and the hosted page call it in
 phase 2. `FormLinkUrls` builds the two addresses a link opens on the tenant's host: the Mini App's
-`tma/form/{form}?token=…` and the hosted page's `f/{token}`, a path reserved before the hosted page exists.
+`tma/form/{form}?token=…` and the hosted page's `f/{token}`.
+
+`GET f/{token}` is the hosted form page, the form for a contact on a channel without Telegram's Mini App
+(`HostedFormPageController`, `Flow\Services\HostedFormPage`): plain HTML plus a small script that draws the form and
+posts to `POST f/submit`. It answers the version the session's marker recorded, in the contact's language, and the page
+that says why there is no form otherwise — `404` for a link that is not ours or not this tenant's, `410` expired, `409`
+closed (already answered or the session moved on). An expired link whose signature still verifies names its session, so its page is in that contact's language (read only, a foreign tenant's expired link is `404`). Opening never writes (a messenger's link preview is harmless) and the
+single-use mark is spent only by the submission. The URL carries the credential, so `MarkHostedFormPageResponse` (after
+`tenant`) puts `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` on every
+answer, a throttle's `429` included, which it draws as the page's own page with its own text (`forms.page.throttled`). The route has no `web` group (no
+session, no cookie, no CSRF) and its own throttle key `forms-open` (60 per minute), apart from the submit routes'
+counter so opening a page cannot use up submissions.
 
 ## The `form` node
 
-`FormNodeHandler` (`form@1`, Flow) sends the run's contact the form's current version and waits `waiting_input` with
+`FormNodeHandler` (`form@1`) and `FormV2NodeHandler` (`form@2`), both over `AbstractFormNodeHandler` in Flow, send the run's contact the form's current version and wait `waiting_input` with
 `system.form.{node}` = form id, version, audience and expiry (never the token). A channel that declares
 `ChannelCapability::WebAppButtons` (Telegram), on a tenant served over `https`, gets a web-app button and a
 `telegram` token; every other contact gets the hosted link and a single-use `hosted` token. The submission path writes
@@ -106,8 +123,12 @@ whose schema does not parse is listed without fields so the builder still opens)
 find, flagged, rather than clearing it. The field → profile mapping is `contact_mapping`: an object
 `{"<form field id>": "contact.<key>" | "contact.<group>.<key>"}`, absent when nothing is mapped, reset when another form
 is picked. `validate()` checks its shape only (keys by `FormField::ID_PATTERN`, targets by `ContactWriter`'s depth
-rule); reserved contact names are left to `ContactWriter` at write. `form@1` stores the mapping and does not apply it
-yet: applying it through `ContactWriterInterface` is a later version of the node.
+rule); reserved contact names are left to `ContactWriter` at write. `form@1` stores the mapping and never applies it, so
+a flow published before keeps behaving as it did; `form@2` writes each answer through `ContactWriterInterface` in its
+`submitted` step (shared code lives in `AbstractFormNodeHandler`). Empty answers, non-list objects and file answers (a list of file
+descriptors) are skipped, a list goes element by element to an array-typed contact variable, `contact.is_authenticated` and
+`contact.language` are refused (a validation error, and skipped at runtime), and a target `ContactWriter` rejects is
+logged without the answer and skipped while the other fields are still written.
 
 ## The submission path
 
@@ -125,13 +146,62 @@ link. Under the session's lock one transaction then marks the token used (`consu
 answers on the same link — is answered as accepted and moves nothing. A Telegram link may still be opened any number
 of times; opening only verifies.
 
+## Stored submissions and the answers export
+
+In the same transaction, after the token's mark, the submission path stores the accepted answers once as a
+`form_submissions` row (`FormSubmissionRepository::record()`, `insertOrIgnore` on the unique `submission_id` — the
+token id): the form, the version the link was sent under, the contact, the answers by field id and `submitted_at`. A
+repeat, an invalid submission or a lost optimistic lock stores nothing. The row has no session column: a foreign key
+to `flow_sessions` would have the runtime's session deletes write into a Forms table. Rows go with their contact and
+their form by foreign key (`cascadeOnDelete`), so deleting a contact, an assistant or a form removes them in the
+deleting transaction, with no step in the asynchronous erasure (`adr-20261130-erasure-from-a-snapshot`); there is no
+retention of their own. Only submissions accepted after the table existed are stored: earlier answers stay in session
+state only.
+
+The builder's form editor offers a CSV of the stored answers (`GET builder/forms/{form}/answers.csv`,
+`FormPolicy::exportAnswers`: access to the form and `Permission::ViewContacts`, because the file carries contacts'
+data). `FormAnswersExporter` streams it: a UTF-8 BOM, then submitted at, contact id, contact name, form version and
+one column per field over every version (the latest version's fields in order, then fields only older versions had),
+each labelled from the newest version holding it in the base language. Fixed headers and yes/no follow the operator's
+admin language; several values are joined; a text cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return
+gets a leading `'`. The stream runs after the request's tenant scope has ended, so the controller re-enters the tenant
+inside the stream callback.
+
+## File answers
+
+A `file` field takes files a contact attaches on the Mini App or the hosted page (task `forms-file-field`,
+`adr-20261210-forms-file-answers`). Each file is uploaded on its own before the submission — `POST f/upload` or
+`POST tma/api/forms/{form}/upload`, limiter `forms-upload` — by Flow's `FormUploadService`, which checks the link as the
+submission does, then the limits, and ingests the file as a Media file of source `form`
+(`MediaIngestorInterface::ingestUpload()`); the answer is a handle, the id of the `form_uploads` row
+(`FormUpload`, `FormUploadRepository`) that anchors the file. The submission lists handles; Flow's `FormUploadClaimer`
+claims them in the submission's transaction and replaces them with descriptors `{media_file_id, name, kind,
+mime_type, size}` in the state, `form_submissions` and the transcript. The CSV writes the files' names.
+
+What a field may take is `FormUploadLimits`: the platform's values in `config/forms.php` (`uploads`: size per file,
+files per field, bytes per link, and the MIME types of each group) capped by hard ceilings (32 MB, the request body
+limit; 10 files) and narrowed by the field's constraints; a group counts only the types `media.allowed_mime_types` also
+allows, and none named means images and documents. The type is judged from the content. It is built once per scope
+from the configuration in `AppServiceProvider` and injected (into `FormAnswerValidator`, `FormUploadService`,
+`FormDisplayService`; `FormSchemaRules::rules` takes it as an argument), so the answer check and the upload path share
+one copy. The client holds no MIME list: the Mini App and the hosted page receive `accept` (field id to the MIME types
+the server takes) with the schema, and the file picker's hint comes from it. A stored file answer is read only through
+`FormFileAnswer` (Forms DTO), which every reader — transcript, export, console, `form@2` — shares.
+
+An unclaimed upload is pruned an hour after its link expired (`PruneFormUploadsJob`, hourly, `messaging.system`);
+a deleted form's files go after its commit (`DeleteFormFilesJob`, `messaging.system`); both delete through
+`FormFileEraser`. A contact's or an assistant's erasure reads the rows into its snapshot before the cascade. Operators
+see the files in the form card of the thread, downloading by a signed link built per render only for `ViewContacts`.
+
 ## Boundaries
 
-- Forms depends on the Assistant model and contract (the owner), the Tenancy contracts and `TenantHost` (the link
+- Forms depends on the Assistant model and contract (the owner), the Contact model (names in the answers export), the Tenancy contracts and `TenantHost` (the link
   URLs in `FormLinkUrls`), Staff (`Permission`, `User` in
-  `FormPolicy`), the Audit contracts and `fapost/support`; it does not depend on
+  `FormPolicy`), the Audit contracts, Media (`MediaServiceInterface`, `MediaFile`, `MediaSource` — a form's files),
+Tenancy's repository, `TenantSwitcher` and the access-mode job middleware (its jobs) and `fapost/support`; it does not depend on
   Flow, Messaging, Channels or Conversation (`FormsBoundariesTest`). The runtime depends on Forms, never the other way.
-- A form goes with its assistant (foreign key `cascadeOnDelete`), and its snapshots with the form.
+- A form goes with its assistant (foreign key `cascadeOnDelete`), and its snapshots with the form; its
+  `form_uploads` rows go with the form and with their contact, and are a form file's only anchor (`RULES.md`).
 - Every ability needs `ManageForms`, and an ability on a form also access to its assistant (`FormPolicy`). Deleting a
   form that is in use is refused (`FormInUseException`, shown in the console): Forms asks `FormUsageInterface`, which
   the flow runtime implements (`FlowFormUsage`, bound in `FlowServiceProvider`), so the question stays in Forms and
@@ -146,7 +216,14 @@ of times; opening only verifies.
 - `app/Domains/Forms/Models/Form.php`, `FormVersion.php`; the tenant migration `*_create_forms_table.php`.
 - `app/Domains/Forms/Validation/FormAnswerValidator.php` — checks a submission against a `FormVersion`'s schema;
   `FormFieldType.php`, `FormSchemaRules.php`, `FormField.php` — the registry and the schema check.
+- `app/Domains/Forms/Repositories/FormSubmissionRepository.php`, `Models/FormSubmission.php`,
+  `Services/FormAnswersExporter.php` — stored submissions and their CSV export; the tenant migration
+  `*_create_form_submissions_table.php`.
 - `app/Domains/Forms/Services/FormAuthoringService.php`, `Policies/FormPolicy.php`; the screens
   `Console\FormController` (list), `Builder\BuilderFormController` and `resources/js/builder/pages/FormBuilder/` (editor).
+- `app/Domains/Forms/Models/FormUpload.php`, `Repositories/FormUploadRepository.php`, `Services/FormFileEraser.php`,
+  `Jobs/PruneFormUploadsJob.php`, `Jobs/DeleteFormFilesJob.php`, `Validation/FormUploadLimits.php`,
+  `Enums/FormFileTypeGroup.php`, `config/forms.php` and the tenant migration `*_create_form_uploads_table.php` — file
+  answers; the upload and claim live in Flow (`FormUploadService`, `FormUploadClaimer`).
 - `app/Domains/Forms/Services/FormLinkTokenService.php` — issue, verify and consume a form link token; its use marks are
   `FormLinkTokenUse` in the tenant migration `*_create_form_link_token_uses_table.php`.

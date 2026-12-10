@@ -7,25 +7,32 @@ export default { layout: AppShell }
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Head, router, useForm, usePage } from '@inertiajs/vue3'
-import { Pencil, Plus, SearchX, Trash2 } from '@lucide/vue'
+import { EllipsisVertical, FolderInput, Pencil, Plus, SearchX, Trash2 } from '@lucide/vue'
 import { Badge } from '@fapost/ui/components/badge'
 import { Button } from '@fapost/ui/components/button'
 import { ConfirmDialog } from '@fapost/ui/components/confirm-dialog'
 import { DataTable, type DataTableColumn, type TableDefaults, type TableMeta, type TableState } from '@fapost/ui/components/data-table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@fapost/ui/components/dialog'
 import { EmptyState } from '@fapost/ui/components/empty-state'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@fapost/ui/components/dropdown-menu'
 import { FormField } from '@fapost/ui/components/form-field'
 import { Input } from '@fapost/ui/components/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@fapost/ui/components/select'
 import { relativeTime } from '@fapost/ui/lib/relative-time'
 import { interpolate } from '@console/shell'
+import GroupListControls from '../ContentGroups/GroupListControls.vue'
+import MoveToGroupDialog from '../ContentGroups/MoveToGroupDialog.vue'
+import type { ContentGroupOption } from '../ContentGroups/types'
+import type { ContentGroupsPageProps } from '../ContentGroups/types'
 import type { FormRow, FormsPageProps } from './types'
 
 /**
  * An assistant's forms. A form's fields are edited in the builder, a separate Inertia app, so the edit action is a plain
  * link, and creating a form answers with a location that opens the builder with a full page load.
  */
-defineProps<{
+const props = defineProps<{
   table: { rows: FormRow[]; meta: TableMeta; state: TableState; defaults: TableDefaults & { perPageOptions: number[] } }
+  groups: ContentGroupOption[]
   can: { create: boolean; update: boolean; delete: boolean }
   urls: { index: string; store: string }
 }>()
@@ -33,19 +40,37 @@ defineProps<{
 /** How a field count is drawn. One place, so the badge look follows the kit when it changes. */
 const FIELDS_BADGE = 'neutral' as const
 
-const page = usePage<FormsPageProps>()
+// A select item cannot hold an empty value, so "no filter" and "no group" are values of their own.
+const NO_GROUP = '__none'
+
+const page = usePage<FormsPageProps & ContentGroupsPageProps>()
 const t = computed(() => page.props.translations.console.forms)
 const common = computed(() => page.props.translations.console.form)
 const tableLabels = computed(() => page.props.translations.console.table)
 
 const columns = computed<DataTableColumn[]>(() => [
   { key: 'name', label: t.value.columns.name, sortable: true },
+  { key: 'groupName', sortKey: 'group_name', label: t.value.columns.group, sortable: true, class: 'hidden md:table-cell' },
   { key: 'fieldsCount', label: t.value.columns.fields, align: 'center', class: 'hidden sm:table-cell' },
   { key: 'version', label: t.value.columns.version, sortable: true, align: 'right', class: 'hidden sm:table-cell' },
   { key: 'updatedAt', sortKey: 'updated_at', label: t.value.columns.updated, sortable: true, class: 'hidden md:table-cell' },
 ])
 
-// The target stays set while the dialog closes, so its text does not change under the closing animation.
+const hasMenu = computed(() => props.can.update || props.can.delete)
+
+function groupOf(row: FormRow): { key: string; label: string } {
+  return { key: row.groupId ?? '', label: row.groupName ?? t.value.ungrouped }
+}
+
+// The targets stay set while a dialog closes, so its text does not change under the closing animation.
+const moveOpen = ref(false)
+const rowToMove = ref<FormRow | null>(null)
+
+function askAboutMove(row: FormRow): void {
+  rowToMove.value = row
+  moveOpen.value = true
+}
+
 const deleteOpen = ref(false)
 const rowToDelete = ref<FormRow | null>(null)
 
@@ -61,7 +86,14 @@ function deleteOne(): void {
 }
 
 const createOpen = ref(false)
-const createForm = useForm({ name: '' })
+const createForm = useForm<{ name: string; content_group_id: string | null }>({ name: '', content_group_id: null })
+
+const createGroupValue = computed({
+  get: () => createForm.content_group_id ?? NO_GROUP,
+  set: (value: string) => {
+    createForm.content_group_id = value === NO_GROUP ? null : value
+  },
+})
 
 watch(createOpen, (open) => {
   if (open) {
@@ -94,8 +126,18 @@ function create(url: string): void {
       :row-label="(row) => row.name"
       :has-actions="can.update || can.delete"
       :search-label="t.search_label"
+      :group-of="groupOf"
     >
-      <template #toolbar>
+      <template #toolbar="{ filters, setFilter, group, setGroup }">
+        <GroupListControls
+          :groups="groups"
+          :filter="filters.group"
+          :grouped="group !== ''"
+          :labels="{ filter: t.filters.group, all: t.filters.group_all, rows: t.group_rows }"
+          @update:filter="(value) => setFilter('group', value)"
+          @update:grouped="(value) => setGroup(value ? 'group' : '')"
+        >        </GroupListControls>
+
         <Button v-if="can.create" type="button" @click="createOpen = true">
           <Plus aria-hidden="true" />
           {{ t.new }}
@@ -104,6 +146,11 @@ function create(url: string): void {
 
       <template #cell-name="{ row }">
         <span class="font-medium">{{ row.name }}</span>
+      </template>
+
+      <template #cell-groupName="{ row }">
+        <span v-if="row.groupName">{{ row.groupName }}</span>
+        <span v-else class="text-muted-foreground">—</span>
       </template>
 
       <template #cell-fieldsCount="{ row }">
@@ -126,9 +173,27 @@ function create(url: string): void {
               <Pencil aria-hidden="true" />
             </a>
           </Button>
-          <Button v-if="can.delete" variant="ghost" size="icon-sm" :aria-label="interpolate(common.delete_named, { name: row.name })" @click="askAboutDelete(row)">
-            <Trash2 aria-hidden="true" />
-          </Button>
+
+          <DropdownMenu v-if="hasMenu">
+            <DropdownMenuTrigger as-child>
+              <Button variant="ghost" size="icon-sm" :aria-label="interpolate(t.actions_for, { name: row.name })">
+                <EllipsisVertical aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem v-if="can.update" @select="askAboutMove(row)">
+                <FolderInput aria-hidden="true" />
+                {{ page.props.translations.console.content_groups.move }}
+              </DropdownMenuItem>
+              <template v-if="can.delete">
+                <DropdownMenuSeparator v-if="can.update" />
+                <DropdownMenuItem variant="destructive" @select="askAboutDelete(row)">
+                  <Trash2 aria-hidden="true" />
+                  {{ common.delete }}
+                </DropdownMenuItem>
+              </template>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </template>
 
@@ -155,6 +220,18 @@ function create(url: string): void {
             <Input id="new-form-name" v-model="createForm.name" name="name" required maxlength="255" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" />
           </FormField>
 
+          <FormField id="new-form-group" :label="t.new_dialog.group" :error="createForm.errors.content_group_id" v-slot="{ invalid, describedBy }">
+            <Select v-model="createGroupValue">
+              <SelectTrigger id="new-form-group" class="w-full" :aria-invalid="invalid" :aria-describedby="describedBy">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem :value="NO_GROUP">{{ t.new_dialog.group_none }}</SelectItem>
+                <SelectItem v-for="option in groups" :key="option.id" :value="option.id">{{ option.name }}</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+
           <DialogFooter>
             <Button type="button" variant="ghost" @click="createOpen = false">{{ common.cancel }}</Button>
             <Button type="submit" :disabled="createForm.processing">{{ createForm.processing ? common.saving : t.new_dialog.submit }}</Button>
@@ -162,6 +239,14 @@ function create(url: string): void {
         </form>
       </DialogContent>
     </Dialog>
+
+    <MoveToGroupDialog
+      v-model:open="moveOpen"
+      :name="rowToMove?.name ?? ''"
+      :groups="groups"
+      :group-id="rowToMove?.groupId ?? null"
+      :submit-url="rowToMove?.groupUrl ?? ''"
+    />
 
     <ConfirmDialog
       v-model:open="deleteOpen"

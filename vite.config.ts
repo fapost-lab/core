@@ -57,6 +57,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/builder/app.ts',
                 'resources/js/console/app.ts',
+                'resources/js/forms/hosted.ts',
                 'resources/js/tma/app.ts',
                 ...sharedEntries,
             ],

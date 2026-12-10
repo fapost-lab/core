@@ -14,16 +14,16 @@ import { Button } from '@fapost/ui/components/button'
 import { ConfirmDialog } from '@fapost/ui/components/confirm-dialog'
 import { DataTable, type DataTableColumn, type TableDefaults, type TableMeta, type TableState } from '@fapost/ui/components/data-table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@fapost/ui/components/dropdown-menu'
-import { Label } from '@fapost/ui/components/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@fapost/ui/components/select'
-import { Switch } from '@fapost/ui/components/switch'
 import { interpolate } from '@console/shell'
+import GroupListControls from '../ContentGroups/GroupListControls.vue'
 import TriggerHint from './TriggerHint.vue'
-import type { FlowGroupOption, FlowRow, FlowsPageProps } from './types'
+import type { ContentGroupOption } from '../ContentGroups/types'
+import type { FlowRow, FlowsPageProps } from './types'
 
 const props = defineProps<{
   table: { rows: FlowRow[]; meta: TableMeta; state: TableState; defaults: TableDefaults & { perPageOptions: number[] } }
-  groups: FlowGroupOption[]
+  groups: ContentGroupOption[]
   limit: { reached: boolean; hint: string | null }
   can: { create: boolean; update: boolean; delete: boolean }
   urls: { index: string; create: string; destroyMany: string }
@@ -116,31 +116,25 @@ function toggleActivity(): void {
       :group-of="groupOf"
     >
       <template #toolbar="{ filters, setFilter, group, setGroup }">
-        <Select :model-value="filters.group ?? ALL" @update:model-value="(value) => setFilter('group', value === ALL ? '' : String(value))">
-          <SelectTrigger size="sm" class="w-40" :aria-label="t.filters.group">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem :value="ALL">{{ t.filters.group_all }}</SelectItem>
-            <SelectItem v-for="option in groups" :key="option.id" :value="option.id">{{ option.name }}</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select :model-value="filters.active ?? ALL" @update:model-value="(value) => setFilter('active', value === ALL ? '' : String(value))">
-          <SelectTrigger size="sm" class="w-40" :aria-label="t.filters.active">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem :value="ALL">{{ t.filters.active_all }}</SelectItem>
-            <SelectItem value="1">{{ t.filters.active_yes }}</SelectItem>
-            <SelectItem value="0">{{ t.filters.active_no }}</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <div class="flex items-center gap-2">
-          <Switch id="group-rows" :model-value="group !== ''" @update:model-value="(value) => setGroup(value ? 'group' : '')" />
-          <Label for="group-rows" class="text-sm font-normal">{{ t.group_rows }}</Label>
-        </div>
+        <GroupListControls
+          :groups="groups"
+          :filter="filters.group"
+          :grouped="group !== ''"
+          :labels="{ filter: t.filters.group, all: t.filters.group_all, rows: t.group_rows }"
+          @update:filter="(value) => setFilter('group', value)"
+          @update:grouped="(value) => setGroup(value ? 'group' : '')"
+        >
+          <Select :model-value="filters.active ?? ALL" @update:model-value="(value) => setFilter('active', value === ALL ? '' : String(value))">
+            <SelectTrigger size="sm" class="w-40" :aria-label="t.filters.active">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem :value="ALL">{{ t.filters.active_all }}</SelectItem>
+              <SelectItem value="1">{{ t.filters.active_yes }}</SelectItem>
+              <SelectItem value="0">{{ t.filters.active_no }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </GroupListControls>
 
         <Button v-if="can.create" as-child>
           <Link :href="urls.create">

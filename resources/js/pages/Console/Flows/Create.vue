@@ -8,10 +8,11 @@ export default { layout: AppShell }
 import { computed } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import FlowForm from './Form.vue'
-import type { FlowGroupOption, FlowsPageProps } from './types'
+import type { ContentGroupOption } from '../ContentGroups/types'
+import type { FlowsPageProps } from './types'
 
 defineProps<{
-  groups: FlowGroupOption[]
+  groups: ContentGroupOption[]
   expressionEngines: string[]
   defaultEngine: string
   can: { createGroup: boolean }
@@ -28,7 +29,7 @@ const t = computed(() => usePage<FlowsPageProps>().props.translations.console.fl
     <h1 class="font-display text-[28px] leading-tight font-semibold">{{ t.create_title }}</h1>
 
     <FlowForm
-      :initial="{ name: '', flowGroupId: null, description: null, isPublic: true, loggingEnabled: false, expressionEngine: defaultEngine }"
+      :initial="{ name: '', groupId: null, description: null, isPublic: true, loggingEnabled: false, expressionEngine: defaultEngine }"
       method="post"
       :submit-url="urls.submit"
       :cancel-url="urls.index"

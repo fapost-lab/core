@@ -16,6 +16,7 @@ use Fapost\Foundation\DTO\IncomingMedia;
 use Fapost\Foundation\DTO\IncomingMessageType;
 use Fapost\Foundation\DTO\NodeExecutionStatus;
 use Fapost\Foundation\Media\Enums\MediaKind;
+use LogicException;
 use Tests\Feature\FeatureTestCase;
 use Tests\Support\Flow\RunsInputNodeWithMedia;
 
@@ -36,6 +37,11 @@ final class InputNodeStorageLimitTest extends FeatureTestCase
     {
         $result = $this->runInputWithMedia(
             new class () implements MediaIngestorInterface {
+                public function ingestUpload(\Illuminate\Http\UploadedFile $file, MediaSource $source, ?MediaFolder $folder = null): MediaFile
+                {
+                    throw new LogicException('Not used here.');
+                }
+
                 public function ingestFromChannel(
                     Channel $channel,
                     string $providerFileId,

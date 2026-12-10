@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string                         $tenant_id
  * @property string                         $assistant_id
  * @property string                         $name
+ * @property string|null                    $content_group_id
  * @property array<array-key, mixed>        $schema
  * @property int                            $version
  * @property Carbon|null                    $created_at

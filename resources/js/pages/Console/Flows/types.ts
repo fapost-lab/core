@@ -22,9 +22,6 @@ export interface FlowsTranslations {
     expression_engine_hint: string
   }
   new_group: string
-  new_group_title: string
-  new_group_name: string
-  new_group_save: string
   search_label: string
   empty: string
   empty_hint: string
@@ -80,9 +77,4 @@ export interface FlowRow extends Record<string, unknown> {
   deleteUrl: string
   activityUrl: string
   builderUrl: string
-}
-
-export interface FlowGroupOption {
-  id: string
-  name: string
 }

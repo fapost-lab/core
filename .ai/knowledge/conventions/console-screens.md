@@ -11,7 +11,7 @@ paths:
   - "resources/js/pages/Console/**"
   - "resources/js/console/shell/**"
   - "resources/js/console/lib/**"
-reviewed_at: 2026-11-19
+reviewed_at: 2026-12-09
 summary: "How an admin or assistant console screen is built: routes, controllers, props, secrets, tables, confirmation steps"
 ---
 # Console screens
@@ -110,8 +110,8 @@ A console screen copies the contact-groups pilot; deviate only with a reason.
   keeps the stored value and its type; only an edited or new row is saved as a string, so saving
   another tab never rewrites `3` as `"3"`. Example: `AssistantSettingsService::settingsMap()`.
 - A bulk delete as one query skips model events; say so on the method, and delete model by model
-  where observers matter. A delete with a guard (a group that still holds flows, a flow with live
-  sessions) is always per record: the service throws a domain exception, the controller turns it
+  where observers matter. A delete with a guard (a content group that still holds flows, templates or forms, a
+  flow with live sessions) is always per record: the service throws a domain exception, the controller turns it
   into `Inertia::flash('error')`, and a bulk delete skips the blocked records and reports both
   counts.
 - **The console has no implicit tenancy scope.** Every service query filters `tenant_id` and, for
@@ -170,7 +170,7 @@ A console screen copies the contact-groups pilot; deviate only with a reason.
   30 days against 500k sessions read in about 0.1 s on PostgreSQL. Example: `FlowRunAnalytics`, `FlowRunsCard.vue`.
 - **The builder is a separate Inertia app**: reach it with a plain `<a>` or `Inertia::location()`
   to the named route `builder.flows.show`, never a `<Link>` or a redirect. A related record
-  created from inside a form (a flow's new group) uses its own `*-inline` route that redirects
+  created from inside a form (a new content group from a flow's form) uses its own `*-inline` route that redirects
   back with the new id in the flash.
 
 - **A screen that changes a tenant-level switch** (`Admin\SolutionController`, `SolutionsPresenter`, `Console/AdminSolutions`)
