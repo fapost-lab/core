@@ -86,5 +86,8 @@ their domains' stores.
 - A workspace over the ceiling, or one that does not fit in 1500 s, cannot export in one piece; the admin sees why.
 - Exports run one at a time per installation by default; raise the supervisor's processes for more.
 - Free text an author typed (a literal header in a flow node, a variable) is exported as their data.
+- A webhook secret a flow built before v0.25.0 still holds inside `flow_triggers.config` or the flow JSON is
+  exported as-is: the allow-list works by column, not by key inside JSON. Such a trigger never worked, and saving a
+  draft drops the key. The owner decided on 2026-12-10 to leave it, not to strip it in the export.
 - The audit log is exported with the operator's name on support-session entries, which the console already shows
   to the tenant's administrators.
