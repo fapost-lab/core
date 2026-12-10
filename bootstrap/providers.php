@@ -13,6 +13,7 @@ use App\Domains\Messaging\Providers\MessageSenderServiceProvider;
 use App\Domains\Solution\Providers\SolutionServiceProvider;
 use App\Domains\Webhook\Providers\WebhookServiceProvider;
 use App\Infrastructure\Audit\AuditServiceProvider;
+use App\Infrastructure\DataExport\DataExportServiceProvider;
 use App\Infrastructure\Erasure\ErasureServiceProvider;
 use App\Infrastructure\Grouping\GroupingServiceProvider;
 use App\Infrastructure\Onboarding\OnboardingServiceProvider;
@@ -41,5 +42,6 @@ return [
     OnboardingServiceProvider::class,
     AuditServiceProvider::class,
     ErasureServiceProvider::class,
+    DataExportServiceProvider::class,
     GroupingServiceProvider::class,
 ];

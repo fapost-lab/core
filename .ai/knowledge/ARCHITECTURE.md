@@ -54,7 +54,11 @@ neither `Domains/Solution` nor `Infrastructure` (`SolutionBoundariesTest`), exce
 (`OwnerErasureInterface`, `ErasureOwner`). `app/Infrastructure/Erasure` is the seam that erases a deleted contact's,
 assistant's or channel's data from a snapshot taken in the deleting transaction (its own tenant tables
 `data_erasures`, `data_erasure_targets`; queue `data.erasure`); it links Conversation, Flow, Grouping, Media and the owner
-domains, which depend only on its contract (`adr-20261130-erasure-from-a-snapshot`). For a deleted assistant it also
+domains, which depend only on its contract (`adr-20261130-erasure-from-a-snapshot`). `app/Infrastructure/DataExport`
+is the seam that builds a workspace's data export (its own tenant table `workspace_exports`; queue `data.export`): it
+reads plain tables through its column allow-list and the partitioned transcript and flow logs only through
+Conversation's and Flow's export-reader ports; no domain depends on it (`DataExportBoundariesTest`,
+`adr-20261210-workspace-data-export`). For a deleted assistant it also
 takes the assistant's flows out of service in the deleting transaction and erases them afterwards, through Flow's
 `AssistantFlowEraser`, and then the assistant's content groups, through Grouping's `ContentGroupEraser`. Its snapshot
 also reads Forms' tables directly (`form_uploads`, and `forms` for an assistant's forms), because a form file's only

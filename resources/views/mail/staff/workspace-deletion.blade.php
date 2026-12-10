@@ -19,6 +19,14 @@
 <x-mail::button :url="$settingsUrl">
 {{ __('staff.workspace_deletion.scheduled.cancel_button') }}
 </x-mail::button>
+
+@if ($exportUrl)
+{{ __('staff.workspace_deletion.scheduled.export_hint') }}
+
+<x-mail::button :url="$exportUrl" color="success">
+{{ __('staff.workspace_deletion.scheduled.export_button') }}
+</x-mail::button>
+@endif
 @endif
 
 </x-mail::message>

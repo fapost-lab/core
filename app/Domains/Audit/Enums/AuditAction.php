@@ -82,6 +82,9 @@ enum AuditAction: string
     case ApiTokenRevoked            = 'api_token.revoked';
     case WorkspaceDeletionRequested = 'workspace.deletion_requested';
     case WorkspaceDeletionCancelled = 'workspace.deletion_cancelled';
+    case DataExportRequested        = 'data_export.requested';
+    case DataExportDownloaded       = 'data_export.downloaded';
+    case DataExportDeleted          = 'data_export.deleted';
 
     case SignedIn  = 'auth.signed_in';
     case SignedOut = 'auth.signed_out';
@@ -154,7 +157,10 @@ enum AuditAction: string
             self::ApiTokenRotated,
             self::ApiTokenRevoked,
             self::WorkspaceDeletionRequested,
-            self::WorkspaceDeletionCancelled => AuditArea::Settings,
+            self::WorkspaceDeletionCancelled,
+            self::DataExportRequested,
+            self::DataExportDownloaded,
+            self::DataExportDeleted => AuditArea::Settings,
 
             self::SignedIn,
             self::SignedOut => AuditArea::Auth,

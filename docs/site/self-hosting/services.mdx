@@ -36,6 +36,10 @@ supervisors by priority:
 | `low`      | `messaging.broadcast`, `messaging.system`, `messaging.logging`, `data.erasure` | Bulk sends, bookkeeping and erasing deleted data, niced down |
 | `default`  | `default`                                                   | Anything unclassified |
 
+`exports` (one process, on `redis-long`) serves `data.export`, which builds a workspace's
+[data export](/using/data-export); its worker needs free disk of about twice the largest archive
+(see [Queues](/reference/queues#building-a-data-export)).
+
 Two supervisors of their own run on `redis-long` for [Solutions](/extending/solutions): `solutions`
 (one process) serves `solutions.migrate`, which prepares a Solution's tables in a tenant schema, and
 `solution-jobs` serves the `solution-jobs.<id>` queues of installed

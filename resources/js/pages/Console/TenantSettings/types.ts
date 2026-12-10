@@ -65,6 +65,8 @@ export interface TenantSettingsTranslations {
     cancelling: string
     cancelled: string
     nothing_to_cancel: string
+    export_first: string
+    export_reminder: string
   }
 }
 
@@ -95,5 +97,8 @@ export interface WorkspaceDeletionSection {
   canRequest: boolean
   requestUrl: string
   cancelUrl: string
+  /** The export page, and whether a downloadable export exists: the section reminds the admin to export first when not. */
+  exportUrl: string
+  hasReadyExport: boolean
   scheduled: { startsAt: string; requestedAt: string; requestedBy: string } | null
 }

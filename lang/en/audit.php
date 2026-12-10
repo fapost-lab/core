@@ -110,6 +110,11 @@ return [
             'deletion_requested' => 'Workspace deletion requested',
             'deletion_cancelled' => 'Workspace deletion cancelled',
         ],
+        'data_export' => [
+            'requested'  => 'Workspace data export requested',
+            'downloaded' => 'Workspace data export downloaded',
+            'deleted'    => 'Workspace data export deleted',
+        ],
         'auth' => [
             'signed_in'  => 'Signed in',
             'signed_out' => 'Signed out',

@@ -346,6 +346,24 @@ return [
         ],
     ],
 
+    'workspace_export' => [
+        'greeting' => 'Hello :name',
+        'ready'    => [
+            'subject'         => 'Your export of the workspace :workspace is ready',
+            'body'            => 'The export of the data of the workspace ":workspace" you asked for is ready to download.',
+            'available_until' => 'It is available until :expires_at. After that the file is deleted.',
+            'who_may'         => 'Only administrators of the workspace, signed in, can download it: the button below opens the export page, not the file.',
+            'button'          => 'Open the export page',
+        ],
+        'failed' => [
+            'subject'   => 'The export of the workspace :workspace could not be built',
+            'body'      => 'The export of the data of the workspace ":workspace" you asked for could not be built.',
+            'too_large' => 'The workspace is too large for one export. Ask your operator to raise the limit or to export it for you.',
+            'try_again' => 'Something went wrong while building the archive. You can try again from the export page.',
+            'button'    => 'Open the export page',
+        ],
+    ],
+
     'workspace_deletion' => [
         'greeting'  => 'Hello :name',
         'scheduled' => [
@@ -355,6 +373,8 @@ return [
             'irreversible'  => 'Everything in the workspace is deleted irreversibly: conversations, contacts, bots and channels, media files, users and settings. Nothing is kept and nothing can be restored.',
             'cancel_hint'   => 'Until then the workspace works as usual, and any administrator can cancel the deletion in the workspace settings.',
             'cancel_button' => 'Open the settings to cancel',
+            'export_hint'   => 'Before then you can export the workspace\'s data: the file is available for a week and only administrators can download it.',
+            'export_button' => 'Export data first',
         ],
         'cancelled' => [
             'subject'      => 'Deletion of the workspace :workspace is cancelled',

@@ -31,6 +31,7 @@ messaging.logging      - conversation capture, written outside the delivery path
 scheduled.triggers     - event trigger fan-out (schedule slots are claimed by a minute command; their runs go to flow.automations)
 flow.automations       - automation runs: their start and each execution segment
 data.erasure           - erasing a deleted contact's, assistant's or channel's data, segment by segment
+data.export            - building a workspace data export, one long job per export
 sync.external          - external synchronisations
 ```
 
@@ -62,6 +63,8 @@ Queue assignment by purpose, as it exists in the codebase today:
   `app/Jobs/Flow/SendOneTimeCodeJob.php` (the encrypted one-time code of an `auth_request` node),
   `app/Domains/Staff/Jobs/SendStaffNotificationJob.php`,
   `app/Domains/Staff/Jobs/SendLimitNoticeJob.php`,
+  `app/Domains/Staff/Jobs/SendWorkspaceExportNoticeJob.php` (a workspace data export is ready or failed; keeps running
+  while the tenant is stopped),
   `app/Jobs/Flow/NotifyTriggerPausedJob.php` (a trigger the run rate breaker paused),
   `app/Domains/Conversation/Jobs/NotifyOperatorRequestJob.php`,
   `app/Jobs/Media/CleanupSoftDeletedMediaJob.php`,
@@ -84,6 +87,10 @@ Queue assignment by purpose, as it exists in the codebase today:
 - `data.erasure`: `app/Infrastructure/Erasure/Jobs/EraseOwnerDataJob.php` on the default connection, served by the `low`
   supervisor: 60 s timeout, a 75 s lease between it and `retry_after` (90 s), a 40 s segment budget, one queued job per
   erasure (`ShouldBeUniqueUntilProcessing`) (`adr-20261130-erasure-from-a-snapshot`).
+- `data.export`: `app/Infrastructure/DataExport/Jobs/BuildWorkspaceExportJob.php` and `PruneWorkspaceExportsJob.php`
+  on `redis-long`, served by their own one-process `exports` supervisor (timeout 1500 s, below the connection's
+  `retry_after` of 1800 s, `tries` 1): a build writes one archive in one worker's staging directory and cannot move
+  between workers, and the prune clears that worker's stale staging directories (`adr-20261210-workspace-data-export`).
 - `tenancy.decommission`: `app/Domains/Tenancy/Jobs/DecommissionTenantJob.php`, on the `redis-long` connection
   (`retry_after` 1800 s above the job's 1500 s timeout) and its own one-process `removal` supervisor: removing a
   tenant drops a schema and deletes media, and must neither be re-reserved mid-run nor hold up messaging.

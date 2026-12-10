@@ -142,6 +142,13 @@ See [Conversation retention](/self-hosting/observability#conversation-retention)
 
 See [Media storage](/self-hosting/configuration#media-storage).
 
+## Data export
+
+| Variable | Default | Notes |
+|---|---|---|
+| `DATA_EXPORT_MAX_BYTES` | `5368709120` (5 GB) | The largest [data export](/using/data-export) archive, data and files together; a larger workspace's export fails and says so. Raise it only with the free disk of the `exports` worker, which needs about twice this |
+| `DATA_EXPORT_TMP_PATH` | `storage/app/export-tmp` | Where the `exports` worker stages an archive while building it; local to that worker |
+
 ## Messaging
 
 | Variable | Default | Notes |

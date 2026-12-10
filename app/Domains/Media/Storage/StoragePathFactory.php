@@ -21,7 +21,9 @@ final class StoragePathFactory
      * Build a deterministic per-blob path:
      * `tenants/{tenantId}/{kind}/{yyyy-mm}/{shard}/{blobId}.{ext}`.
      *
-     * - {kind}    — MediaKind value derived from MIME type (image, video, audio, document…)
+     * - {kind}    — MediaKind value derived from MIME type (image, video, audio, document…); never `exports`:
+     *               `tenants/{tenantId}/exports/` is where workspace export archives live (App\Infrastructure\DataExport),
+     *               swept apart from media, so a media kind of that name would be taken for one
      * - {yyyy-mm} — monthly retention bucket from $createdAt
      * - {shard}   — 2 hex chars from md5($blobId), gives 256-way uniform distribution
      *
