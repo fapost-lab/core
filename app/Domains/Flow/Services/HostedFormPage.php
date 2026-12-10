@@ -73,6 +73,7 @@ final readonly class HostedFormPage
                 $this->pageTexts->forLanguage($language),
                 $outcome->formId,
                 $outcome->fields,
+                $outcome->accept,
             );
         }
 

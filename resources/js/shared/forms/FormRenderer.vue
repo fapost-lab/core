@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { rendererOf } from './fieldComponents'
 import { optionOf, textIn } from './localized'
-import type { FormAnswers, FormFieldSchema } from './schema'
+import type { FormAccept, FormAnswers, FormFieldSchema } from './schema'
 import type { FileUploader } from './upload'
 
 /**
@@ -22,11 +22,13 @@ const props = withDefaults(defineProps<{
     selectPlaceholder?: string
     /** The page's texts by slot (`FormPageText::slot()`), for the fields that have words of their own: a file field's buttons. */
     texts?: Record<string, string>
+    /** The MIME types each file field takes, by field id, as the server sent them with the form. */
+    accept?: FormAccept
     /** Sends the files of file fields; without one a file field cannot be used (the editor's preview). */
     uploader?: FileUploader
     /** Prefixes the ids of the inputs, so two renderers on one page do not share ids. */
     idPrefix?: string
-}>(), { selectPlaceholder: '', texts: () => ({}), idPrefix: 'form-field' })
+}>(), { selectPlaceholder: '', accept: () => ({}), texts: () => ({}), idPrefix: 'form-field' })
 
 const emit = defineEmits<{
     'update:answers': [value: FormAnswers]
@@ -80,12 +82,6 @@ function constraintCount(field: FormFieldSchema, name: string): number | undefin
     return typeof value === 'number' ? value : undefined
 }
 
-function groupsOf(field: FormFieldSchema): string[] {
-    const value = field.validation?.accept
-
-    return Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []
-}
-
 function textAnswer(fieldId: string): string {
     const answer = props.answers[fieldId]
 
@@ -116,7 +112,7 @@ function textAnswer(fieldId: string): string {
                     v-if="rendererOf(item.field.type).kind === 'file'"
                     :id="item.inputId"
                     :field-id="item.field.id"
-                    :groups="groupsOf(item.field)"
+                    :accept="accept[item.field.id]"
                     :max-files="constraintCount(item.field, 'max_files')"
                     :max-size-mb="constraintCount(item.field, 'max_size_mb')"
                     :uploader="uploader"

@@ -1,4 +1,4 @@
-import type { FormAnswers, FormFieldSchema } from '@shared/forms/schema'
+import type { FormAccept, FormAnswers, FormFieldSchema } from '@shared/forms/schema'
 
 export type { FormAnswers }
 
@@ -12,6 +12,8 @@ export interface FormDefinition {
     /** The contact's language, chosen by the server; the mini app picks none of its own. */
     language: string
     fields: FormFieldSchema[]
+    /** The MIME types each file field takes, by field id; the server's own list for the picker's hint. */
+    accept?: FormAccept
     title?: string
     /** The screen's own texts by slot (`FormPageText::slot()`), in `language`; the Mini App reads them rather than keeping its own. */
     texts: Record<string, string>

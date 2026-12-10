@@ -12,8 +12,9 @@ use App\Domains\Forms\Enums\FormFileTypeGroup;
  * platform's is capped, and the platform's own values are capped by hard ceilings no setting can raise (a file by the
  * request body limit of the web server, files per field by what a transcript entry is meant to carry).
  *
- * Read from the configuration at the moment of use, never held: the same class serves the schema's answer check and
- * the upload path, so the two never disagree about a limit.
+ * Built once per scope from the configuration by the service provider and injected, so the schema's answer check and
+ * the upload path share one instance and never disagree about a limit. The provider reads the configuration and hands
+ * it to {@see fromConfig()}; the class itself never reaches for it.
  */
 final readonly class FormUploadLimits
 {
@@ -36,11 +37,14 @@ final readonly class FormUploadLimits
     {
     }
 
-    public static function fromConfig(): self
+    /**
+     * The limits from the configuration values the provider reads, each tolerated when missing or malformed.
+     *
+     * @param  mixed  $config  the `forms.uploads` section
+     * @param  mixed  $media  `media.allowed_mime_types`
+     */
+    public static function fromConfig(mixed $config, mixed $media): self
     {
-        $config = config('forms.uploads');
-        $media  = config('media.allowed_mime_types');
-
         return new self(
             is_array($config) ? $config : [],
             is_array($media) ? array_values(array_filter($media, 'is_string')) : [],

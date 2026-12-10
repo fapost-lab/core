@@ -125,13 +125,17 @@ describe('FileField', () => {
         expect(wrapper.emitted('update:value')?.at(-1)).toEqual([[]])
     })
 
-    it('offers images and documents when the author names no groups, many files when no limit is set', () => {
-        const wrapper = mountField(async () => done('H1'))
+    it('hints the picker with the MIME types the server sent, and many files when no limit is set', () => {
+        const wrapper = mountField(async () => done('H1'), { accept: ['image/png', 'application/pdf'] })
         const input = wrapper.find('input[type=file]')
 
-        expect(input.attributes('accept')).toContain('image/png')
-        expect(input.attributes('accept')).toContain('application/pdf')
-        expect(input.attributes('accept')).not.toContain('audio/')
+        expect(input.attributes('accept')).toBe('image/png,application/pdf')
         expect(input.attributes('multiple')).toBeDefined()
+    })
+
+    it('gives the picker no hint of its own when the server sent no types', () => {
+        const wrapper = mountField(async () => done('H1'))
+
+        expect(wrapper.find('input[type=file]').attributes('accept')).toBe('')
     })
 })

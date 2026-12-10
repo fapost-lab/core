@@ -40,6 +40,7 @@ final class HostedFormPageController extends Controller
                 'token'     => $token,
                 'language'  => $data->language,
                 'fields'    => $data->fields,
+                'accept'    => (object) $data->accept,
                 'texts'     => $data->texts,
                 'submitUrl' => route('forms.hosted.submit', absolute: false),
                 'uploadUrl' => route('forms.hosted.upload', absolute: false),

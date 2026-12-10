@@ -9,6 +9,7 @@ use App\Console\Platform\PlatformMigratorInterface;
 use App\Console\Platform\TenantUnservedChannelsFinder;
 use App\Console\Platform\UnservedChannelsFinderInterface;
 use App\Domains\Flow\Logging\DatabaseAnalyticsWriter;
+use App\Domains\Forms\Validation\FormUploadLimits;
 use App\Domains\Shared\Infrastructure\ModelAttributeRegistry;
 use App\Domains\Shared\Infrastructure\RedisKeyPurger;
 use App\Http\Shell\SolutionExtensions;
@@ -59,6 +60,11 @@ final class AppServiceProvider extends ServiceProvider
         $this->app->scoped(SolutionUi::class);
         $this->app->scoped(SolutionUiMapInterface::class, static fn ($app): SolutionUi => $app->make(SolutionUi::class));
         $this->app->scoped(SolutionExtensions::class);
+        // Scoped: built from the configuration once per request or job, shared by the answer check and the upload path.
+        $this->app->scoped(FormUploadLimits::class, static fn ($app): FormUploadLimits => FormUploadLimits::fromConfig(
+            $app['config']->get('forms.uploads'),
+            $app['config']->get('media.allowed_mime_types'),
+        ));
     }
 
     /**

@@ -53,6 +53,7 @@ final readonly class FormUploadService
         private FormUploadRepository $uploads,
         private MediaIngestorInterface $ingestor,
         private FormFileEraser $eraser,
+        private FormUploadLimits $limits,
     ) {
     }
 
@@ -141,7 +142,7 @@ final readonly class FormUploadService
          * Read again with this row in: when the link is over, this upload goes (row and file). A race may refuse both
          * of two uploads that would not both fit; it never lets the link keep more than its budget.
          */
-        if ($this->uploads->bytesOfToken($context->claims->tokenId) > FormUploadLimits::fromConfig()->budgetBytes()) {
+        if ($this->uploads->bytesOfToken($context->claims->tokenId) > $this->limits->budgetBytes()) {
             $this->uploads->deleteUnclaimed([(string) $upload->getKey()]);
             $this->eraser->deleteByMediaIds((string) $context->session->tenant_id, [(string) $mediaFile->getKey()]);
 
@@ -157,7 +158,7 @@ final readonly class FormUploadService
      */
     private function refusal(FormField $field, UploadedFile $file, string $tokenId, FormTextsInterface $texts): ?string
     {
-        $limits    = FormUploadLimits::fromConfig();
+        $limits    = $this->limits;
         $attribute = $field->attribute($texts);
         $size      = $file->getSize();
 

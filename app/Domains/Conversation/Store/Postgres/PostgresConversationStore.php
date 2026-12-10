@@ -187,13 +187,26 @@ final readonly class PostgresConversationStore implements ConversationStoreInter
 
     private function preview(MessageLogEntry $entry): string
     {
+        if (MessageContentType::Form === $entry->contentType) {
+            return Str::limit($this->formPreview($entry->text), self::PREVIEW_LENGTH, '');
+        }
+
         $text = $entry->text ?? match ($entry->contentType) {
             MessageContentType::Callback => trans('conversation.content_types.callback'),
-            MessageContentType::Form     => trans('conversation.content_types.form'),
             default                      => "[{$entry->contentType->value}]",
         };
 
         return Str::limit($text, self::PREVIEW_LENGTH, '');
+    }
+
+    /**
+     * The list line of a form entry: the label of the kind, then the form's name when the entry carries one.
+     */
+    private function formPreview(?string $formName): string
+    {
+        $label = trans('conversation.content_types.form');
+
+        return null === $formName || '' === mb_trim($formName) ? $label : $label . ': ' . $formName;
     }
 
     /**

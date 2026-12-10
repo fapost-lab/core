@@ -20,6 +20,7 @@ use App\Domains\Conversation\Live\ConversationActivityWatchers;
 use App\Domains\Conversation\Models\Conversation;
 use App\Domains\Conversation\Models\ConversationMessage;
 use App\Domains\Conversation\Services\ConversationInbox;
+use App\Domains\Forms\DTOs\FormFileAnswer;
 use App\Domains\Media\Exceptions\StorageLimitReachedException;
 use App\Domains\Media\Services\StorageLimitMessage;
 use App\Domains\Staff\Enums\Permission;
@@ -455,15 +456,11 @@ final class ConversationController extends Controller
     {
         $files = [];
 
-        foreach (is_array($value) ? $value : [] as $file) {
-            if (! is_array($file) || ! is_string($file['media_file_id'] ?? null)) {
-                continue;
-            }
-
+        foreach (FormFileAnswer::listFrom($value) as $file) {
             $files[] = [
-                'name' => is_string($file['name'] ?? null) ? $file['name'] : '',
-                'size' => is_int($file['size'] ?? null) ? $file['size'] : 0,
-                'url'  => $canDownloadAnswers ? $this->inbox->mediaUrl($file['media_file_id']) : null,
+                'name' => $file->name ?? '',
+                'size' => $file->size ?? 0,
+                'url'  => $canDownloadAnswers ? $this->inbox->mediaUrl($file->mediaFileId) : null,
             ];
         }
 
