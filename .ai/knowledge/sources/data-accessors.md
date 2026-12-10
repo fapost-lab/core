@@ -9,8 +9,8 @@ paths:
   - app/Domains/Flow/Support/ModuleDataAccessorRegistry.php
 source: docs/site/extending/data-accessors.mdx
 summary: The DataAccessor contract behind read-only module.* state
-source_hash: 4a78db86a1ca6a58c38f6e9b5ba8847a188bb932
-reviewed_at: 2026-10-05
+source_hash: 5196284b4dd81abd93e2ebedf77a37db64a87522
+reviewed_at: 2026-12-10
 ---
 # Data accessors
 

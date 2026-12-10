@@ -8,8 +8,8 @@ paths:
   - "app/Domains/Flow/Handlers/**"
 source: docs/site/extending/flow-nodes/idempotency.mdx
 summary: "Making a node handler safe to retry: idempotency key patterns"
-source_hash: ea940f23fb8659cf093f45946b3d67e3877b0820
-reviewed_at: 2026-11-25
+source_hash: 5dd2e870754f99ae3f05a4b200582e16af48a5d8
+reviewed_at: 2026-12-10
 ---
 # Idempotency and retries
 

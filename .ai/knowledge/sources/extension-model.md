@@ -6,8 +6,8 @@ domains: []
 paths: []
 source: docs/site/extending/extension-model.mdx
 summary: Feature, Solution and Plugin compared, and which parts are not built yet
-source_hash: 748d312c86f2a53b5d60623fa68cb2d3a22e3bbf
-reviewed_at: 2026-10-21
+source_hash: 6552acaf9bae393a41a6b54f421b68b85ae19db7
+reviewed_at: 2026-12-10
 ---
 # Extension model
 

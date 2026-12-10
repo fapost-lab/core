@@ -6,8 +6,8 @@ domains: []
 paths: []
 source: docs/site/extending/choosing-an-extension-type.mdx
 summary: When a change is a Feature, a Solution or a Plugin
-source_hash: f42fbdc44ebcea82cbc482b160fa136a09f441ea
-reviewed_at: 2026-11-13
+source_hash: 2a20463d0ea7e046cc9fadf242f37c9f7d201ab3
+reviewed_at: 2026-12-10
 ---
 # Choosing an extension type
 

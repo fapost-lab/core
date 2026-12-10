@@ -8,8 +8,8 @@ paths:
   - "app/Domains/Flow/Action/**"
 source: docs/site/extending/plugins.mdx
 summary: "Writing a Plugin: provider, manifest and the registrar methods"
-source_hash: a84d8e514f5507d8f70f79734b7011c3ecd86da2
-reviewed_at: 2026-10-21
+source_hash: 7f517503865d256fc93ae7e82add85859b1ee364
+reviewed_at: 2026-12-10
 ---
 # Building a Plugin
 
