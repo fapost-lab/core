@@ -7,6 +7,7 @@ namespace Tests\Feature\Console;
 use App\Domains\Assistant\Models\Assistant;
 use App\Domains\Audit\Models\ActivityEntry;
 use App\Domains\Flow\Models\FlowDraft;
+use App\Domains\Forms\Models\Form;
 use App\Domains\Grouping\Models\ContentGroup;
 use App\Domains\Staff\Enums\Permission;
 use App\Domains\Staff\Enums\RoleEnum;
@@ -67,6 +68,104 @@ final class ContentGroupsConsoleTest extends FeatureTestCase
                 ->where('can', ['create' => true, 'update' => true, 'delete' => true])
                 ->where('urls.destroyMany', "/assistant/{$this->assistant->getKey()}/content-groups")
                 ->etc());
+    }
+
+    public function test_the_list_counts_forms_and_links_each_count_to_its_filtered_list(): void
+    {
+        $group = $this->group('Alpha');
+        $empty = $this->group('Beta');
+        FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $group->getKey()]);
+        FlowDraft::factory()->template()->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $group->getKey()]);
+        $this->form('Signup', $group);
+        $this->form('Survey', $group);
+
+        $base = "/assistant/{$this->assistant->getKey()}";
+        $id   = rawurlencode('filter[group]') . '=' . $group->getKey();
+
+        $this->actingAs($this->admin())
+            ->get($this->listUrl())
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('table.rows.0.formsCount', 2)
+                ->where('table.rows.0.flowsUrl', "{$base}/flows?{$id}")
+                ->where('table.rows.0.templatesUrl', "{$base}/flow-templates?{$id}")
+                ->where('table.rows.0.formsUrl', "{$base}/forms?{$id}")
+                ->where('table.rows.1.name', 'Beta')
+                ->where('table.rows.1.formsCount', 0)
+                ->where('table.rows.1.flowsUrl', null)
+                ->where('table.rows.1.templatesUrl', null)
+                ->where('table.rows.1.formsUrl', null)
+                ->etc());
+
+        $this->assertModelExists($empty);
+    }
+
+    public function test_a_count_is_not_a_link_to_a_list_the_user_may_not_open(): void
+    {
+        $group = $this->group('Alpha');
+        FlowDraft::factory()->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $group->getKey()]);
+        $this->form('Signup', $group);
+
+        $this->actingAs($this->userWith(Permission::ManageContentGroups))
+            ->get($this->listUrl())
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('table.rows.0.flowsCount', 1)
+                ->where('table.rows.0.flowsUrl', null)
+                ->where('table.rows.0.formsCount', 1)
+                ->where('table.rows.0.formsUrl', null)
+                ->etc());
+    }
+
+    public function test_the_generated_forms_link_opens_only_that_groups_forms(): void
+    {
+        $group = $this->group('Alpha');
+        $this->form('In alpha', $group);
+        $this->form('Loose');
+        $admin = $this->admin();
+
+        $url = $this->actingAs($admin)->get($this->listUrl())->viewData('page')['props']['table']['rows'][0]['formsUrl'];
+
+        $this->get($this->panelUrl($url))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Console/Forms/Index')
+                ->where('table.meta.total', 1)
+                ->where('table.rows.0.name', 'In alpha')
+                ->etc());
+    }
+
+    public function test_the_edit_page_tells_what_the_group_holds(): void
+    {
+        $group = $this->group('Alpha');
+        FlowDraft::factory()->count(2)->create(['assistant_id' => $this->assistant->getKey(), 'content_group_id' => $group->getKey()]);
+        $this->form('Signup', $group);
+
+        $base = "/assistant/{$this->assistant->getKey()}";
+        $id   = rawurlencode('filter[group]') . '=' . $group->getKey();
+
+        $this->actingAs($this->admin())
+            ->get($this->listUrl("/{$group->getKey()}/edit"))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('contents', [
+                    'flows'        => 2,
+                    'templates'    => 0,
+                    'forms'        => 1,
+                    'flowsUrl'     => "{$base}/flows?{$id}",
+                    'templatesUrl' => null,
+                    'formsUrl'     => "{$base}/forms?{$id}",
+                ])
+                ->etc());
+    }
+
+    public function test_a_group_holding_only_a_form_is_not_deleted(): void
+    {
+        $group = $this->group('Forms only');
+        $this->form('Signup', $group);
+
+        $this->actingAs($this->admin())
+            ->delete($this->listUrl("/{$group->getKey()}"))
+            ->assertInertiaFlash('error', trans('console.content_groups.delete_blocked'));
+
+        $this->assertModelExists($group);
     }
 
     public function test_the_list_searches_by_name(): void
@@ -227,7 +326,7 @@ final class ContentGroupsConsoleTest extends FeatureTestCase
         $this->actingAs($this->admin())
             ->delete($this->listUrl(), ['ids' => [$empty->getKey(), $busy->getKey(), $foreign->getKey()]])
             ->assertRedirect($this->listUrl())
-            ->assertInertiaFlash('success', 'Groups deleted: 1. Skipped because they still hold flows or templates: 1.');
+            ->assertInertiaFlash('success', 'Groups deleted: 1. Skipped because they still hold flows, templates or forms: 1.');
 
         $this->assertModelMissing($empty);
         $this->assertModelExists($busy);
@@ -315,6 +414,17 @@ final class ContentGroupsConsoleTest extends FeatureTestCase
             'tenant_id'    => $tenantId,
             'assistant_id' => ($assistant ?? $this->assistant)->getKey(),
             'name'         => $name,
+        ]);
+    }
+
+    private function form(string $name, ?ContentGroup $group = null): Form
+    {
+        return Form::query()->forceCreate([
+            'tenant_id'        => self::TENANT_ID,
+            'assistant_id'     => $this->assistant->getKey(),
+            'name'             => $name,
+            'content_group_id' => $group?->getKey(),
+            'schema'           => ['fields' => []],
         ]);
     }
 

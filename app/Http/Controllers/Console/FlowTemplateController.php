@@ -10,11 +10,15 @@ use App\Domains\Flow\Exceptions\FlowTemplateInUseException;
 use App\Domains\Flow\Models\FlowDraft;
 use App\Domains\Flow\Services\FlowDraftService;
 use App\Domains\Flow\Templates\TemplateUsageFinder;
+use App\Domains\Grouping\Models\ContentGroup;
+use App\Domains\Grouping\Services\ContentGroupService;
 use App\Http\Controllers\Controller;
 use App\Http\DataTable\DataTable;
 use App\Http\Requests\Console\DestroyFlowTemplatesRequest;
 use App\Http\Requests\Console\FlowTemplateRequest;
+use App\Http\Requests\Console\MoveFlowTemplateToGroupRequest;
 use Fapost\Foundation\Quota\Exceptions\RecordLimitReachedException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -31,6 +35,7 @@ final class FlowTemplateController extends Controller
 {
     public function __construct(
         private readonly FlowDraftService $flows,
+        private readonly ContentGroupService $groups,
         private readonly TemplateUsageFinder $usages,
         private readonly CurrentAssistantInterface $assistant,
     ) {
@@ -42,22 +47,32 @@ final class FlowTemplateController extends Controller
 
         $limit = $this->flows->limit();
         $table = new DataTable(
-            sortable: ['name'],
+            sortable: ['name', 'group_name'],
             searchable: ['name'],
             defaultSort: 'name',
+            filters: [
+                'group' => fn (Builder $query, string $value): bool => $this->flows->filterByGroup($query, $value),
+            ],
+            groups: [
+                'group' => fn (Builder $query) => $this->flows->orderByGroup($query),
+            ],
         );
 
         $page = $table->respond(
             $request,
             $this->flows->query(FlowKind::Template),
             fn (FlowDraft $template): array => [
-                'id'               => (string) $template->getKey(),
-                'flowId'           => $template->flow_id,
-                'name'             => $template->name,
-                'description'      => $template->description,
+                'id'          => (string) $template->getKey(),
+                'flowId'      => $template->flow_id,
+                'name'        => $template->name,
+                'description' => $template->description,
+                // `group_name` is null when the group is gone, and such a template has no group.
+                'groupId'          => null === $template->getAttribute('group_name') ? null : $template->content_group_id,
+                'groupName'        => $template->getAttribute('group_name'),
                 'publishedVersion' => null === $template->getAttribute('published_version') ? null : (int) $template->getAttribute('published_version'),
                 'usedBy'           => 0,
                 'deleteUrl'        => $this->url('destroy', ['record' => $template->getKey()]),
+                'groupUrl'         => $this->url('group', ['record' => $template->getKey()]),
                 'builderUrl'       => $this->builderUrl($template),
             ],
         );
@@ -77,8 +92,9 @@ final class FlowTemplateController extends Controller
         );
 
         return Inertia::render('Console/FlowTemplates/Index', [
-            'table' => $page,
-            'limit' => [
+            'table'  => $page,
+            'groups' => $this->groups->options(),
+            'limit'  => [
                 'reached' => $limit->reached,
                 'hint'    => $limit->reached && null !== $limit->limit
                     ? trans('assistant.flows.limit.hint', ['current' => $limit->current, 'limit' => $limit->limit])
@@ -87,6 +103,7 @@ final class FlowTemplateController extends Controller
             'can' => [
                 // The policy lets an administrator through whatever the limit says, so the limit is asked on its own.
                 'create' => Gate::allows('create', FlowDraft::class) && ! $limit->reached,
+                'update' => Gate::allows('update', $this->flows->abilityProbe()),
                 'delete' => Gate::allows('delete', $this->flows->abilityProbe()),
             ],
             'urls' => [
@@ -106,9 +123,12 @@ final class FlowTemplateController extends Controller
         abort_if($this->flows->limit()->reached, HttpResponse::HTTP_FORBIDDEN);
 
         return Inertia::render('Console/FlowTemplates/Create', [
-            'urls' => [
-                'index'  => $this->url('index'),
-                'submit' => $this->url('store'),
+            'groups' => $this->groups->options(),
+            'can'    => ['createGroup' => Gate::allows('create', ContentGroup::class)],
+            'urls'   => [
+                'index'      => $this->url('index'),
+                'submit'     => $this->url('store'),
+                'storeGroup' => route('console.content-groups.store-inline', ['assistant' => (string) $this->assistant->get()->getKey()], false),
             ],
         ]);
     }
@@ -143,6 +163,16 @@ final class FlowTemplateController extends Controller
         }
 
         return $this->backToList(trans('console.flow_templates.deleted'));
+    }
+
+    /**
+     * Files the template in a group or takes it out of one, from the list. The request authorizes `update` on it.
+     */
+    public function updateGroup(MoveFlowTemplateToGroupRequest $request, string $assistantKey, string $record): RedirectResponse
+    {
+        $this->flows->moveToGroup($this->flows->findForAssistant($record, FlowKind::Template), $request->groupId());
+
+        return $this->backToList(trans('console.content_groups.moved'));
     }
 
     public function destroyMany(DestroyFlowTemplatesRequest $request): RedirectResponse

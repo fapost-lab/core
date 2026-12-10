@@ -19,6 +19,7 @@ use App\Domains\Forms\Repositories\FormUploadRepository;
 use App\Domains\Forms\Validation\FormFieldType;
 use App\Domains\Forms\Validation\FormSchemaRules;
 use App\Domains\Forms\Validation\InvalidFormSchemaException;
+use App\Domains\Grouping\Models\ContentGroup;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -73,11 +74,53 @@ final readonly class FormAuthoringService
     }
 
     /**
+     * The forms of the current assistant for the list, with the group's name (`group_name`, to sort by; null when the
+     * form has no group or the group is gone).
+     *
      * @return Builder<Form>
      */
     public function query(): Builder
     {
-        return $this->forms->queryForAssistant($this->assistantId());
+        return $this->forms->queryForAssistant($this->assistantId())->addSelect([
+            'group_name' => ContentGroup::query()
+                ->select('name')
+                ->whereColumn('content_groups.id', 'forms.content_group_id'),
+        ]);
+    }
+
+    /**
+     * Keeps the forms of one group. Anything that is not a group id is no filter at all.
+     *
+     * @param  Builder<Form>  $query
+     *
+     * @return bool whether the filter was applied
+     */
+    public function filterByGroup(Builder $query, string $groupId): bool
+    {
+        if (!Str::isUuid($groupId)) {
+            return false;
+        }
+
+        $query->where('forms.content_group_id', $groupId);
+
+        return true;
+    }
+
+    /**
+     * Gathers the forms of a group next to each other, groups by name, forms without a group (or whose group is gone)
+     * last. The list's own sort orders the forms inside a group.
+     *
+     * @param  Builder<Form>  $query
+     */
+    public function orderByGroup(Builder $query): void
+    {
+        // A form whose group is gone (the column has no foreign key) counts as having none. An explicit CASE: where
+        // NULLs sort differs between Postgres and SQLite.
+        $exists = 'EXISTS (SELECT 1 FROM content_groups WHERE content_groups.id = forms.content_group_id)';
+
+        $query->orderByRaw("CASE WHEN {$exists} THEN 0 ELSE 1 END")
+            ->orderBy('group_name')
+            ->orderByRaw("CASE WHEN {$exists} THEN forms.content_group_id END");
     }
 
     /**
@@ -119,17 +162,21 @@ final readonly class FormAuthoringService
      *
      * @throws InvalidFormSchemaException
      */
-    public function create(string $name, array $schema): Form
+    public function create(string $name, array $schema, ?string $groupId = null): Form
     {
         FormSchemaRules::fromSchema($schema);
 
-        return $this->db->connection()->transaction(function () use ($name, $schema): Form {
-            $form = $this->forms->create($this->assistantId(), $name, $schema);
+        return $this->db->connection()->transaction(function () use ($name, $schema, $groupId): Form {
+            $form = $this->forms->create($this->assistantId(), $name, $schema, $groupId);
 
             $this->record(
                 AuditAction::FormCreated,
                 $form,
-                AuditChanges::created(['name' => $form->name, 'version' => $form->version])->merge(AuditChanges::markers(['schema'])),
+                AuditChanges::created([
+                    'name'             => $form->name,
+                    'content_group_id' => $form->content_group_id,
+                    'version'          => $form->version,
+                ])->merge(AuditChanges::markers(['schema'])),
             );
 
             return $form;
@@ -157,6 +204,27 @@ final readonly class FormAuthoringService
             if ($after['version'] !== $before['version']) {
                 $changes = $changes->merge(AuditChanges::markers(['schema']));
             }
+
+            if (!$changes->isEmpty()) {
+                $this->record(AuditAction::FormUpdated, $form, $changes);
+            }
+
+            return $form;
+        });
+    }
+
+    /**
+     * Files the form in a group or takes it out of one (`null`). Not a change of the form's content: no new version
+     * and no snapshot ({@see FormRepository::moveToGroup()}); the audit log records it as an update of the form.
+     */
+    public function moveToGroup(Form $form, ?string $groupId): Form
+    {
+        return $this->db->connection()->transaction(function () use ($form, $groupId): Form {
+            $before = ['content_group_id' => $form->content_group_id];
+
+            $this->forms->moveToGroup($form, $groupId);
+
+            $changes = AuditChanges::between($before, ['content_group_id' => $form->content_group_id], ['content_group_id']);
 
             if (!$changes->isEmpty()) {
                 $this->record(AuditAction::FormUpdated, $form, $changes);

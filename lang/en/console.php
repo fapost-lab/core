@@ -231,7 +231,7 @@ return [
     'content_groups' => [
         'title'        => 'Groups',
         'navigation'   => 'Groups',
-        'description'  => 'Groups keep an assistant\'s flows and templates in order.',
+        'description'  => 'Groups keep an assistant\'s flows, templates and forms in order.',
         'new'          => 'New group',
         'inline_title' => 'Create group',
         'inline_name'  => 'Group name',
@@ -242,6 +242,7 @@ return [
             'name'      => 'Name',
             'flows'     => 'Flows',
             'templates' => 'Templates',
+            'forms'     => 'Forms',
         ],
         'sections' => [
             'general' => [
@@ -254,7 +255,7 @@ return [
         ],
         'search_label'    => 'Search groups',
         'empty'           => 'No groups yet.',
-        'empty_hint'      => 'Create a group to keep related flows and templates together.',
+        'empty_hint'      => 'Create a group to keep related flows, templates and forms together.',
         'delete_selected' => 'Delete selected',
         'delete_one'      => [
             'title'       => 'Delete this group?',
@@ -262,14 +263,30 @@ return [
         ],
         'delete_many' => [
             'title'       => 'Delete the selected groups?',
-            'description' => 'Groups to delete: :count. A group that still holds flows or templates is skipped.',
+            'description' => 'Groups to delete: :count. A group that still holds flows, templates or forms is skipped.',
         ],
         'created'             => 'Group created.',
         'updated'             => 'Group saved.',
         'deleted'             => 'Group deleted.',
         'deleted_many'        => 'Groups deleted: :count.',
-        'delete_blocked'      => 'Cannot delete: the group holds flows or templates. Move or delete them first.',
-        'delete_many_blocked' => 'Groups deleted: :deleted. Skipped because they still hold flows or templates: :blocked.',
+        'delete_blocked'      => 'Cannot delete: the group holds flows, templates or forms. Move or delete them first.',
+        'delete_many_blocked' => 'Groups deleted: :deleted. Skipped because they still hold flows, templates or forms: :blocked.',
+        'move'                => 'Group…',
+        'moved'               => 'Group changed.',
+        'move_dialog'         => [
+            'title'       => 'Move to a group',
+            'description' => 'Choose the group for ":name".',
+            'field'       => 'Group',
+            'none'        => 'No group',
+            'submit'      => 'Move',
+        ],
+        'contents' => [
+            'title'       => 'What\'s in the group',
+            'description' => 'What this group holds. Open a list to see those records.',
+            'flows'       => 'Flows',
+            'templates'   => 'Templates',
+            'forms'       => 'Forms',
+        ],
     ],
 
     'flows' => [
@@ -319,7 +336,7 @@ return [
             'active_yes' => 'Active',
             'active_no'  => 'Inactive',
         ],
-        'group_rows'          => 'Group by flow group',
+        'group_rows'          => 'Show by group',
         'ungrouped'           => 'No group',
         'trigger_paused'      => 'Paused',
         'trigger_paused_hint' => 'A trigger of this flow started too many runs in a minute and was paused. Open the flow in the builder to resume it.',
@@ -383,6 +400,7 @@ return [
         'create_and_open' => 'Create and open builder',
         'columns'         => [
             'name'    => 'Name',
+            'group'   => 'Group',
             'version' => 'Version',
             'used_by' => 'Used in flows',
         ],
@@ -394,8 +412,17 @@ return [
         ],
         'fields' => [
             'name'        => 'Name',
+            'group'       => 'Group',
+            'group_none'  => 'No group',
             'description' => 'Description',
         ],
+        'new_group' => 'New group',
+        'filters'   => [
+            'group'     => 'Group',
+            'group_all' => 'All groups',
+        ],
+        'group_rows'      => 'Show by group',
+        'ungrouped'       => 'No group',
         'search_label'    => 'Search templates',
         'empty'           => 'No templates yet.',
         'empty_hint'      => 'Create a template to reuse a part of a conversation in several flows.',
@@ -2471,6 +2498,7 @@ return [
         'new'         => 'New form',
         'columns'     => [
             'name'    => 'Name',
+            'group'   => 'Group',
             'fields'  => 'Fields',
             'version' => 'Version',
             'updated' => 'Updated',
@@ -2478,11 +2506,20 @@ return [
         'search_label' => 'Search forms',
         'empty'        => 'No forms yet',
         'empty_hint'   => 'Create a form to collect data from contacts.',
-        'new_dialog'   => [
-            'title'  => 'New form',
-            'hint'   => 'Name the form. You add its fields next.',
-            'name'   => 'Name',
-            'submit' => 'Create form',
+        'filters'      => [
+            'group'     => 'Group',
+            'group_all' => 'All groups',
+        ],
+        'group_rows'  => 'Show by group',
+        'ungrouped'   => 'No group',
+        'actions_for' => 'Actions for :name',
+        'new_dialog'  => [
+            'title'      => 'New form',
+            'hint'       => 'Name the form. You add its fields next.',
+            'name'       => 'Name',
+            'group'      => 'Group',
+            'group_none' => 'No group',
+            'submit'     => 'Create form',
         ],
         'delete_one' => [
             'title'       => 'Delete this form?',

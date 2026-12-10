@@ -10,7 +10,7 @@ export interface ContentGroupsTranslations {
   inline_save: string
   create_title: string
   edit_title: string
-  columns: { name: string; flows: string; templates: string }
+  columns: { name: string; flows: string; templates: string; forms: string }
   sections: { general: { title: string; description: string } }
   fields: { name: string }
   search_label: string
@@ -19,6 +19,10 @@ export interface ContentGroupsTranslations {
   delete_selected: string
   delete_one: { title: string; description: string }
   delete_many: { title: string; description: string }
+  move: string
+  moved: string
+  move_dialog: { title: string; description: string; field: string; none: string; submit: string }
+  contents: { title: string; description: string; flows: string; templates: string; forms: string }
 }
 
 export type ContentGroupsPageProps = ShellPageProps & {
@@ -32,6 +36,20 @@ export interface ContentGroupRow extends Record<string, unknown> {
   name: string
   flowsCount: number
   templatesCount: number
+  formsCount: number
+  flowsUrl: string | null
+  templatesUrl: string | null
+  formsUrl: string | null
   editUrl: string
   deleteUrl: string
+}
+
+/** What one group holds, with the lists that show it (null where there is nothing to open or the user may not list it). */
+export interface ContentGroupContents {
+  flows: number
+  templates: number
+  forms: number
+  flowsUrl: string | null
+  templatesUrl: string | null
+  formsUrl: string | null
 }

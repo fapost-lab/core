@@ -6,6 +6,9 @@ namespace App\Http\Controllers\Console;
 
 use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
 use App\Domains\Flow\Grouping\FlowGroupMembers;
+use App\Domains\Flow\Models\FlowDraft;
+use App\Domains\Forms\Grouping\FormGroupMembers;
+use App\Domains\Forms\Models\Form;
 use App\Domains\Grouping\DTOs\GroupMemberCounts;
 use App\Domains\Grouping\Exceptions\ContentGroupNotEmptyException;
 use App\Domains\Grouping\Models\ContentGroup;
@@ -62,8 +65,10 @@ final class ContentGroupController extends Controller
                         'name'           => $group->name,
                         'flowsCount'     => $held->of(FlowGroupMembers::FLOWS),
                         'templatesCount' => $held->of(FlowGroupMembers::TEMPLATES),
-                        'editUrl'        => $this->url('edit', ['record' => $group->getKey()]),
-                        'deleteUrl'      => $this->url('destroy', ['record' => $group->getKey()]),
+                        'formsCount'     => $held->of(FormGroupMembers::FORMS),
+                        ...$this->contentLinks((string) $group->getKey(), $held),
+                        'editUrl'   => $this->url('edit', ['record' => $group->getKey()]),
+                        'deleteUrl' => $this->url('destroy', ['record' => $group->getKey()]),
                     ];
                 },
                 function (Collection $page) use (&$counts): void {
@@ -126,8 +131,9 @@ final class ContentGroupController extends Controller
         Gate::authorize('update', $group);
 
         return Inertia::render('Console/ContentGroups/Edit', [
-            'group' => ['id' => (string) $group->getKey(), 'name' => $group->name],
-            'urls'  => ['index' => $this->url('index'), 'submit' => $this->url('update', ['record' => $group->getKey()])],
+            'group'    => ['id' => (string) $group->getKey(), 'name' => $group->name],
+            'contents' => $this->contents($group),
+            'urls'     => ['index' => $this->url('index'), 'submit' => $this->url('update', ['record' => $group->getKey()])],
         ]);
     }
 
@@ -166,6 +172,50 @@ final class ContentGroupController extends Controller
         }
 
         return $this->backToList(trans('console.content_groups.deleted_many', ['count' => $result['deleted']]));
+    }
+
+    /**
+     * What one group holds, with where to look at it, for the edit page.
+     *
+     * @return array{flows: int, templates: int, forms: int, flowsUrl: string|null, templatesUrl: string|null, formsUrl: string|null}
+     */
+    private function contents(ContentGroup $group): array
+    {
+        $groupId = (string) $group->getKey();
+        $held    = $this->members->countFor($this->tenants->get()->getId(), [$groupId])[$groupId] ?? new GroupMemberCounts();
+
+        return [
+            'flows'     => $held->of(FlowGroupMembers::FLOWS),
+            'templates' => $held->of(FlowGroupMembers::TEMPLATES),
+            'forms'     => $held->of(FormGroupMembers::FORMS),
+            ...$this->contentLinks($groupId, $held),
+        ];
+    }
+
+    /**
+     * The lists that show what a group holds, already filtered to the group. A link is null when the group holds
+     * nothing of that kind or the user may not list them, so the page never offers a list that would refuse.
+     *
+     * @return array{flowsUrl: string|null, templatesUrl: string|null, formsUrl: string|null}
+     */
+    private function contentLinks(string $groupId, GroupMemberCounts $held): array
+    {
+        $canListFlows = Gate::allows('viewAny', FlowDraft::class);
+        $canListForms = Gate::allows('viewAny', Form::class);
+
+        return [
+            'flowsUrl'     => $canListFlows && $held->of(FlowGroupMembers::FLOWS) > 0 ? $this->filteredList('console.flows.index', $groupId) : null,
+            'templatesUrl' => $canListFlows && $held->of(FlowGroupMembers::TEMPLATES) > 0 ? $this->filteredList('console.flow-templates.index', $groupId) : null,
+            'formsUrl'     => $canListForms && $held->of(FormGroupMembers::FORMS) > 0 ? $this->filteredList('console.forms.index', $groupId) : null,
+        ];
+    }
+
+    /**
+     * A member list opened on one group: the list's `filter[group]`.
+     */
+    private function filteredList(string $route, string $groupId): string
+    {
+        return route($route, ['assistant' => (string) $this->assistant->get()->getKey(), 'filter' => ['group' => $groupId]], false);
     }
 
     /**

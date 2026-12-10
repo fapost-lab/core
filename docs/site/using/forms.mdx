@@ -26,10 +26,12 @@ server did not accept, and asks to try again if sending failed.
 ## The list
 
 **Forms** sits in the assistant's menu, next to the flows. Each form shows its **name**,
-how many **fields** it has, its **version**, and when it was last **updated**.
+its [group](/using/groups), how many **fields** it has, its **version**, and when it was last
+**updated**. The **Group** filter and **Show by group** narrow and arrange the list.
 
-**New form** asks for a name, creates the form with one text field, and opens it in the
-form editor. **Edit** opens the editor; **Delete** removes the form together with every
+**New form** asks for a name and, optionally, a group, creates the form with one text field, and opens it in the
+form editor. **Edit** opens the editor; **Group…** in the row's menu moves the form to another group, or
+to none, without creating a new version; **Delete** removes the form together with every
 version of it. A form that a flow sends — in its draft or its published version — or that a
 running conversation still waits for cannot be deleted: the console says how many flows and
 conversations use it. Remove it from those flows first.

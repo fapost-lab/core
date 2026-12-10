@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Grouping;
 
 use App\Domains\Flow\Grouping\FlowGroupMembers;
+use App\Domains\Forms\Grouping\FormGroupMembers;
 use App\Domains\Grouping\Services\GroupMembers;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
@@ -23,7 +24,7 @@ final class GroupingServiceProvider extends ServiceProvider
 
     public function register(): void
     {
-        $this->app->tag([FlowGroupMembers::class], self::MEMBERS_TAG);
+        $this->app->tag([FlowGroupMembers::class, FormGroupMembers::class], self::MEMBERS_TAG);
 
         $this->app->scoped(GroupMembers::class, static fn (Application $app): GroupMembers => new GroupMembers($app->tagged(self::MEMBERS_TAG)));
     }

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Console;
 
+use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
 use App\Domains\Flow\Models\FlowDraft;
+use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The fields of a new flow template: a name and an optional description. A template has no group, visibility or
- * logging of its own; the graph belongs to the builder.
+ * The fields of a new flow template: a name, an optional group and an optional description. A template has no
+ * visibility or logging of its own; the graph belongs to the builder.
  */
 final class FlowTemplateRequest extends FormRequest
 {
@@ -19,27 +21,29 @@ final class FlowTemplateRequest extends FormRequest
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<mixed>>
      */
-    public function rules(): array
+    public function rules(TenantContextInterface $tenants, CurrentAssistantInterface $assistant): array
     {
         return [
-            'name'        => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:65535'],
+            'name'             => ['required', 'string', 'max:255'],
+            'content_group_id' => ContentGroupRules::groupId($tenants, $assistant),
+            'description'      => ['nullable', 'string', 'max:65535'],
         ];
     }
 
     /**
-     * @return array{name: string, description: string|null}
+     * @return array{name: string, content_group_id: string|null, description: string|null}
      */
     public function fields(): array
     {
-        /** @var array{name: string, description?: string|null} $data */
+        /** @var array{name: string, content_group_id?: string|null, description?: string|null} $data */
         $data = $this->validated();
 
         return [
-            'name'        => $data['name'],
-            'description' => $data['description'] ?? null,
+            'name'             => $data['name'],
+            'content_group_id' => $data['content_group_id'] ?? null,
+            'description'      => $data['description'] ?? null,
         ];
     }
 }

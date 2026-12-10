@@ -50,17 +50,18 @@ final readonly class FormRepository
     /**
      * @param  array<array-key, mixed>  $schema
      */
-    public function create(string $assistantId, string $name, array $schema): Form
+    public function create(string $assistantId, string $name, array $schema, ?string $groupId = null): Form
     {
         $tenantId = $this->tenantId();
 
-        return $this->db->connection()->transaction(function () use ($tenantId, $assistantId, $name, $schema): Form {
+        return $this->db->connection()->transaction(function () use ($tenantId, $assistantId, $name, $schema, $groupId): Form {
             $form = Form::query()->forceCreate([
-                'tenant_id'    => $tenantId,
-                'assistant_id' => $assistantId,
-                'name'         => $name,
-                'schema'       => $schema,
-                'version'      => 1,
+                'tenant_id'        => $tenantId,
+                'assistant_id'     => $assistantId,
+                'name'             => $name,
+                'content_group_id' => $groupId,
+                'schema'           => $schema,
+                'version'          => 1,
             ]);
 
             $this->snapshot($form);
@@ -233,6 +234,26 @@ final readonly class FormRepository
         });
 
         $form->setRawAttributes($saved->getAttributes(), true);
+
+        return $form;
+    }
+
+    /**
+     * Files the form in a group, or takes it out of one (`null`). Only `content_group_id` is written: a group is not
+     * part of the schema, so the version stays, no snapshot is made, and `updated_at` is left alone, because the list's
+     * "Updated" column describes the form's content. That is why this is a query-builder update without timestamps.
+     * The given model is brought in line with the row.
+     */
+    public function moveToGroup(Form $form, ?string $groupId): Form
+    {
+        Form::query()
+            ->where('tenant_id', $this->tenantId())
+            ->whereKey($form->getKey())
+            ->toBase()
+            ->update(['content_group_id' => $groupId]);
+
+        $form->setAttribute('content_group_id', $groupId);
+        $form->syncOriginalAttribute('content_group_id');
 
         return $form;
     }

@@ -2,7 +2,7 @@
 id: domain-grouping
 type: domain
 status: active
-summary: "Content groups an assistant's flows and templates (forms next) are filed in: the model, its service and policy, the member registry behind the delete guard, and their erasure; Grouping knows none of its members"
+summary: "Content groups an assistant's flows, templates and forms are filed in: the model, its service and policy, the member registry behind the delete guard, and their erasure; Grouping knows none of its members"
 domains:
   - grouping
 topics: []
@@ -17,7 +17,7 @@ reviewed_at: 2026-12-09
 
 ## Responsibility
 
-Content groups an assistant's staff file the section's content in — flows and templates today, forms next
+Content groups an assistant's staff file the section's content in — flows, templates and forms
 (`adr-20261209-content-groups-shared-domain`). The domain owns:
 
 - `Models/ContentGroup` (tenant table `content_groups`, one assistant of one tenant);
@@ -37,8 +37,9 @@ written by the member's domain.
 
 - Grouping depends on Assistant (model, current assistant), Audit, Staff (the policy), the Tenancy contracts and
   Support — on no domain whose records go into groups (`tests/Architecture/GroupingBoundariesTest.php`).
-- Flow (and Forms, when forms join) depend on Grouping: they read `ContentGroup` and implement
-  `GroupMembersInterface` next to their own model (`App\Domains\Flow\Grouping\FlowGroupMembers`).
+- Flow and Forms depend on Grouping: they read `ContentGroup` and implement `GroupMembersInterface` next to their
+  own model (`App\Domains\Flow\Grouping\FlowGroupMembers`, kinds `flows` and `templates`;
+  `App\Domains\Forms\Grouping\FormGroupMembers`, kind `forms`).
 - `app/Infrastructure/Grouping/GroupingServiceProvider` is the seam: it tags each member source `grouping.members` and
   builds the registry from the tag. Core lists it in `bootstrap/providers.php`; a host with its own provider list must
   load it too.

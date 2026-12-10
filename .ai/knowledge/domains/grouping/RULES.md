@@ -41,5 +41,6 @@ reviewed_at: 2026-12-09
   (`adr-20261111-audit-log-explicit-recording`). Case names and labels may change; the value is what tokens, roles and
   the audit log store.
 - **Erasure order:** a deleted assistant's groups are erased after the records filed in them
-  (`ContentGroupEraser::eraseForAssistant()` after Flow's drafts); the orphan sweep skips a group the registry still
+  (`ContentGroupEraser::eraseForAssistant()` after Flow's drafts; forms follow their assistant's row by foreign-key
+  cascade, so their dangling `content_group_id` lives only until then); the orphan sweep skips a group the registry still
   counts members in, and proves an orphan only by an anti-join on `assistants`, in the tenant.
