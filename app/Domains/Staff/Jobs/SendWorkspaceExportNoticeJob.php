@@ -9,7 +9,7 @@ use App\Domains\Staff\Mail\WorkspaceExportReadyMail;
 use App\Domains\Staff\Models\User;
 use App\Domains\Tenancy\Contracts\TenantRepositoryInterface;
 use App\Domains\Tenancy\Services\TenantSwitcher;
-use App\Domains\Tenancy\Support\TenantHost;
+use Fapost\Foundation\Tenancy\Contracts\TenantDataExportInterface;
 use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -49,7 +49,12 @@ final class SendWorkspaceExportNoticeJob implements ShouldQueue
             return;
         }
 
-        $pageUrl = TenantHost::urlFor($tenant, '/admin/data-export');
+        // The page's address comes from the contract that owns it, so moving the page never leaves this mail behind.
+        $pageUrl = app(TenantDataExportInterface::class)->pageUrl($this->tenantId);
+
+        if (null === $pageUrl) {
+            return;
+        }
 
         $switcher->runForTenant($tenant, function () use ($mailer, $logger, $tenant, $pageUrl): void {
             $user = null === $this->userId ? null : User::query()->find($this->userId);

@@ -29,7 +29,6 @@ final class DataExportConsoleTest extends DataExportTestCase
     public function test_a_guest_is_sent_to_sign_in_everywhere(): void
     {
         $this->get($this->url())->assertRedirect();
-        $this->getJson($this->url('/status'))->assertUnauthorized();
         $this->post($this->url())->assertRedirect();
         $this->get($this->url('/' . $this->exportRecord()->getKey() . '/download'))->assertRedirect();
     }
@@ -43,7 +42,6 @@ final class DataExportConsoleTest extends DataExportTestCase
 
         foreach ([$editor] as $user) {
             $this->actingAs($user)->get($this->url())->assertForbidden();
-            $this->actingAs($user)->getJson($this->url('/status'))->assertForbidden();
             $this->actingAs($user)->post($this->url())->assertForbidden();
             $this->actingAs($user)->get($this->url("/{$export->getKey()}/download"))->assertForbidden();
             $this->actingAs($user)->delete($this->url("/{$export->getKey()}"))->assertForbidden();
@@ -67,7 +65,6 @@ final class DataExportConsoleTest extends DataExportTestCase
         $this->assertTrue($support->isAdmin());
 
         $this->actingAs($support)->withSession($session)->get($this->url())->assertForbidden();
-        $this->actingAs($support)->withSession($session)->getJson($this->url('/status'))->assertForbidden();
         $this->actingAs($support)->withSession($session)->post($this->url())->assertForbidden();
         $this->actingAs($support)->withSession($session)->get($this->url("/{$export->getKey()}/download"))->assertForbidden();
         $this->actingAs($support)->withSession($session)->delete($this->url("/{$export->getKey()}"))->assertForbidden();
@@ -83,7 +80,7 @@ final class DataExportConsoleTest extends DataExportTestCase
             ->where('current', null)
             ->where('ttlDays', 7)
             ->where('urls.request', '/admin/data-export')
-            ->where('urls.status', '/admin/data-export/status')
+            ->missing('urls.status')
             ->etc());
 
         $this->actingAs($admin)->post($this->url())->assertRedirect('/admin/data-export');
@@ -96,8 +93,6 @@ final class DataExportConsoleTest extends DataExportTestCase
             ->where('current.downloadUrl', null)
             ->where('current.deleteUrl', null)
             ->etc());
-
-        $this->actingAs($admin)->getJson($this->url('/status'))->assertOk()->assertJsonPath('export.status', 'queued');
 
         // Two clicks leave one export and one job.
         $this->actingAs($admin)->post($this->url())->assertRedirect();
@@ -196,7 +191,6 @@ final class DataExportConsoleTest extends DataExportTestCase
     public function test_the_routes_are_throttled(): void
     {
         $routes = [
-            'console.admin.data-export.status'   => 'throttle:60,1',
             'console.admin.data-export.store'    => 'throttle:6,60',
             'console.admin.data-export.download' => 'throttle:30,1',
             'console.admin.data-export.destroy'  => 'throttle:30,1',

@@ -30,8 +30,9 @@ use ZipArchive;
  *
  * What is not a copy: a file the tenant keeps in its own storage (`storage_disk = tenant`) is listed in the manifest
  * with its location and never read. Before anything is copied the media's size is checked against the ceiling
- * (`data_export.max_bytes`) and the free disk (twice the media plus a margin); the running total is checked again as
- * data and media are written. Over either, {@see ExportTooLargeException}.
+ * (`data_export.max_bytes`) and the free disk (twice the media plus a margin); the running total, in bytes, is checked
+ * against the ceiling as data and media are written, and the free disk again before zipping (everything staged, data
+ * files included, plus the margin). Over either, {@see ExportTooLargeException}.
  *
  * Not a snapshot: it reads batch after batch with no long transaction, so the manifest says the data was collected
  * between `started_at` and `finished_at`. Never writes to the database.
@@ -113,6 +114,7 @@ final class ExportArchiveBuilder
 
         $zipPath = $dir . '/archive.zip';
 
+        $this->assertRoomForZip($dir);
         $this->zip($zipPath, $dir, $files, $media['copied']);
 
         return new BuiltArchive($zipPath, (int) filesize($zipPath), $counts);
@@ -132,6 +134,19 @@ final class ExportArchiveBuilder
         $free = @disk_free_space($dir);
 
         if (false !== $free && $free < 2 * $mediaBytes + (int) config('data_export.free_margin_bytes', 0)) {
+            throw ExportTooLargeException::noFreeSpace();
+        }
+    }
+
+    /**
+     * Before zipping: the archive takes up to what was staged again, data files included, so the free disk must hold
+     * that plus the margin.
+     */
+    private function assertRoomForZip(string $dir): void
+    {
+        $free = @disk_free_space($dir);
+
+        if (false !== $free && $free < $this->written + (int) config('data_export.free_margin_bytes', 0)) {
             throw ExportTooLargeException::noFreeSpace();
         }
     }
@@ -162,7 +177,7 @@ final class ExportArchiveBuilder
                 foreach ($batch as $row) {
                     $line = json_encode($row, self::JSON_FLAGS) . "\n";
 
-                    $this->track(mb_strlen($line));
+                    $this->track(mb_strlen($line, '8bit'));
                     fwrite($handle, $line);
 
                     ++$rows;
@@ -269,7 +284,7 @@ final class ExportArchiveBuilder
         $text = (string) stream_get_contents($line);
 
         fclose($line);
-        $this->track(mb_strlen($text));
+        $this->track(mb_strlen($text, '8bit'));
         fwrite($handle, $text);
     }
 

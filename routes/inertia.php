@@ -169,7 +169,6 @@ Route::domain(TenantHost::panelDomain())->group(function (): void {
         // Data export: an admin asks for an archive of the workspace's data, watches it build and downloads it; the file
         // lives a week. Asking and deleting the file are open to a stopped tenant too (its admins may take their data out).
         Route::get('admin/data-export', [AdminDataExportController::class, 'index'])->name('console.admin.data-export.index');
-        Route::get('admin/data-export/status', [AdminDataExportController::class, 'status'])->middleware('throttle:60,1')->name('console.admin.data-export.status');
         Route::post('admin/data-export', [AdminDataExportController::class, 'store'])->middleware('throttle:6,60')->withoutMiddleware(RefuseWritesWhenTenantStopped::class)->name('console.admin.data-export.store');
         Route::get('admin/data-export/{export}/download', [AdminDataExportController::class, 'download'])->middleware('throttle:30,1')->name('console.admin.data-export.download');
         Route::delete('admin/data-export/{export}', [AdminDataExportController::class, 'destroy'])->middleware('throttle:30,1')->withoutMiddleware(RefuseWritesWhenTenantStopped::class)->name('console.admin.data-export.destroy');

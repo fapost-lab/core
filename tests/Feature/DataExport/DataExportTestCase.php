@@ -18,8 +18,9 @@ use Tests\Feature\FeatureTestCase;
 use ZipArchive;
 
 /**
- * Shared set-up of the data export tests: a staging directory of the test's own, the roles, an installation disk
- * that is cleaned afterwards, and helpers to make an admin, an export record and to open a built archive.
+ * Shared set-up of the data export tests: a staging directory of the test's own, the roles, an installation disk of
+ * the test's own (so parallel processes never share a tenant's files) that is cleaned afterwards, and helpers to make
+ * an admin, an export record and to open a built archive.
  */
 abstract class DataExportTestCase extends FeatureTestCase
 {
@@ -34,13 +35,17 @@ abstract class DataExportTestCase extends FeatureTestCase
         $this->staging = sys_get_temp_dir() . '/fapost-export-test-' . bin2hex(random_bytes(4));
 
         config(['data_export.tmp_path' => $this->staging, 'data_export.free_margin_bytes' => 0]);
+
+        // The installation disk of this test alone: every test uses the same tenant id, and a shared `storage/app` lets
+        // a test in another parallel process delete this one's files (its tearDown, or the prune of "orphans").
+        $this->app->instance(TenantMediaDisk::class, new TenantMediaDisk($this->staging . '-disk'));
         $this->seed(TenantAclSeeder::class);
     }
 
     protected function tearDown(): void
     {
         File::deleteDirectory($this->staging);
-        File::deleteDirectory(storage_path('app/tenants/' . self::TENANT_ID));
+        File::deleteDirectory($this->staging . '-disk');
 
         parent::tearDown();
     }
@@ -79,6 +84,14 @@ abstract class DataExportTestCase extends FeatureTestCase
     protected function storeOnInstallationDisk(string $key, string $bytes): void
     {
         $this->app->make(TenantMediaDisk::class)->installation()->put($key, $bytes);
+    }
+
+    /**
+     * Where a key of the installation's disk lies on this machine.
+     */
+    protected function installationPath(string $key): string
+    {
+        return $this->staging . '-disk/' . $key;
     }
 
     protected function installationHas(string $key): bool

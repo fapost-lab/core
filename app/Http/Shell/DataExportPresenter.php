@@ -21,7 +21,7 @@ final readonly class DataExportPresenter
     }
 
     /**
-     * @return array{current: array<string, mixed>|null, ttlDays: int, urls: array{index: string, status: string, request: string}}
+     * @return array{current: array<string, mixed>|null, ttlDays: int, urls: array{index: string, request: string}}
      */
     public function page(): array
     {
@@ -30,10 +30,17 @@ final readonly class DataExportPresenter
             'ttlDays' => (int) config('data_export.ttl_days', 7),
             'urls'    => [
                 'index'   => route('console.admin.data-export.index', [], false),
-                'status'  => route('console.admin.data-export.status', [], false),
                 'request' => route('console.admin.data-export.store', [], false),
             ],
         ];
+    }
+
+    /**
+     * Whether a downloadable export exists: the deletion screens remind the admin to export first when it does not.
+     */
+    public function hasReadyExport(): bool
+    {
+        return $this->exports->current()?->isDownloadable() ?? false;
     }
 
     /**
@@ -41,7 +48,7 @@ final readonly class DataExportPresenter
      *
      * @return array{id: string, status: string, requestedAt: string, requestedBy: string, expiresAt: string|null, sizeBytes: int|null, failure: string|null, downloadUrl: string|null, deleteUrl: string|null}|null
      */
-    public function state(): ?array
+    private function state(): ?array
     {
         $export = $this->exports->current();
 
@@ -66,13 +73,5 @@ final readonly class DataExportPresenter
                 ? route('console.admin.data-export.destroy', ['export' => $id], false)
                 : null,
         ];
-    }
-
-    /**
-     * Whether a downloadable export exists: the deletion screens remind the admin to export first when it does not.
-     */
-    public function hasReadyExport(): bool
-    {
-        return $this->exports->current()?->isDownloadable() ?? false;
     }
 }

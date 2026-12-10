@@ -152,10 +152,10 @@ final class DomainServiceProvider extends ServiceProvider
         $this->app->bind(TenantRenamerInterface::class, CoreTenantRenamer::class);
         // Plain bind: Core is the only implementation of removing a tenant; an operator package calls it and never replaces it.
         $this->app->bind(TenantDecommissionerInterface::class, CoreTenantDecommissioner::class);
-        // bindIf: the operator package that lets an owner delete the workspace binds its own answer first. Without
-        // one the answer is no, so a self-hosted installation never offers it.
         // Plain bind: Core is the only implementation of the export page's address; an operator package only reads it.
         $this->app->bind(TenantDataExportInterface::class, CoreTenantDataExport::class);
+        // bindIf: the operator package that lets an owner delete the workspace binds its own answer first. Without
+        // one the answer is no, so a self-hosted installation never offers it.
         $this->app->bindIf(TenantSelfDeletionPolicyInterface::class, NeverAllowsSelfDeletion::class);
         $this->app->bind(TenantDeletionRequestRepositoryInterface::class, TenantDeletionRequestRepository::class);
         // What Tenancy keeps in the cache per tenant, and what the other domains tag, is forgotten with the tenant.
