@@ -37,6 +37,11 @@ reviewed_at: 2026-12-09
   counts under a kind it did not declare — otherwise unrelated counts would add up silently.
 - **A new member kind** is an implementation of `GroupMembersInterface` next to the member's model (one grouped query
   per page of groups, bounded by tenant) and one line in `GroupingServiceProvider`. Grouping does not change.
+- **A member list reads its group column through `MemberGroupColumn`** (the group's name as `group_name`, the filter by
+  group, rows gathered under their groups), and its console request validates the column with `ContentGroupRules`.
+  Why: a dangling id must read as "no group" in every list at once; one copy of the raw `EXISTS`/`CASE` SQL keeps the
+  lists from drifting. The console's group filter and "show by group" switch are one component,
+  `resources/js/pages/Console/ContentGroups/GroupListControls.vue`.
 - **The stored values are never renamed:** the permission `manage_flow_groups` and the audit keys `flow_group.*`
   (`adr-20261111-audit-log-explicit-recording`). Case names and labels may change; the value is what tokens, roles and
   the audit log store.

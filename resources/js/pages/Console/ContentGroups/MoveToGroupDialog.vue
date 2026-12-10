@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FormField } from '@fapost/ui/components/form-field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@fapost/ui/components/select'
 import { interpolate } from '@console/shell'
-import type { ContentGroupOption } from '../Flows/types'
+import type { ContentGroupOption } from './types'
 import type { ContentGroupsPageProps } from './types'
 
 /**

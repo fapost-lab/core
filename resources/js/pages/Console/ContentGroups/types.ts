@@ -1,5 +1,11 @@
 import type { ShellPageProps } from '@console/shell'
 
+/** A group as a select offers it, on every screen that files records in groups. */
+export interface ContentGroupOption {
+  id: string
+  name: string
+}
+
 export interface ContentGroupsTranslations {
   title: string
   description: string

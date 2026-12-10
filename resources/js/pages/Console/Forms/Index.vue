@@ -17,13 +17,12 @@ import { EmptyState } from '@fapost/ui/components/empty-state'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@fapost/ui/components/dropdown-menu'
 import { FormField } from '@fapost/ui/components/form-field'
 import { Input } from '@fapost/ui/components/input'
-import { Label } from '@fapost/ui/components/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@fapost/ui/components/select'
-import { Switch } from '@fapost/ui/components/switch'
 import { relativeTime } from '@fapost/ui/lib/relative-time'
 import { interpolate } from '@console/shell'
+import GroupListControls from '../ContentGroups/GroupListControls.vue'
 import MoveToGroupDialog from '../ContentGroups/MoveToGroupDialog.vue'
-import type { ContentGroupOption } from '../Flows/types'
+import type { ContentGroupOption } from '../ContentGroups/types'
 import type { ContentGroupsPageProps } from '../ContentGroups/types'
 import type { FormRow, FormsPageProps } from './types'
 
@@ -42,7 +41,6 @@ const props = defineProps<{
 const FIELDS_BADGE = 'neutral' as const
 
 // A select item cannot hold an empty value, so "no filter" and "no group" are values of their own.
-const ALL = '__all'
 const NO_GROUP = '__none'
 
 const page = usePage<FormsPageProps & ContentGroupsPageProps>()
@@ -131,20 +129,14 @@ function create(url: string): void {
       :group-of="groupOf"
     >
       <template #toolbar="{ filters, setFilter, group, setGroup }">
-        <Select :model-value="filters.group ?? ALL" @update:model-value="(value) => setFilter('group', value === ALL ? '' : String(value))">
-          <SelectTrigger size="sm" class="w-40" :aria-label="t.filters.group">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem :value="ALL">{{ t.filters.group_all }}</SelectItem>
-            <SelectItem v-for="option in groups" :key="option.id" :value="option.id">{{ option.name }}</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <div class="flex items-center gap-2">
-          <Switch id="group-rows" :model-value="group !== ''" @update:model-value="(value) => setGroup(value ? 'group' : '')" />
-          <Label for="group-rows" class="text-sm font-normal">{{ t.group_rows }}</Label>
-        </div>
+        <GroupListControls
+          :groups="groups"
+          :filter="filters.group"
+          :grouped="group !== ''"
+          :labels="{ filter: t.filters.group, all: t.filters.group_all, rows: t.group_rows }"
+          @update:filter="(value) => setFilter('group', value)"
+          @update:grouped="(value) => setGroup(value ? 'group' : '')"
+        >        </GroupListControls>
 
         <Button v-if="can.create" type="button" @click="createOpen = true">
           <Plus aria-hidden="true" />

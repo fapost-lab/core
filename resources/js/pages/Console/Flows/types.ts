@@ -78,8 +78,3 @@ export interface FlowRow extends Record<string, unknown> {
   activityUrl: string
   builderUrl: string
 }
-
-export interface ContentGroupOption {
-  id: string
-  name: string
-}

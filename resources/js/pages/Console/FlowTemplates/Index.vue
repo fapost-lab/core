@@ -13,12 +13,10 @@ import { Button } from '@fapost/ui/components/button'
 import { ConfirmDialog } from '@fapost/ui/components/confirm-dialog'
 import { DataTable, type DataTableColumn, type TableDefaults, type TableMeta, type TableState } from '@fapost/ui/components/data-table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@fapost/ui/components/dropdown-menu'
-import { Label } from '@fapost/ui/components/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@fapost/ui/components/select'
-import { Switch } from '@fapost/ui/components/switch'
 import { interpolate } from '@console/shell'
+import GroupListControls from '../ContentGroups/GroupListControls.vue'
 import MoveToGroupDialog from '../ContentGroups/MoveToGroupDialog.vue'
-import type { ContentGroupOption } from '../Flows/types'
+import type { ContentGroupOption } from '../ContentGroups/types'
 import type { ContentGroupsPageProps } from '../ContentGroups/types'
 import type { FlowTemplateRow, FlowTemplatesPageProps } from './types'
 
@@ -29,9 +27,6 @@ const props = defineProps<{
   can: { create: boolean; update: boolean; delete: boolean }
   urls: { index: string; create: string; destroyMany: string }
 }>()
-
-// A select item cannot hold an empty value, so "no filter" is a value of its own.
-const ALL = '__all'
 
 const page = usePage<FlowTemplatesPageProps & ContentGroupsPageProps>()
 const t = computed(() => page.props.translations.console.flow_templates)
@@ -109,20 +104,14 @@ function deleteMany(): void {
       :group-of="groupOf"
     >
       <template #toolbar="{ filters, setFilter, group, setGroup }">
-        <Select :model-value="filters.group ?? ALL" @update:model-value="(value) => setFilter('group', value === ALL ? '' : String(value))">
-          <SelectTrigger size="sm" class="w-40" :aria-label="t.filters.group">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem :value="ALL">{{ t.filters.group_all }}</SelectItem>
-            <SelectItem v-for="option in groups" :key="option.id" :value="option.id">{{ option.name }}</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <div class="flex items-center gap-2">
-          <Switch id="group-rows" :model-value="group !== ''" @update:model-value="(value) => setGroup(value ? 'group' : '')" />
-          <Label for="group-rows" class="text-sm font-normal">{{ t.group_rows }}</Label>
-        </div>
+        <GroupListControls
+          :groups="groups"
+          :filter="filters.group"
+          :grouped="group !== ''"
+          :labels="{ filter: t.filters.group, all: t.filters.group_all, rows: t.group_rows }"
+          @update:filter="(value) => setFilter('group', value)"
+          @update:grouped="(value) => setGroup(value ? 'group' : '')"
+        >        </GroupListControls>
 
         <Button v-if="can.create" as-child>
           <Link :href="urls.create">

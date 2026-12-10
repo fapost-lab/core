@@ -6,6 +6,7 @@ namespace App\Http\Requests\Console;
 
 use App\Domains\Assistant\Contracts\CurrentAssistantInterface;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
@@ -29,5 +30,15 @@ final class ContentGroupRules
                 ->where('tenant_id', $tenants->get()->getId())
                 ->where('assistant_id', (string) $assistant->get()->getKey()),
         ];
+    }
+
+    /**
+     * The group a request validated with {@see self::groupId()}: null for "no group".
+     */
+    public static function validatedGroupId(FormRequest $request): ?string
+    {
+        $groupId = $request->validated('content_group_id');
+
+        return is_string($groupId) ? $groupId : null;
     }
 }

@@ -46,8 +46,6 @@ final class StoreFormRequest extends FormRequest
 
     public function groupId(): ?string
     {
-        $groupId = $this->validated('content_group_id');
-
-        return is_string($groupId) ? $groupId : null;
+        return ContentGroupRules::validatedGroupId($this);
     }
 }
