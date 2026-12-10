@@ -33,6 +33,8 @@ final readonly class FormField
      * @param  list<string>                             $options       the accepted values of a select; empty for every
      *                                                                 other type
      * @param  string|array<array-key, mixed>|null      $labelContent  the label as stored, in every language it has
+     * @param  array<string, string|array<array-key, mixed>>  $optionLabels  the label of each option that has one, as
+     *                                                                       stored, by option value
      */
     public function __construct(
         public string $id,
@@ -42,6 +44,7 @@ final readonly class FormField
         public array $validation,
         public array $options,
         public string|array|null $labelContent = null,
+        public array $optionLabels = [],
     ) {
     }
 
@@ -98,6 +101,7 @@ final readonly class FormField
             validation: self::checkedValidation($id, $index, $type, $validation),
             options: $type->hasOptions() ? self::optionValues($id, $index, $field['options'] ?? null) : [],
             labelContent: is_string($field['label'] ?? null) || is_array($field['label'] ?? null) ? $field['label'] : null,
+            optionLabels: $type->hasOptions() ? self::optionLabelContents($field['options'] ?? null) : [],
         );
     }
 
@@ -122,6 +126,21 @@ final readonly class FormField
     }
 
     /**
+     * What a select's option reads as in the contact's language, or null when the value is not one of the options or
+     * the option has no text of its own (a plain string option is its value, which the caller already holds).
+     */
+    public function optionLabel(string $value, FormTextsInterface $texts): ?string
+    {
+        if (! array_key_exists($value, $this->optionLabels)) {
+            return null;
+        }
+
+        $text = $texts->text($this->optionLabels[$value]);
+
+        return '' === mb_trim($text) ? null : $text;
+    }
+
+    /**
      * The name the contact's messages give the field: its label in their language, else {@see $label}.
      */
     public function attribute(FormTextsInterface $texts): string
@@ -138,7 +157,7 @@ final readonly class FormField
      *
      * @return list<mixed>
      */
-    public function rules(FormTextsInterface $texts): array
+    public function rules(FormTextsInterface $texts, FormUploadLimits $limits): array
     {
         $rules = ['bail'];
 
@@ -155,7 +174,7 @@ final readonly class FormField
             FormFieldType::Phone  => ['string', $this->phoneRule($texts->message(FormValidationMessage::Phone))],
             FormFieldType::Date   => ['string', 'date_format:Y-m-d'],
             FormFieldType::Select => ['string', $this->optionRule($texts->message(FormValidationMessage::Option))],
-            FormFieldType::File   => $this->fileRules($texts->message(FormValidationMessage::Invalid)),
+            FormFieldType::File   => $this->fileRules($texts->message(FormValidationMessage::Invalid), $limits),
         }];
     }
 
@@ -317,6 +336,24 @@ final readonly class FormField
     }
 
     /**
+     * The label of each option that has one, by its value; read after {@see optionValues()} has accepted the options.
+     *
+     * @return array<string, string|array<array-key, mixed>>
+     */
+    private static function optionLabelContents(mixed $options): array
+    {
+        $labels = [];
+
+        foreach (is_array($options) ? $options : [] as $option) {
+            if (is_array($option) && is_string($option['value'] ?? null) && (is_string($option['label'] ?? null) || is_array($option['label'] ?? null))) {
+                $labels[$option['value']] = $option['label'];
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
      * @return list<mixed>
      */
     private function textRules(): array
@@ -345,11 +382,11 @@ final readonly class FormField
      *
      * @return list<mixed>
      */
-    private function fileRules(string $notHandles): array
+    private function fileRules(string $notHandles, FormUploadLimits $limits): array
     {
         return [
             'array',
-            'max:' . FormUploadLimits::fromConfig()->maxFiles($this->validation),
+            'max:' . $limits->maxFiles($this->validation),
             static function (string $attribute, mixed $value, Closure $fail) use ($notHandles): void {
                 $list = is_array($value) ? $value : [];
 

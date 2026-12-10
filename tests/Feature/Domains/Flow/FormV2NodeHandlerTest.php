@@ -15,6 +15,7 @@ use App\Domains\Flow\State\Variables\VariableType;
 use App\Domains\Flow\State\Writers\ContactWriter;
 use Fapost\Foundation\DTO\NodeExecutionContext;
 use Fapost\Foundation\DTO\NodeExecutionResult;
+use Fapost\Foundation\Flow\Contracts\ContactWriterInterface;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Str;
 use Psr\Log\LoggerInterface;
@@ -167,6 +168,18 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
         $this->assertAttributes(['email' => 'ann@example.test', 'interests' => ['music', 'chess', 'music', 'chess']]);
     }
 
+    public function test_a_file_answer_mapped_to_a_scalar_target_is_skipped_and_never_written(): void
+    {
+        $this->assertAFileAnswerIsSkipped('contact.photo');
+    }
+
+    public function test_a_file_answer_mapped_to_an_array_variable_is_skipped_and_never_written(): void
+    {
+        $this->declared['contact::photos'] = VariableType::Array;
+
+        $this->assertAFileAnswerIsSkipped('contact.photos');
+    }
+
     public function test_a_run_without_a_writer_still_leaves_by_submitted(): void
     {
         $result = $this->submit(['f_email' => 'contact.email'], ['f_email' => 'ann@example.test'], withWriter: false);
@@ -177,11 +190,35 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
         $this->assertCount(1, $this->logged);
     }
 
+    private function assertAFileAnswerIsSkipped(string $target): void
+    {
+        $writer = $this->createMock(ContactWriterInterface::class);
+        $writer->expects($this->never())->method('write');
+
+        $answer = [[
+            'media_file_id' => (string) Str::uuid(),
+            'name'          => 'secret-photo.png',
+            'kind'          => 'image',
+            'mime_type'     => 'image/png',
+            'size'          => 1234,
+        ]];
+
+        $result = $this->submit(['f_photo' => $target], ['f_photo' => $answer], writer: $writer);
+
+        $this->assertSame(FormNodeHandler::SUBMITTED, $result->sourceHandle);
+        $this->assertSame(0, $result->metadata['contact_fields']);
+        $this->assertCount(1, $this->logged);
+        $this->assertSame('flow.form.contact_mapping_skipped', $this->logged[0][0]);
+        $this->assertSame('file_answer', $this->logged[0][1]['reason']);
+        $this->assertSame('f_photo', $this->logged[0][1]['field']);
+        $this->assertStringNotContainsString('secret-photo', json_encode($this->logged, JSON_THROW_ON_ERROR));
+    }
+
     /**
      * @param  array<string, string>  $mapping
      * @param  array<string, mixed>   $answers
      */
-    private function submit(array $mapping, array $answers, int $version = 2, bool $withWriter = true): NodeExecutionResult
+    private function submit(array $mapping, array $answers, int $version = 2, bool $withWriter = true, ?ContactWriterInterface $writer = null): NodeExecutionResult
     {
         $state = ['system' => ['form' => [self::NODE_ID => [
             'form_id'      => (string) Str::uuid(),
@@ -195,7 +232,7 @@ final class FormV2NodeHandlerTest extends FeatureTestCase
         $registry->method('get')->willReturnCallback(fn (string $storage, ?string $group, string $name): ?VariableType => $this->declared["{$storage}:{$group}:{$name}"] ?? null);
         $registry->method('getProperties')->willReturn([]);
 
-        $writer = $withWriter ? new ContactWriter(
+        $writer ??= $withWriter ? new ContactWriter(
             contact: $this->contact,
             sessionId: 'session-1',
             nodeId: self::NODE_ID,

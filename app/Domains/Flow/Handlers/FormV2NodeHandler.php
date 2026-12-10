@@ -8,6 +8,7 @@ use App\Domains\Flow\State\Exceptions\ContactlessSessionException;
 use App\Domains\Flow\State\Exceptions\ReservedContactPathException;
 use App\Domains\Flow\State\Exceptions\StructuralPathConflictException;
 use App\Domains\Flow\State\Variables\VariableType;
+use App\Domains\Forms\DTOs\FormFileAnswer;
 use Fapost\Foundation\DTO\NodeExecutionContext;
 use Fapost\Foundation\Flow\Contracts\ContactWriterInterface;
 use InvalidArgumentException;
@@ -83,7 +84,7 @@ final class FormV2NodeHandler extends AbstractFormNodeHandler
 
             // A file answer is a list of descriptors: a profile field holding one would keep the file past the contact's
             // erasure of it. Publishing refuses the mapping; a flow published before the field was added is skipped here.
-            if ($this->isFileAnswer($value)) {
+            if (FormFileAnswer::isAnswer($value)) {
                 $this->skipped($context, $fieldId, $target, 'file_answer');
 
                 continue;
@@ -102,15 +103,6 @@ final class FormV2NodeHandler extends AbstractFormNodeHandler
         }
 
         return $written;
-    }
-
-    /**
-     * Whether the answer is a file field's: a list whose elements are file descriptors.
-     */
-    private function isFileAnswer(mixed $value): bool
-    {
-        return is_array($value) && array_is_list($value) && [] !== $value
-            && array_reduce($value, static fn (bool $all, mixed $element): bool => $all && is_array($element) && array_key_exists('media_file_id', $element), true);
     }
 
     /**

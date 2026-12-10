@@ -67,6 +67,7 @@ final class TmaFormShowTest extends FeatureTestCase
             ['fields' => [
                 ['id' => 'f_name', 'type' => 'text', 'label' => ['en' => 'Name', 'de' => 'Name DE'], 'required' => true],
                 ['id' => 'f_age', 'type' => 'number', 'label' => ['en' => 'Age']],
+                ['id' => 'f_cv', 'type' => 'file', 'label' => ['en' => 'CV'], 'validation' => ['accept' => ['documents']]],
             ]],
         );
 
@@ -85,11 +86,23 @@ final class TmaFormShowTest extends FeatureTestCase
         $response->assertOk()
             ->assertJsonPath('id', (string) $this->form->getKey())
             ->assertJsonPath('language', 'en')
-            ->assertJsonCount(2, 'fields')
+            ->assertJsonCount(3, 'fields')
             ->assertJsonPath('fields.0.id', 'f_name')
             ->assertJsonPath('fields.0.label', 'Name')
             ->assertJsonPath('fields.1.id', 'f_age')
             ->assertJsonMissingPath('title');
+    }
+
+    public function test_a_file_field_carries_the_mime_types_the_server_takes_for_it(): void
+    {
+        $response = $this->open($this->token())->assertOk();
+
+        $accepted = $response->json('accept.f_cv');
+
+        $this->assertIsArray($accepted);
+        $this->assertContains('application/pdf', $accepted);
+        $this->assertNotContains('image/png', $accepted);
+        $this->assertSame(['f_cv'], array_keys($response->json('accept')));
     }
 
     public function test_the_texts_come_in_the_contacts_language(): void

@@ -23,6 +23,7 @@ use App\Domains\Forms\Models\FormSubmission;
 use App\Domains\Forms\Models\FormUpload;
 use App\Domains\Forms\Repositories\FormRepository;
 use App\Domains\Forms\Services\FormLinkTokenService;
+use App\Domains\Forms\Validation\FormUploadLimits;
 use App\Domains\Media\Enums\MediaSource;
 use App\Domains\Media\Models\MediaFile;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
@@ -199,6 +200,7 @@ final class FormFileUploadTest extends FeatureTestCase
 
         $first = $this->hostedUpload($token, 'f_photo', UploadedFile::fake()->image('a.png', 30, 30))->assertCreated();
         config(['forms.uploads.budget_bytes' => (int) $first->json('size') + 10]);
+        $this->app->forgetInstance(FormUploadLimits::class);
 
         $this->hostedUpload($token, 'f_photo', UploadedFile::fake()->image('b.png', 31, 31))->assertUnprocessable()->assertJsonStructure(['errors' => ['file']]);
 

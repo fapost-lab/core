@@ -57,12 +57,12 @@ final readonly class FormSchemaRules
     /**
      * @return array<string, list<mixed>>
      */
-    public function rules(FormTextsInterface $texts): array
+    public function rules(FormTextsInterface $texts, FormUploadLimits $limits): array
     {
         $rules = [];
 
         foreach ($this->fields as $field) {
-            $rules[$field->id] = $field->rules($texts);
+            $rules[$field->id] = $field->rules($texts, $limits);
         }
 
         return $rules;

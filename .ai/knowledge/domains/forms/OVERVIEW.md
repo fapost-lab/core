@@ -181,7 +181,12 @@ mime_type, size}` in the state, `form_submissions` and the transcript. The CSV w
 What a field may take is `FormUploadLimits`: the platform's values in `config/forms.php` (`uploads`: size per file,
 files per field, bytes per link, and the MIME types of each group) capped by hard ceilings (32 MB, the request body
 limit; 10 files) and narrowed by the field's constraints; a group counts only the types `media.allowed_mime_types` also
-allows, and none named means images and documents. The type is judged from the content.
+allows, and none named means images and documents. The type is judged from the content. It is built once per scope
+from the configuration in `AppServiceProvider` and injected (into `FormAnswerValidator`, `FormUploadService`,
+`FormDisplayService`; `FormSchemaRules::rules` takes it as an argument), so the answer check and the upload path share
+one copy. The client holds no MIME list: the Mini App and the hosted page receive `accept` (field id to the MIME types
+the server takes) with the schema, and the file picker's hint comes from it. A stored file answer is read only through
+`FormFileAnswer` (Forms DTO), which every reader — transcript, export, console, `form@2` — shares.
 
 An unclaimed upload is pruned an hour after its link expired (`PruneFormUploadsJob`, hourly, `messaging.system`);
 a deleted form's files go after its commit (`DeleteFormFilesJob`, `messaging.system`); both delete through

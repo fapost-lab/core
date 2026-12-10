@@ -57,6 +57,7 @@ final class TmaFormController extends Controller
             'id'       => $outcome->formId,
             'language' => $outcome->language,
             'fields'   => $outcome->fields,
+            'accept'   => (object) $outcome->accept,
         ]), $pageTexts, $outcome->language);
     }
 

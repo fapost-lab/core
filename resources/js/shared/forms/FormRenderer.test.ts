@@ -53,12 +53,11 @@ describe('FormRenderer file fields', () => {
     ]
 
     it('draws a file field with its limits and no picker when there is no uploader', () => {
-        const wrapper = mount(FormRenderer, { props: { fields: fileFields, answers: { cv: [] }, language: 'en', baseLanguage: 'en', texts: { upload_choose: 'Choose a file' } } })
+        const wrapper = mount(FormRenderer, { props: { fields: fileFields, accept: { cv: ['application/pdf', 'text/plain'] }, answers: { cv: [] }, language: 'en', baseLanguage: 'en', texts: { upload_choose: 'Choose a file' } } })
         const input = wrapper.find('input#form-field-cv')
 
         expect(input.attributes('type')).toBe('file')
-        expect(input.attributes('accept')).toContain('application/pdf')
-        expect(input.attributes('accept')).not.toContain('image/')
+        expect(input.attributes('accept')).toBe('application/pdf,text/plain')
         expect(input.attributes('multiple')).toBeUndefined()
         expect(input.attributes('disabled')).toBeDefined()
         expect(wrapper.text()).toContain('Choose a file')

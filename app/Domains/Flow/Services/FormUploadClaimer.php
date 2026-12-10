@@ -6,6 +6,7 @@ namespace App\Domains\Flow\Services;
 
 use App\Domains\Flow\Exceptions\FormUploadClaimException;
 use App\Domains\Forms\Contracts\FormTextsInterface;
+use App\Domains\Forms\DTOs\FormFileAnswer;
 use App\Domains\Forms\Models\FormUpload;
 use App\Domains\Forms\Models\FormVersion;
 use App\Domains\Forms\Repositories\FormUploadRepository;
@@ -106,13 +107,13 @@ final readonly class FormUploadClaimer
                     continue 2;
                 }
 
-                $list[] = [
-                    'media_file_id' => (string) $file->getKey(),
-                    'name'          => $file->name,
-                    'kind'          => $file->kind->value,
-                    'mime_type'     => $file->blob->mime_type,
-                    'size'          => $file->blob->size,
-                ];
+                $list[] = (new FormFileAnswer(
+                    (string) $file->getKey(),
+                    $file->name,
+                    $file->kind->value,
+                    $file->blob->mime_type,
+                    $file->blob->size,
+                ))->toArray();
                 $named[] = $handle;
             }
 

@@ -18,6 +18,7 @@ const payload: HostedFormPayload = {
     uploadUrl: '/f/upload',
     language: 'en',
     fields: [{ id: 'f_name', type: 'text', label: 'Name', required: true }],
+    accept: {},
     texts: {
         title: 'Sign up',
         submit: 'Send',

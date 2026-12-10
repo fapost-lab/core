@@ -11,6 +11,7 @@ use App\Domains\Conversation\DTO\MessageLogEntry;
 use App\Domains\Flow\DTOs\FormSubmitter;
 use App\Domains\Flow\Models\FlowSession;
 use App\Domains\Forms\Contracts\FormTextsInterface;
+use App\Domains\Forms\DTOs\FormFileAnswer;
 use App\Domains\Forms\Models\FormVersion;
 use App\Domains\Forms\Validation\FormFieldType;
 use App\Domains\Forms\Validation\FormSchemaRules;
@@ -144,14 +145,13 @@ final readonly class FormSubmissionTranscript
      */
     private function fields(FormVersion $version, array $answers, FormTextsInterface $texts): array
     {
-        $raw    = array_values($version->schema['fields'] ?? []);
         $fields = [];
 
-        foreach (FormSchemaRules::fromSchema($version->schema)->fields as $index => $field) {
+        foreach (FormSchemaRules::fromSchema($version->schema)->fields as $field) {
             $value = $answers[$field->id] ?? null;
 
             if (FormFieldType::Select === $field->type && is_string($value)) {
-                $value = $this->optionLabel($raw[$index] ?? null, $value, $texts);
+                $value = $field->optionLabel($value, $texts) ?? $value;
             }
 
             if (FormFieldType::File === $field->type) {
@@ -172,19 +172,7 @@ final readonly class FormSubmissionTranscript
      */
     private function fileValue(mixed $value): array
     {
-        $files = [];
-
-        foreach (is_array($value) ? $value : [] as $descriptor) {
-            if (is_array($descriptor) && is_string($descriptor['media_file_id'] ?? null)) {
-                $files[] = [
-                    'media_file_id' => $descriptor['media_file_id'],
-                    'name'          => is_string($descriptor['name'] ?? null) ? $descriptor['name'] : '',
-                    'size'          => is_int($descriptor['size'] ?? null) ? $descriptor['size'] : 0,
-                ];
-            }
-        }
-
-        return $files;
+        return array_map(static fn (FormFileAnswer $file): array => $file->entryValue(), FormFileAnswer::listFrom($value));
     }
 
     /**
@@ -203,37 +191,11 @@ final readonly class FormSubmissionTranscript
                 continue;
             }
 
-            foreach (is_array($answers[$field->id] ?? null) ? $answers[$field->id] : [] as $descriptor) {
-                if (! is_array($descriptor) || ! is_string($descriptor['media_file_id'] ?? null)) {
-                    continue;
-                }
-
-                $media[] = [
-                    'media_file_id' => $descriptor['media_file_id'],
-                    'kind'          => is_string($descriptor['kind'] ?? null) ? $descriptor['kind'] : 'document',
-                    'mime'          => is_string($descriptor['mime_type'] ?? null) ? $descriptor['mime_type'] : null,
-                    'file_name'     => is_string($descriptor['name'] ?? null) ? $descriptor['name'] : null,
-                    'size'          => is_int($descriptor['size'] ?? null) ? $descriptor['size'] : null,
-                    'status'        => 'ready',
-                ];
+            foreach (FormFileAnswer::listFrom($answers[$field->id] ?? null) as $file) {
+                $media[] = $file->mediaDescriptor();
             }
         }
 
         return $media;
-    }
-
-    private function optionLabel(mixed $field, string $value, FormTextsInterface $texts): string
-    {
-        $options = is_array($field) && is_array($field['options'] ?? null) ? $field['options'] : [];
-
-        foreach ($options as $option) {
-            if (is_array($option) && ($option['value'] ?? null) === $value) {
-                $text = $texts->text($option['label'] ?? null);
-
-                return '' === mb_trim($text) ? $value : $text;
-            }
-        }
-
-        return $value;
     }
 }

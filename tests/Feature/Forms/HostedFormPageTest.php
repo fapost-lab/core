@@ -65,6 +65,7 @@ final class HostedFormPageTest extends FeatureTestCase
             'Internal signup name',
             ['fields' => [
                 ['id' => 'f_name', 'type' => 'text', 'label' => ['en' => 'Name', 'ru' => 'Имя'], 'required' => true],
+                ['id' => 'f_cv', 'type' => 'file', 'label' => ['en' => 'CV'], 'validation' => ['accept' => ['documents']]],
             ]],
         );
 
@@ -93,6 +94,16 @@ final class HostedFormPageTest extends FeatureTestCase
         $this->assertSame('en', $payload['language']);
         $this->assertSame('Name', $payload['fields'][0]['label']);
         $this->assertSame('Send', $payload['texts']['submit']);
+    }
+
+    public function test_a_file_field_carries_the_mime_types_the_server_takes_for_it(): void
+    {
+        $payload = $this->payload($this->open($this->token()));
+
+        $this->assertIsArray($payload['accept']['f_cv']);
+        $this->assertContains('application/pdf', $payload['accept']['f_cv']);
+        $this->assertNotContains('image/png', $payload['accept']['f_cv']);
+        $this->assertSame(['f_cv'], array_keys($payload['accept']));
     }
 
     public function test_the_texts_come_in_the_contacts_language(): void

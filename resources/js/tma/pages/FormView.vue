@@ -142,6 +142,7 @@ onUnmounted(() => {
             <FormRenderer
                 v-model:answers="answers"
                 :fields="definition.fields"
+                :accept="definition.accept"
                 :language="definition.language ?? ''"
                 :base-language="definition.language ?? ''"
                 :select-placeholder="text('select_placeholder')"

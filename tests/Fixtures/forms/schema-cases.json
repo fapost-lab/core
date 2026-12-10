@@ -1,5 +1,6 @@
 {
   "_comment": "Shared by the server (tests/Unit/Domains/Forms/FormSchemaCasesTest.php) and the client (resources/js/shared/forms/schema.test.ts). `fieldTypes` is the field type registry as FormFieldType describes it; every type needs a renderer on the client. Every invalid case is refused by both sides with the same first error at the same place; a case marked serverOnly is one the client cannot check faithfully (a PCRE pattern) and leaves to the server.",
+  "fileTypeGroups": ["images", "documents", "audio", "video"],
   "idPattern": "^(?!-?[0-9]+$)[A-Za-z0-9_-]+$",
   "fieldTypes": [
     {

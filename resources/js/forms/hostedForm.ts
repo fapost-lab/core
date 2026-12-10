@@ -1,4 +1,4 @@
-import type { FormAnswers, FormFieldSchema } from '@shared/forms/schema'
+import type { FormAccept, FormAnswers, FormFieldSchema } from '@shared/forms/schema'
 import { closedReasonOf, HOSTED_REASONS, type ClosedReason } from '@shared/forms/refusal'
 
 /** What became of a submission, by what the server answered (`FormSubmissionResponse`). */
@@ -20,6 +20,8 @@ export interface HostedFormPayload {
     uploadUrl: string
     language: string
     fields: FormFieldSchema[]
+    /** The MIME types each file field takes, by field id. */
+    accept: FormAccept
     /** The page's texts by slot (`FormPageText::slot()`), already in the contact's language. */
     texts: Record<string, string>
 }

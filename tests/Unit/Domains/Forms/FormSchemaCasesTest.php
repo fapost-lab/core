@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Domains\Forms;
 
+use App\Domains\Forms\Enums\FormFileTypeGroup;
 use App\Domains\Forms\Validation\FormField;
 use App\Domains\Forms\Validation\FormFieldConstraint;
 use App\Domains\Forms\Validation\FormFieldType;
@@ -52,6 +53,14 @@ final class FormSchemaCasesTest extends TestCase
                     $type->constraints(),
                 ),
             ], FormFieldType::cases()),
+        );
+    }
+
+    public function test_the_file_type_groups_match_the_fixture(): void
+    {
+        $this->assertSame(
+            self::fixture()['fileTypeGroups'],
+            array_map(static fn (FormFileTypeGroup $group): string => $group->value, FormFileTypeGroup::cases()),
         );
     }
 

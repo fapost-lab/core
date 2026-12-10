@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { DEFAULT_FILE_TYPE_GROUPS, FILE_TYPE_GROUPS } from '../schema'
 import type { FileUploader } from '../upload'
 
 /**
@@ -13,8 +12,8 @@ const props = withDefaults(defineProps<{
     id: string
     /** The field's id in the schema, which the server names the upload by. */
     fieldId: string
-    /** The file type groups the author accepts; none means images and documents. */
-    groups?: string[]
+    /** The MIME types the server takes for this field; they only fill the picker's `accept` hint, the server judges the file by its content. */
+    accept?: string[]
     maxFiles?: number
     maxSizeMb?: number
     /** Sends a file; without one (the editor's preview) nothing can be picked. */
@@ -23,7 +22,7 @@ const props = withDefaults(defineProps<{
     value?: string[]
     /** The page's texts by slot: `upload_choose`, `upload_remove`, `upload_failed`, `upload_too_large`, `upload_too_many`. */
     texts?: Record<string, string>
-}>(), { groups: () => [], value: () => [], texts: () => ({}) })
+}>(), { accept: () => [], value: () => [], texts: () => ({}) })
 
 const emit = defineEmits<{
     'update:value': [value: string[]]
@@ -47,9 +46,7 @@ const input = ref<HTMLInputElement | null>(null)
 let nextKey = 0
 
 const text = (slot: string): string => props.texts[slot] ?? ''
-const accept = computed(() => (props.groups.length > 0 ? props.groups : DEFAULT_FILE_TYPE_GROUPS)
-    .flatMap((group) => FILE_TYPE_GROUPS[group] ?? [])
-    .join(','))
+const acceptHint = computed(() => props.accept.join(','))
 const multiple = computed(() => props.maxFiles === undefined || props.maxFiles > 1)
 const busy = computed(() => entries.value.some((entry) => entry.state === 'uploading'))
 
@@ -132,7 +129,7 @@ function onChange(event: Event): void {
             ref="input"
             type="file"
             class="sr-only"
-            :accept="accept"
+            :accept="acceptHint"
             :multiple="multiple"
             :disabled="uploader === undefined"
             @change="onChange"

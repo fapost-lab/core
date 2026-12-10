@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import cases from '../../../../tests/Fixtures/forms/schema-cases.json'
 import { FIELD_RENDERERS } from './fieldComponents'
-import { acceptsConstraint, schemaErrors, type FieldTypeDescriptor } from './schema'
+import { acceptsConstraint, FILE_TYPE_GROUP_NAMES, schemaErrors, type FieldTypeDescriptor } from './schema'
 
 const types = cases.fieldTypes as FieldTypeDescriptor[]
 
 describe('parity with the server (tests/Fixtures/forms/schema-cases.json)', () => {
     it('has a renderer for every field type the server knows, and no other', () => {
         expect(Object.keys(FIELD_RENDERERS)).toEqual(types.map((type) => type.type))
+    })
+
+    it('names the file type groups the server knows, and no other', () => {
+        expect([...FILE_TYPE_GROUP_NAMES]).toEqual(cases.fileTypeGroups)
     })
 
     it('draws each text input with the input type the server names', () => {

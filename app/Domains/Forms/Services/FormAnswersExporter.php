@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Forms\Services;
 
 use App\Domains\Contact\Models\Contact;
+use App\Domains\Forms\DTOs\FormFileAnswer;
 use App\Domains\Forms\Models\Form;
 use App\Domains\Forms\Models\FormSubmission;
 use App\Domains\Forms\Models\FormVersion;
@@ -158,12 +159,16 @@ final readonly class FormAnswersExporter
 
         if (is_array($answer)) {
             return implode(', ', array_map(
-                static fn (mixed $item): string => match (true) {
-                    is_bool($item)   => $item ? $texts['yes'] : $texts['no'],
-                    is_scalar($item) => (string) $item,
-                    // A file answer lists descriptors: the name only, never a link (signed URLs expire).
-                    is_array($item) && is_string($item['media_file_id'] ?? null) => is_string($item['name'] ?? null) ? $item['name'] : '',
-                    default                                                      => (string) json_encode($item, JSON_UNESCAPED_UNICODE),
+                static function (mixed $item) use ($texts): string {
+                    $file = FormFileAnswer::fromArray($item);
+
+                    return match (true) {
+                        is_bool($item)   => $item ? $texts['yes'] : $texts['no'],
+                        is_scalar($item) => (string) $item,
+                        // A file answer lists descriptors: the name only, never a link (signed URLs expire).
+                        null !== $file => $file->name ?? '',
+                        default        => (string) json_encode($item, JSON_UNESCAPED_UNICODE),
+                    };
                 },
                 array_values($answer),
             ));

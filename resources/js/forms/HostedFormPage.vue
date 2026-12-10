@@ -105,6 +105,7 @@ async function submit(): Promise<void> {
         <FormRenderer
             v-model:answers="answers"
             :fields="payload.fields"
+            :accept="payload.accept"
             :language="payload.language"
             :base-language="payload.language"
             :select-placeholder="text('select_placeholder')"

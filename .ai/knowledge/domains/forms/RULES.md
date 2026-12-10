@@ -107,6 +107,8 @@ reviewed_at: 2026-12-10
 - **A file field is never mapped to a contact attribute.** Validation refuses it (`contact_mapping_file_field`,
   `FormReferenceChecker`, reading only the flow assistant's own forms) and `form@2` skips a file answer at runtime.
   Why: a file a surviving contact's attributes name is kept by the erasure, so it would outlive the contact's other
-  data; a profile field cannot hold a file anyway. Enforced: `FormReferenceValidationTest`, `FormUploadLifecycleTest`.
+  data; a profile field cannot hold a file anyway. Enforced: `FormReferenceValidationTest`, `FormUploadLifecycleTest`,
+  `FormV2NodeHandlerTest` (`test_a_file_answer_mapped_to_a_scalar_target_is_skipped_and_never_written`,
+  `test_a_file_answer_mapped_to_an_array_variable_is_skipped_and_never_written`).
 - **Forms does not depend on Flow, Messaging, Channels or Conversation.** Why: the runtime and the channels read
   forms; a dependency back would tie the storage to the runtime. Enforced: `tests/Architecture/FormsBoundariesTest.php`.
