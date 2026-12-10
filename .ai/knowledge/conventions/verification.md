@@ -5,10 +5,11 @@ status: active
 domains: []
 paths:
   - tools/container-node-bindings.mjs
+  - tests/Feature/DataExport/DataExportTestCase.php
 stages:
   - verify
 summary: Which composer/make commands run the PHPUnit and PHPat suites, and why php artisan test tests/Architecture verifies nothing
-reviewed_at: 2026-12-09
+reviewed_at: 2026-12-10
 ---
 # Verification commands
 
@@ -17,6 +18,11 @@ reviewed_at: 2026-12-09
 - `composer test` runs the PHPUnit suites from `phpunit.xml` in parallel
   (`php artisan test --parallel`, SQLite in memory); plain `php artisan test` runs
   them in one process. Add `--recreate-databases` after changing a migration.
+- Under `--parallel` each process has its own database, but not its own files: `storage/app` is
+  shared, and so is every fixed tenant id's `tenants/<id>/` under it. A test that writes a tenant's
+  files gives itself a directory of its own (`new TenantMediaDisk($root)` bound in `setUp`, as
+  `Tests\Feature\DataExport\DataExportTestCase` does), so another process's tearDown or a sweep of
+  "orphans" never deletes them (the data export tests failed with 404s under `--parallel` before that).
 - The `redis` group (`tests/Feature/Redis`) needs a reachable Redis from `.env`;
   `composer run test:redis` runs only it.
 - `composer run test:arch` runs the PHPat architecture rules through PHPStan

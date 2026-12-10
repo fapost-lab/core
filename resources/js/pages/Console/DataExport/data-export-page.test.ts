@@ -5,17 +5,25 @@ import { defineComponent } from 'vue'
 import Index from './Index.vue'
 import type { ExportState } from './types'
 
-const { page, post, deleteRequest } = vi.hoisted(() => ({
-  page: { props: {} as Record<string, unknown>, url: '/admin/data-export' },
-  post: vi.fn(),
-  deleteRequest: vi.fn(),
-}))
+const { page, post, deleteRequest, usePoll, pollStart, pollStop } = vi.hoisted(() => {
+  const pollStart = vi.fn()
+  const pollStop = vi.fn()
+
+  return {
+    page: { props: {} as Record<string, unknown>, url: '/admin/data-export' },
+    post: vi.fn(),
+    deleteRequest: vi.fn(),
+    usePoll: vi.fn(() => ({ start: pollStart, stop: pollStop })),
+    pollStart,
+    pollStop,
+  }
+})
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   usePage: () => page,
   useForm: () => ({ processing: false, post, delete: deleteRequest }),
-  router: { reload: vi.fn() },
+  usePoll,
   Head: defineComponent({ setup: () => () => null }),
 }))
 
@@ -54,7 +62,7 @@ const translations = {
   },
 }
 
-const urls = { index: '/admin/data-export', status: '/admin/data-export/status', request: '/admin/data-export' }
+const urls = { index: '/admin/data-export', request: '/admin/data-export' }
 
 function state(over: Partial<ExportState>): ExportState {
   return {
@@ -78,7 +86,9 @@ function render(exportState: ExportState | null) {
 beforeEach(() => {
   page.props = { translations, locale: 'en', workspaceDeletionBanner: null }
   post.mockClear()
-  vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ export: null }) })))
+  usePoll.mockClear()
+  pollStart.mockClear()
+  pollStop.mockClear()
 })
 
 describe('the data export page', () => {
@@ -100,6 +110,33 @@ describe('the data export page', () => {
     expect(wrapper.find('[data-test="state-building"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="start"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="retry"]').exists()).toBe(false)
+  })
+
+  it('reloads only the export state while it is built, and not once it is ready', () => {
+    render(state({ status: 'queued', downloadUrl: null, deleteUrl: null }))
+
+    expect(usePoll).toHaveBeenCalledWith(10_000, { only: ['current'] }, { autoStart: false })
+    expect(pollStart).toHaveBeenCalledTimes(1)
+
+    pollStart.mockClear()
+    render(state({}))
+
+    expect(pollStart).not.toHaveBeenCalled()
+  })
+
+  it('stops polling after a fixed time on the page', () => {
+    vi.useFakeTimers()
+
+    try {
+      render(state({ status: 'building', downloadUrl: null, deleteUrl: null }))
+      pollStop.mockClear()
+
+      vi.advanceTimersByTime(2 * 60 * 60 * 1000)
+
+      expect(pollStop).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows the size, the expiry in UTC, who asked, and the download and delete actions when ready', () => {

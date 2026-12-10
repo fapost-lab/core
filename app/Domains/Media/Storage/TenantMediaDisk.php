@@ -28,6 +28,15 @@ final class TenantMediaDisk
     /** Recorded on media_blobs.storage_disk when the tenant's own `media.storage` holds the blob. */
     public const string TENANT_DISK = 'tenant';
 
+    /**
+     * @param  string|null  $localRoot  the root of the local installation disk; `storage/app` when null. Tests that
+     *                                  run in parallel give each test a directory of its own, so one process never
+     *                                  deletes another's files.
+     */
+    public function __construct(private readonly ?string $localRoot = null)
+    {
+    }
+
     public function resolve(TenantInterface $tenant): Filesystem
     {
         return $this->build($this->tenantConfig($tenant) ?? $this->installationConfig());
@@ -80,7 +89,7 @@ final class TenantMediaDisk
         return match ($driver) {
             'local' => Storage::build([
                 'driver'     => 'local',
-                'root'       => storage_path('app'),
+                'root'       => $this->localRoot ?? storage_path('app'),
                 'visibility' => 'private',
                 'throw'      => true,
             ]),

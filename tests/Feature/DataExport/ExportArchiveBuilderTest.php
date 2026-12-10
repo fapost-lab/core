@@ -248,6 +248,26 @@ final class ExportArchiveBuilderTest extends DataExportTestCase
         $this->app->make(ExportArchiveBuilder::class)->build($this->tenant(), (string) Str::uuid(), CarbonImmutable::now());
     }
 
+    public function test_the_ceiling_counts_bytes_not_characters(): void
+    {
+        foreach (range(1, 20) as $i) {
+            Contact::factory()->forTenant(self::TENANT_ID)->create(['external_id' => (string) $i, 'attributes' => ['note' => str_repeat('Привіт, світ! ', 40)]]);
+        }
+
+        // Everything the builder counts: the data files, less the CSV's byte-order mark, which it writes uncounted.
+        $built = $this->app->make(ExportArchiveBuilder::class)->build($this->tenant(), (string) Str::uuid(), CarbonImmutable::now());
+        $files = json_decode($this->unzip($built->zipPath)['manifest.json'], true, 512, JSON_THROW_ON_ERROR)['files'];
+        $bytes = array_sum(array_column($files, 'bytes')) - 3;
+
+        config(['data_export.max_bytes' => $bytes]);
+        $this->app->make(ExportArchiveBuilder::class)->build($this->tenant(), (string) Str::uuid(), CarbonImmutable::now());
+
+        config(['data_export.max_bytes' => $bytes - 1]);
+        $this->expectException(ExportTooLargeException::class);
+
+        $this->app->make(ExportArchiveBuilder::class)->build($this->tenant(), (string) Str::uuid(), CarbonImmutable::now());
+    }
+
     public function test_a_path_in_a_media_name_cannot_escape_the_archive(): void
     {
         $this->assertSame('passwd', ExportArchiveBuilder::safeName('../../etc/passwd'));

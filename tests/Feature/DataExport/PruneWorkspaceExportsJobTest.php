@@ -104,10 +104,10 @@ final class PruneWorkspaceExportsJobTest extends DataExportTestCase
         $freshKey = 'tenants/' . self::TENANT_ID . '/exports/orphan-fresh.zip';
         $this->storeOnInstallationDisk($oldKey, 'x');
         $this->storeOnInstallationDisk($freshKey, 'x');
-        touch(storage_path('app/' . $oldKey), time() - 4 * 3600);
+        touch($this->installationPath($oldKey), time() - 4 * 3600);
 
         $kept = $this->readyExport('referenced', CarbonImmutable::now()->addDay());
-        touch(storage_path('app/' . $kept->path), time() - 10 * 3600);
+        touch($this->installationPath((string) $kept->path), time() - 10 * 3600);
 
         $this->sweep();
 

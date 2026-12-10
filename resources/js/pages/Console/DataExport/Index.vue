@@ -6,7 +6,7 @@ export default { layout: AppShell }
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Head, router, useForm, usePage } from '@inertiajs/vue3'
+import { Head, useForm, usePage, usePoll } from '@inertiajs/vue3'
 import { CircleAlert, Download, LoaderCircle, PackageCheck } from '@lucide/vue'
 import { Button } from '@fapost/ui/components/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@fapost/ui/components/card'
@@ -16,16 +16,18 @@ import { formatBytes, isPolling, phaseOf } from './export-state'
 import type { DataExportPageProps, ExportState } from './types'
 
 /**
- * Exporting the workspace's data: what goes into the archive, asking for one, and its state — building (the page asks
- * the server every 10 seconds), ready (download or delete the file), or failed. Asking and deleting the file work in a
- * stopped workspace as well; the server checks that the person is an administrator on every call.
+ * Exporting the workspace's data: what goes into the archive, asking for one, and its state — building (the page
+ * reloads `current` every 10 seconds, and gives up after two hours on the page, the build's own deadline), ready
+ * (download or delete the file), or failed. Asking and deleting the file work in a stopped workspace as well; the
+ * server checks that the person is an administrator on every call.
  */
 const POLL_MS = 10_000
+const POLL_LIMIT_MS = 2 * 60 * 60 * 1000
 
 const props = defineProps<{
   current: ExportState | null
   ttlDays: number
-  urls: { index: string; status: string; request: string }
+  urls: { index: string; request: string }
 }>()
 
 const page = usePage<DataExportPageProps>()
@@ -55,46 +57,34 @@ function deleteFile(): void {
   }
 }
 
-let timer: ReturnType<typeof setTimeout> | null = null
-
-function stopPolling(): void {
-  if (timer !== null) {
-    clearTimeout(timer)
-    timer = null
-  }
-}
-
-async function poll(): Promise<void> {
-  timer = null
-
-  try {
-    const response = await fetch(props.urls.status, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-    const body = (await response.json()) as { export: ExportState | null }
-
-    if (!isPolling(body.export)) {
-      router.reload({ only: ['current'] })
-
-      return
-    }
-  } catch {
-    // A failed poll is tried again at the next tick.
-  }
-
-  schedule()
-}
-
-function schedule(): void {
-  stopPolling()
-  timer = setTimeout(() => void poll(), POLL_MS)
-}
+// Polling runs only while the export is queued or building, and gives up after a fixed time on the page.
+const poll = usePoll(POLL_MS, { only: ['current'] }, { autoStart: false })
+let pollDeadline: ReturnType<typeof setTimeout> | null = null
+let pollExpired = false
 
 watch(
   () => isPolling(props.current),
-  (polling) => (polling ? schedule() : stopPolling()),
+  (polling) => {
+    if (polling && !pollExpired) {
+      poll.start()
+      pollDeadline ??= setTimeout(() => {
+        pollExpired = true
+        poll.stop()
+      }, POLL_LIMIT_MS)
+    } else {
+      poll.stop()
+    }
+  },
   { immediate: true },
 )
 
-onBeforeUnmount(stopPolling)
+onBeforeUnmount(() => {
+  poll.stop()
+
+  if (pollDeadline !== null) {
+    clearTimeout(pollDeadline)
+  }
+})
 </script>
 
 <template>

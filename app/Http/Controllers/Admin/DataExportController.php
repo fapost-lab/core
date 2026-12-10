@@ -11,7 +11,6 @@ use App\Http\Shell\DataExportPresenter;
 use App\Infrastructure\DataExport\Exceptions\ExportNotDownloadableException;
 use App\Infrastructure\DataExport\WorkspaceExport;
 use App\Infrastructure\DataExport\WorkspaceExports;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -30,11 +29,6 @@ final class DataExportController extends Controller
     public function index(DataExportRequest $request, DataExportPresenter $presenter): Response
     {
         return Inertia::render('Console/DataExport/Index', $presenter->page());
-    }
-
-    public function status(DataExportRequest $request, DataExportPresenter $presenter): JsonResponse
-    {
-        return response()->json(['export' => $presenter->state()]);
     }
 
     public function store(DataExportRequest $request, WorkspaceExports $exports, TenantContextInterface $context): RedirectResponse

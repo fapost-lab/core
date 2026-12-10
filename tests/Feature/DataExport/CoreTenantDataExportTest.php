@@ -69,6 +69,18 @@ final class CoreTenantDataExportTest extends FeatureTestCase
         }
     }
 
+    public function test_an_id_that_is_not_a_uuid_is_unknown_without_a_query(): void
+    {
+        $queries = [];
+
+        DB::listen(static function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+
+        $this->assertNull($this->app->make(TenantDataExportInterface::class)->pageUrl('not-a-uuid'));
+        $this->assertSame([], $queries, 'PostgreSQL refuses a non-UUID on the uuid column instead of finding nothing.');
+    }
+
     public function test_it_asks_nothing_of_the_tenant_schema(): void
     {
         $queries = [];
