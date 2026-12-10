@@ -1,0 +1,150 @@
+# Builds the images of the `staging` branch for the staging stand, and tells the
+# stand to deploy them.
+#
+# The staging branch collects work that is not released yet; the stand
+# (fapost-lab/infra, runbooks/staging.md) runs it so it can be checked before it
+# reaches main. These images are therefore never release images:
+#
+#   ghcr.io/fapost-lab/{core,web,gateway}:staging            the newest build of the branch
+#   ghcr.io/fapost-lab/{core,web,gateway}:staging-<sha>      one build, short commit SHA
+#
+# No version tag and never `latest`: an operator tracking a version or `latest`
+# never receives an untested build. The release path (publish-images.yml) is not
+# touched by this workflow.
+#
+# The deploy itself runs on a self-hosted runner that is registered on the private
+# fapost-lab/infra only, never on this public repository: this workflow sends that
+# repository a `core-staging` repository_dispatch with the tag to deploy. The token
+# (`INFRA_DISPATCH_TOKEN`, Contents: write on fapost-lab/infra) is a secret of the
+# `staging` environment, whose deployment branches are `staging` only, so no
+# workflow on another branch can read it. It is optional: without it the job says
+# so and passes, and the stand is deployed by hand. Secrets are not given to
+# workflows of pull requests from forks, and every job here runs on the staging
+# branch only.
+#
+# Each image is pushed as staging-<sha> first; `staging` moves to the new build
+# only once all three exist, so the three `staging` tags name one commit.
+
+name: Publish staging images
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A newer push to the branch supersedes a build still running: only the newest
+# state of the branch is worth deploying.
+concurrency:
+  group: publish-staging
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  publish:
+    # A manual run on another branch would publish that branch as staging.
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: core
+            dockerfile: docker/Dockerfile
+            context: .
+            target: core
+          - name: web
+            dockerfile: docker/Dockerfile
+            context: .
+            target: web
+          - name: gateway
+            dockerfile: gateway/Dockerfile
+            context: gateway
+            target: ""
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: tag
+        run: echo "tag=staging-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.name }}
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=${{ steps.tag.outputs.tag }}
+
+      # The stand's VM is amd64; one platform keeps the build fast.
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.tag.outputs.tag }}
+          # A scope of its own: the release builds keep their cache.
+          cache-from: type=gha,scope=staging-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=staging-${{ matrix.name }}
+
+  # Moves `staging` to this build once every image of it exists.
+  promote:
+    needs: publish
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.publish.outputs.tag }}
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Tag the build as staging
+        run: |
+          for name in core web gateway; do
+            image="${REGISTRY}/${GITHUB_REPOSITORY_OWNER}/${name}"
+            docker buildx imagetools create -t "${image}:staging" "${image}:${TAG}"
+          done
+
+  notify-infra:
+    needs: [publish, promote]
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions: {}
+    steps:
+      - name: Dispatch core-staging to fapost-lab/infra
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
+          TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::INFRA_DISPATCH_TOKEN is not set; the staging stand was not told about ${TAG}."
+            exit 0
+          fi
+          gh api repos/fapost-lab/infra/dispatches -f event_type=core-staging \
+            -f "client_payload[tag]=${TAG}" -f "client_payload[sha]=${GITHUB_SHA}"
