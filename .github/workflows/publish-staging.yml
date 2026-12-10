@@ -1,5 +1,4 @@
-# Builds the images of the `staging` branch for the staging stand, and tells the
-# stand to deploy them.
+# Builds the images of the `staging` branch for the staging stand.
 #
 # The staging branch collects work that is not released yet; the stand
 # (fapost-lab/infra, runbooks/staging.md) runs it so it can be checked before it
@@ -12,15 +11,10 @@
 # never receives an untested build. The release path (publish-images.yml) is not
 # touched by this workflow.
 #
-# The deploy itself runs on a self-hosted runner that is registered on the private
-# fapost-lab/infra only, never on this public repository: this workflow sends that
-# repository a `core-staging` repository_dispatch with the tag to deploy. The token
-# (`INFRA_DISPATCH_TOKEN`, Contents: write on fapost-lab/infra) is a secret of the
-# `staging` environment, whose deployment branches are `staging` only, so no
-# workflow on another branch can read it. It is optional: without it the job says
-# so and passes, and the stand is deployed by hand. Secrets are not given to
-# workflows of pull requests from forks, and every job here runs on the staging
-# branch only.
+# The stand deploys itself: a webhook of this repository (event `workflow_run`)
+# tells a Worker of fapost-lab/infra that this workflow completed, and the Worker
+# starts the deploy there for the run's commit (runbooks/staging.md in that
+# repository). This workflow holds no key to the stand or to fapost-lab/infra.
 #
 # Each image is pushed as staging-<sha> first; `staging` moves to the new build
 # only once all three exist, so the three `staging` tags name one commit.
@@ -130,21 +124,3 @@ jobs:
             image="${REGISTRY}/${GITHUB_REPOSITORY_OWNER}/${name}"
             docker buildx imagetools create -t "${image}:staging" "${image}:${TAG}"
           done
-
-  notify-infra:
-    needs: [publish, promote]
-    runs-on: ubuntu-latest
-    environment: staging
-    permissions: {}
-    steps:
-      - name: Dispatch core-staging to fapost-lab/infra
-        env:
-          GH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
-          TAG: ${{ needs.publish.outputs.tag }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::INFRA_DISPATCH_TOKEN is not set; the staging stand was not told about ${TAG}."
-            exit 0
-          fi
-          gh api repos/fapost-lab/infra/dispatches -f event_type=core-staging \
-            -f "client_payload[tag]=${TAG}" -f "client_payload[sha]=${GITHUB_SHA}"
