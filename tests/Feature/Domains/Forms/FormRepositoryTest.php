@@ -71,7 +71,7 @@ final class FormRepositoryTest extends FeatureTestCase
     public function test_moving_to_a_group_keeps_the_version_the_snapshots_and_the_update_time(): void
     {
         $assistantId = (string) $this->assistant()->getKey();
-        $groupId     = (string) Str::ulid();
+        $groupId     = (string) Str::uuid();
         $form        = $this->forms->create($assistantId, 'Signup', ['fields' => [['name' => 'email']]]);
         $form->forceFill(['updated_at' => '2026-01-02 03:04:05'])->saveQuietly();
         $updatedAt = $form->fresh()->updated_at?->toIso8601String();
@@ -95,7 +95,7 @@ final class FormRepositoryTest extends FeatureTestCase
     public function test_a_group_is_set_on_creation_and_survives_saving_the_schema(): void
     {
         $assistantId = (string) $this->assistant()->getKey();
-        $groupId     = (string) Str::ulid();
+        $groupId     = (string) Str::uuid();
         $form        = $this->forms->create($assistantId, 'Signup', ['fields' => [['name' => 'email']]], $groupId);
 
         $this->assertSame($groupId, $form->fresh()->content_group_id);
