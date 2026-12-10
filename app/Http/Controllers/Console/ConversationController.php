@@ -457,9 +457,11 @@ final class ConversationController extends Controller
         $files = [];
 
         foreach (FormFileAnswer::listFrom($value) as $file) {
+            $entry = $file->entryValue();
+
             $files[] = [
-                'name' => $file->name ?? '',
-                'size' => $file->size ?? 0,
+                'name' => $entry['name'],
+                'size' => $entry['size'],
                 'url'  => $canDownloadAnswers ? $this->inbox->mediaUrl($file->mediaFileId) : null,
             ];
         }
