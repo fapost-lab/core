@@ -19,6 +19,7 @@ final readonly class WorkspaceDeletionPresenter
     public function __construct(
         private WorkspaceDeletion $deletion,
         private TenantContextInterface $tenants,
+        private DataExportPresenter $exports,
     ) {
     }
 
@@ -26,7 +27,7 @@ final readonly class WorkspaceDeletionPresenter
      * The settings page's section, or null when there is nothing to offer this person: not an admin, or no request
      * scheduled and none may be made.
      *
-     * @return array{slug: string, canRequest: bool, requestUrl: string, cancelUrl: string, scheduled: array{startsAt: string, requestedAt: string, requestedBy: string}|null}|null
+     * @return array{slug: string, canRequest: bool, requestUrl: string, cancelUrl: string, exportUrl: string, hasReadyExport: bool, scheduled: array{startsAt: string, requestedAt: string, requestedBy: string}|null}|null
      */
     public function section(?User $user): ?array
     {
@@ -44,18 +45,20 @@ final readonly class WorkspaceDeletionPresenter
         }
 
         return [
-            'slug'       => $tenant->getSlug(),
-            'canRequest' => $canRequest,
-            'requestUrl' => route('console.admin.tenant-settings.delete', [], false),
-            'cancelUrl'  => route('console.admin.tenant-settings.delete.cancel', [], false),
-            'scheduled'  => null === $scheduled ? null : $this->scheduled($scheduled),
+            'slug'           => $tenant->getSlug(),
+            'canRequest'     => $canRequest,
+            'requestUrl'     => route('console.admin.tenant-settings.delete', [], false),
+            'cancelUrl'      => route('console.admin.tenant-settings.delete.cancel', [], false),
+            'exportUrl'      => route('console.admin.data-export.index', [], false),
+            'hasReadyExport' => $this->exports->hasReadyExport(),
+            'scheduled'      => null === $scheduled ? null : $this->scheduled($scheduled),
         ];
     }
 
     /**
      * The banner for an administrator while a deletion is scheduled; null otherwise.
      *
-     * @return array{startsAt: string, requestedAt: string, requestedBy: string, cancelUrl: string}|null
+     * @return array{startsAt: string, requestedAt: string, requestedBy: string, cancelUrl: string, exportUrl: string}|null
      */
     public function banner(?User $user): ?array
     {
@@ -67,7 +70,11 @@ final readonly class WorkspaceDeletionPresenter
 
         return null === $scheduled
             ? null
-            : [...$this->scheduled($scheduled), 'cancelUrl' => route('console.admin.tenant-settings.delete.cancel', [], false)];
+            : [
+                ...$this->scheduled($scheduled),
+                'cancelUrl' => route('console.admin.tenant-settings.delete.cancel', [], false),
+                'exportUrl' => route('console.admin.data-export.index', [], false),
+            ];
     }
 
     /**

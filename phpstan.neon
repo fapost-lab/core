@@ -10,6 +10,10 @@ services:
 		tags:
 			- phpat.test
 	-
+		class: Tests\Architecture\DataExportBoundariesTest
+		tags:
+			- phpat.test
+	-
 		class: Tests\Architecture\EgressGuardTest
 		tags:
 			- phpat.test

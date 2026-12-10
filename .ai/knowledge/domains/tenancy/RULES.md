@@ -33,7 +33,8 @@ paths:
   - tests/Feature/Staff/CoreOperatorAccessTest.php
   - tests/Feature/Staff/HorizonOperatorAccessTest.php
   - tests/Architecture/OperatorAccessBoundaryTest.php
-reviewed_at: 2026-11-23
+  - "app/Infrastructure/DataExport/**"
+reviewed_at: 2026-12-10
 ---
 # Tenancy rules
 
@@ -287,7 +288,8 @@ broken.
   the default is `AlwaysActiveAccessMode`, bound with `bindIf`. While stopped: unsafe methods on the builder,
   media, mini-app, hosted form submission (`f/submit`) and console routes answer 423 (`RefuseWritesWhenTenantStopped`; the platform support user passes; a
   route with no side effects opts out with `withoutMiddleware`; the only destructive exceptions are requesting and
-  cancelling the workspace's deletion, so a stopped tenant's admins can leave), runtime jobs are dropped or postponed by
+  cancelling the workspace's deletion, so a stopped tenant's admins can leave, and requesting a workspace data export and
+  deleting its archive, so they can take their data first), runtime jobs are dropped or postponed by
   `RespectsTenantAccessMode`, and `flow:sweep-subflow-timeouts`, `flow:sweep-form-timeouts` and `flow:sweep-overdue-automation-runs` skip the tenant. The tenant stays `Active` so
   console commands see it. A postponed job is re-queued as a delayed copy, never `release()`d (a release spends
   an attempt). Fail open: an operator that throws is reported and counts as active (`TenantAccessStates`). A
@@ -298,6 +300,18 @@ broken.
   423 stays the protection. Every queued job in `app/` is either listed as runtime (and gated) or as keeping running. Enforced:
   `StoppedTenantRequestTest`, `StoppedTenantRuntimeTest`, `RespectsTenantAccessModeTest`,
   `RuntimeJobAccessModeTest` (`adr-20261008-access-mode-is-a-mode-not-a-status`).
+
+- **A workspace data export reaches only the tenant's administrators and never carries a secret.** Requested,
+  downloaded and deleted only by someone `TenantAdminDirectoryInterface` names (never the platform support user, an
+  API token or an operator), checked in the requests rather than by a Gate ability; the archive is streamed behind
+  the admin's session, never a signed link, and the Foundation `TenantDataExportInterface::pageUrl()` (Core's
+  `CoreTenantDataExport`, plain `bind`) gives only the page on the tenant's own host. What goes in is
+  `ExportCatalog`'s allow-list by column: a new tenant table, or a new column of an exported table, fails the
+  coverage test until it is classified. The archive lives on the installation's disk under
+  `tenants/{id}/exports/`, so the purge removes it with the tenant; the build uploads, then re-reads the tenant's
+  landlord row and deletes its archive if the tenant is no longer served. Enforced: `ExportCatalogCoverageTest`,
+  `ExportSecretsTest`, `DataExportConsoleTest`, `BuildWorkspaceExportJobTest`, `CoreTenantDecommissionerTest`,
+  `CoreTenantDataExportTest`, `DataExportBoundariesTest` (`adr-20261210-workspace-data-export`).
 
 - **Core's platform-wide settings are read and written only through `PlatformSettings`.** It is the only
   reader and writer of the landlord tables `platform_settings` (a ULID id, a unique key and its json value; no row means the default)

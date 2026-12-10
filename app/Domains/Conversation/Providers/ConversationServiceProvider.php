@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Conversation\Providers;
 
 use App\Domains\Conversation\Contracts\ConversationEraserInterface;
+use App\Domains\Conversation\Contracts\ConversationExportReaderInterface;
 use App\Domains\Conversation\Contracts\ConversationLoggerInterface;
 use App\Domains\Conversation\Contracts\ConversationOwnershipInterface;
 use App\Domains\Conversation\Contracts\ConversationReplyServiceInterface;
@@ -21,6 +22,7 @@ use App\Domains\Conversation\Services\ConversationReplyService;
 use App\Domains\Conversation\Services\OperatorRequests;
 use App\Domains\Conversation\Settings\ConversationSettings;
 use App\Domains\Conversation\Store\Postgres\PostgresConversationEraser;
+use App\Domains\Conversation\Store\Postgres\PostgresConversationExportReader;
 use App\Domains\Conversation\Store\Postgres\PostgresConversationStore;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use App\Domains\Tenancy\Services\PlatformSettingRegistry;
@@ -75,6 +77,16 @@ final class ConversationServiceProvider extends ServiceProvider
 
             return match ($driver) {
                 'postgres' => $app->make(PostgresConversationEraser::class),
+                default    => throw new InvalidArgumentException("Unsupported conversation store driver: {$driver}"),
+            };
+        });
+
+        // The workspace export reads the transcript through the store's driver, never the table.
+        $this->app->scoped(ConversationExportReaderInterface::class, static function (Application $app): ConversationExportReaderInterface {
+            $driver = (string) config('conversation.driver', 'postgres');
+
+            return match ($driver) {
+                'postgres' => $app->make(PostgresConversationExportReader::class),
                 default    => throw new InvalidArgumentException("Unsupported conversation store driver: {$driver}"),
             };
         });

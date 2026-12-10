@@ -24,6 +24,14 @@ final class WorkspaceDeletionMail extends Mailable
 
     public const string CANCELLED = 'cancelled';
 
+    /**
+     * Where the admin may export the workspace's data before the deletion starts; null when none is offered.
+     *
+     * Deliberately not a constructor parameter: a mail queued before this field existed unserializes without it, and
+     * must still render the old way. Set by whoever builds the mail.
+     */
+    public ?string $exportUrl = null;
+
     public function __construct(
         public string $kind,
         public string $recipientName,
@@ -58,6 +66,8 @@ final class WorkspaceDeletionMail extends Mailable
                 'requestedAtLabel' => $this->utc($this->requestedAt),
                 'startsAtLabel'    => $this->utc($this->startsAt),
                 'settingsUrl'      => $this->settingsUrl,
+                // `?? null`: a mail serialized by the previous release has no such property.
+                'exportUrl' => $this->exportUrl ?? null,
             ],
         );
     }

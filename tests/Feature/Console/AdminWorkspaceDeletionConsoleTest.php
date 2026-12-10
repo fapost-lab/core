@@ -81,6 +81,8 @@ final class AdminWorkspaceDeletionConsoleTest extends FeatureTestCase
                 ->where('workspaceDeletion.canRequest', true)
                 ->where('workspaceDeletion.requestUrl', '/admin/tenant-settings/delete')
                 ->where('workspaceDeletion.cancelUrl', '/admin/tenant-settings/delete/cancel')
+                ->where('workspaceDeletion.exportUrl', '/admin/data-export')
+                ->where('workspaceDeletion.hasReadyExport', false)
                 ->where('workspaceDeletion.scheduled', null)
                 ->etc());
     }
@@ -180,7 +182,8 @@ final class AdminWorkspaceDeletionConsoleTest extends FeatureTestCase
         Mail::assertSent(WorkspaceDeletionMail::class, function (WorkspaceDeletionMail $mail) use (&$recipients): bool {
             $recipients[] = $mail->to[0]['address'];
 
-            return WorkspaceDeletionMail::SCHEDULED === $mail->kind;
+            // The scheduled notice points at the export page of the workspace; the cancelled one does not.
+            return WorkspaceDeletionMail::SCHEDULED === $mail->kind && $mail->exportUrl === $this->panelAdminUrl('/admin/data-export');
         });
         sort($recipients);
         $expected = [$asker->email, $other->email];
@@ -195,7 +198,9 @@ final class AdminWorkspaceDeletionConsoleTest extends FeatureTestCase
                 && str_contains($html, 'Ann Asker')
                 && str_contains($html, 'UTC')
                 && str_contains($html, trans('staff.workspace_deletion.scheduled.irreversible'))
-                && str_contains($html, '/admin/tenant-settings');
+                && str_contains($html, '/admin/tenant-settings')
+                && str_contains($html, '/admin/data-export')
+                && str_contains($html, trans('staff.workspace_deletion.scheduled.export_hint'));
         });
     }
 
@@ -249,6 +254,7 @@ final class AdminWorkspaceDeletionConsoleTest extends FeatureTestCase
                 ->where('workspaceDeletionBanner.requestedBy', 'Ann Asker')
                 ->where('workspaceDeletionBanner.startsAt', $request->starts_at->toIso8601ZuluString())
                 ->where('workspaceDeletionBanner.cancelUrl', '/admin/tenant-settings/delete/cancel')
+                ->where('workspaceDeletionBanner.exportUrl', '/admin/data-export')
                 ->where('workspaceDeletion.scheduled.requestedBy', 'Ann Asker')
                 ->etc());
 

@@ -41,6 +41,7 @@ function cancelDeletion(): void {
 
   <div v-if="deletion" role="status" class="bg-danger text-danger-foreground flex flex-wrap items-center justify-center gap-3 px-4 py-2 text-sm" data-test="workspace-deletion-banner">
     <span>{{ interpolate(t.workspace_deletion.banner, { time: formatUtc(deletion.startsAt, page.props.locale), name: deletion.requestedBy }) }}</span>
+    <a :href="deletion.exportUrl" class="underline underline-offset-4" data-test="workspace-deletion-export">{{ t.workspace_deletion.export }}</a>
     <button type="button" class="rounded border border-current px-2.5 py-0.5 text-sm hover:opacity-80" :disabled="cancelling" @click="cancelDeletion">
       {{ cancelling ? t.workspace_deletion.cancelling : t.workspace_deletion.cancel }}
     </button>

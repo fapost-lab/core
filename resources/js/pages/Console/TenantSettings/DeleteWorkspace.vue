@@ -48,10 +48,11 @@ function cancelDeletion(): void {
         <p class="mt-1">{{ t.warning }}</p>
       </div>
 
-      <div>
+      <div class="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" :disabled="cancel.processing" @click="cancelDeletion">
           {{ cancel.processing ? t.cancelling : t.cancel }}
         </Button>
+        <a :href="section.exportUrl" class="text-sm underline underline-offset-4" data-test="export-first">{{ t.export_first }}</a>
       </div>
     </FormSection>
 
@@ -61,6 +62,13 @@ function cancelDeletion(): void {
           <p class="font-semibold">{{ t.warning_title }}</p>
           <p class="mt-1">{{ t.warning }}</p>
           <p class="mt-1">{{ t.delay_notice }}</p>
+          <p v-if="!section.hasReadyExport" class="mt-1" data-test="export-reminder">
+            {{ t.export_reminder }}
+            <a :href="section.exportUrl" class="font-semibold underline underline-offset-4">{{ t.export_first }}</a>
+          </p>
+          <p v-else class="mt-1">
+            <a :href="section.exportUrl" class="font-semibold underline underline-offset-4" data-test="export-first">{{ t.export_first }}</a>
+          </p>
         </div>
 
         <FormField

@@ -11,6 +11,7 @@ use App\Domains\Tenancy\Events\WorkspaceDeletionCancelled;
 use App\Domains\Tenancy\Events\WorkspaceDeletionScheduled;
 use App\Domains\Tenancy\Services\TenantSwitcher;
 use App\Domains\Tenancy\Support\TenantHost;
+use Fapost\Foundation\Tenancy\Contracts\TenantDataExportInterface;
 use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -72,11 +73,12 @@ final class SendWorkspaceDeletionNoticeJob implements ShouldQueue
         }
 
         $settingsUrl = TenantHost::urlFor($tenant, '/admin/tenant-settings');
+        $exportUrl   = WorkspaceDeletionMail::SCHEDULED === $this->kind ? $this->exportPage($tenant->getId()) : null;
 
-        $switcher->runForTenant($tenant, function () use ($resolver, $mailer, $logger, $tenant, $settingsUrl): void {
+        $switcher->runForTenant($tenant, function () use ($resolver, $mailer, $logger, $tenant, $settingsUrl, $exportUrl): void {
             foreach ($resolver->admins() as $admin) {
                 try {
-                    $mailer->to($admin->email)->locale($admin->preferredLocale())->send(new WorkspaceDeletionMail(
+                    $mail = new WorkspaceDeletionMail(
                         kind: $this->kind,
                         recipientName: $admin->name,
                         workspace: $tenant->getSlug(),
@@ -87,7 +89,10 @@ final class SendWorkspaceDeletionNoticeJob implements ShouldQueue
                         cancelledByName: $this->cancelledByName,
                         cancelledByEmail: $this->cancelledByEmail,
                         settingsUrl: $settingsUrl,
-                    ));
+                    );
+                    $mail->exportUrl = $exportUrl;
+
+                    $mailer->to($admin->email)->locale($admin->preferredLocale())->send($mail);
                 } catch (Throwable $exception) {
                     $logger->warning('workspace deletion notice not delivered', [
                         'user_id'   => $admin->getKey(),
@@ -96,5 +101,18 @@ final class SendWorkspaceDeletionNoticeJob implements ShouldQueue
                 }
             }
         });
+    }
+
+    /**
+     * The export page's address, when this installation offers an export for the tenant. A missing binding or a
+     * failing answer means none is offered, never an error: the notice goes out either way.
+     */
+    private function exportPage(string $tenantId): ?string
+    {
+        try {
+            return app(TenantDataExportInterface::class)->pageUrl($tenantId);
+        } catch (Throwable) {
+            return null;
+        }
     }
 }

@@ -15,6 +15,7 @@ description: "Every queue FaPost Core uses, what belongs on each one, and why th
 | `sync.external` | External synchronisations |
 | `messaging.logging` | Conversation capture, written outside the delivery path |
 | `data.erasure` | Erasing a deleted contact's, assistant's or channel's conversations, files and sessions (and an assistant's flows), a batch at a time |
+| `data.export` | Building a workspace's [data export](/using/data-export); one long job per export, on its own connection |
 | `tenancy.decommission` | Removing a tenant completely (see below); one job at a time, on its own connection |
 | `solutions.migrate` | Preparing a Solution's tables in a tenant's schema when the Solution is used before they exist ([Tenant migrations](/extending/solutions#tenant-migrations)) |
 | `solution-jobs.<id>` | One per installed Solution: its own background jobs ([Background jobs](/extending/solutions#background-jobs)) |
@@ -66,7 +67,7 @@ rate limit into tens of thousands of failed jobs, each of which will retry.
 
 ## Which worker takes which
 
-Horizon runs seven supervisors, an eighth while a Solution is installed, and the grouping is the
+Horizon runs eight supervisors, a ninth while a Solution is installed, and the grouping is the
 separation made operational:
 
 | Supervisor | Queues |
@@ -77,8 +78,9 @@ separation made operational:
 | 4 | `messaging.broadcast`, `messaging.system`, `messaging.logging`, `data.erasure` |
 | 5 | `default` |
 | 6 | `tenancy.decommission`, on the `redis-long` connection |
-| 7 | `solutions.migrate`, on the `redis-long` connection, so preparing a Solution never waits behind a removal |
-| 8 | `solution-jobs.<id>` of every installed Solution, on the `redis-long` connection, balanced between them; present only while a Solution is installed, and a new Solution's queue is served after `php artisan horizon:terminate` |
+| 7 | `data.export`, on the `redis-long` connection, one process: an export is built on one worker and never moves |
+| 8 | `solutions.migrate`, on the `redis-long` connection, so preparing a Solution never waits behind a removal |
+| 9 | `solution-jobs.<id>` of every installed Solution, on the `redis-long` connection, balanced between them; present only while a Solution is installed, and a new Solution's queue is served after `php artisan horizon:terminate` |
 
 The first pair is the latency-critical path — a message arriving and the reply
 going out — and it has its own processes so nothing else can crowd it.
@@ -90,6 +92,16 @@ minutes. It runs on `tenancy.decommission`, on the `redis-long` connection: the 
 others, but a `retry_after` (`REDIS_LONG_QUEUE_RETRY_AFTER`, 1800 seconds) above the job's timeout
 (1500 seconds), so a long run is never reserved a second time by another worker. Keep that order if
 you change either value. The job is unique per tenant.
+
+## Building a data export
+
+A [data export](/using/data-export) reads every table of a workspace and copies its media files into one ZIP, on
+one worker, in up to 1500 seconds, also on `redis-long` so it is never reserved twice. The archive is staged in
+`DATA_EXPORT_TMP_PATH` on that worker, which needs about twice the archive's size free: an export larger than
+`DATA_EXPORT_MAX_BYTES` (5 GB by default), or one with no room, fails and says so. The finished archive is stored
+on the installation's media disk under `tenants/{tenant id}/exports/`, is deleted after 7 days by
+`exports:prune`, and goes with the tenant when it is removed. Exports run one at a time; give the `exports`
+supervisor more processes for more.
 
 ## Running the workers
 

@@ -10,7 +10,7 @@ paths:
   - app/Domains/Tenancy/Services/TenantRequestRunner.php
   - app/Domains/Tenancy/Services/CurrentAccessState.php
   - app/Http/Middleware/RefuseWritesWhenTenantStopped.php
-reviewed_at: 2026-10-15
+reviewed_at: 2026-12-10
 ---
 # A tenant's access mode is a computed answer asked per request and per job, not a tenants.status value
 
@@ -104,3 +104,13 @@ its points about the Filament panel (the banner-only `AccessNoticeBanner`, the u
 Filament as an alternative) are historical. The console that replaced the panels runs behind the `admin`
 stack, which includes `RefuseWritesWhenTenantStopped`, so a stopped tenant's writes there answer 423 like
 the builder's, and the notice reaches the console as a prop.
+
+## Amendment 2026-12-10: a stopped tenant may export its data
+
+Task `tenant-data-export` (`adr-20261210-workspace-data-export`). Requesting a workspace data export and deleting the
+ready archive are open to a stopped tenant's administrators (`withoutMiddleware(RefuseWritesWhenTenantStopped)`), like
+requesting and cancelling the workspace's deletion: a tenant that can no longer use the product must still be able to
+take its data before it is removed. The side effect is bounded: one export record, one archive on the installation's
+disk, throttled, one active export per tenant. `BuildWorkspaceExportJob`, `PruneWorkspaceExportsJob` and
+`SendWorkspaceExportNoticeJob` are not gated and are listed as keeping running in `RuntimeJobAccessModeTest`.
+

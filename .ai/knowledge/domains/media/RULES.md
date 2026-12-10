@@ -22,6 +22,7 @@ paths:
   - "app/Http/Requests/Admin/*Media*"
   - "resources/js/pages/Console/Media/**"
   - routes/media-public.php
+  - app/Infrastructure/DataExport/ExportArchiveBuilder.php
 reviewed_at: 2026-12-10
 ---
 # Media rules
@@ -55,7 +56,13 @@ broken.
 own storage — so a later per-blob router and a move command can tell where a blob was written): switching the
   installation disk does not move files, so a populated installation copies `tenants/` first
   (self-hosting docs). Why not per-blob routing yet: owner decision 2026-10-19, demo first; per-tenant
-  storage and blob-routed reads are spec `tenant-own-storage`.
+  storage and blob-routed reads are spec `tenant-own-storage`. One exception reads by `storage_disk`: the workspace
+  data export (`ExportArchiveBuilder::stageMedia`) copies a blob not marked `tenant` from
+  `TenantMediaDisk::installation()` and only lists a `tenant` blob in the manifest, because the export must hold what
+  the installation stores and nothing from the client's own bucket (owner, `packages/fapost-saas#tenant-data-export`
+  gate 2026-12-09; `adr-20261210-workspace-data-export`). A blob marked local whose tenant later set its own bucket is
+  therefore read from the installation's disk by the export, and from the bucket everywhere else. The export's
+  archive itself lives under `tenants/{id}/exports/`, which is never a media `{kind}`.
 - **Hard upload limits are in `UploadFileRequest`** (size and MIME allowlist); per-channel limits
   are advisory warnings only (`ChannelLimitInspector`). A contact's file for a form's file field has its own, stricter
   path: `UploadFormFileRequest` holds the 32 MB request-body ceiling, and `FormUploadLimits` (Forms) the platform's

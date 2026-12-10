@@ -309,6 +309,21 @@ return [
             'timeout'      => 1500,
             'nice'         => 5,
         ],
+        // Building a workspace's data export: one long pass per export, rare, one at a time. Its own connection, whose
+        // `retry_after` is above the timeout; the staging directory is local, so a build never moves between workers.
+        'exports' => [
+            'connection'   => 'redis-long',
+            'queue'        => ['data.export'],
+            'balance'      => 'simple',
+            'minProcesses' => 1,
+            'maxProcesses' => 1,
+            'maxTime'      => 0,
+            'maxJobs'      => 0,
+            'memory'       => 256,
+            'tries'        => 1,
+            'timeout'      => 1500,
+            'nice'         => 10,
+        ],
         'default' => [
             'connection'          => 'redis',
             'queue'               => ['default'],
@@ -359,6 +374,9 @@ return [
             'removal' => [
                 'maxProcesses' => 1,
             ],
+            'exports' => [
+                'maxProcesses' => 1,
+            ],
             'default' => [
                 'maxProcesses'    => 3,
                 'balanceMaxShift' => 1,
@@ -390,6 +408,9 @@ return [
                 'maxProcesses' => 2,
             ],
             'removal' => [
+                'maxProcesses' => 1,
+            ],
+            'exports' => [
                 'maxProcesses' => 1,
             ],
             'default' => [

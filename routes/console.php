@@ -31,5 +31,7 @@ Schedule::command('flow:prune-session-history')->dailyAt('04:45')->withoutOverla
 Schedule::command('flow:prune-versions')->dailyAt('05:00')->withoutOverlapping();
 // A segment that stopped moving (a killed worker, a lost job) is queued again; the lease keeps a live one from doubling.
 Schedule::command('erasures:resume')->everyFifteenMinutes()->withoutOverlapping(10);
+// Expired archives, stalled builds and orphaned files of the workspace exports; runs on the export queue's worker.
+Schedule::command('exports:prune')->hourly()->withoutOverlapping(10);
 Schedule::command('horizon:snapshot')->everyFiveMinutes();
 Schedule::command('tenants:start-deletions')->everyMinute()->withoutOverlapping();

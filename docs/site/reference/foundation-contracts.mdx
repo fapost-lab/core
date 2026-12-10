@@ -134,6 +134,7 @@ DTOs: `UploadContext`, `UploadResult`, `DownloadResult`. Enum: `MediaKind`.
 | `Tenancy\Contracts\TenantRenamerInterface` | Changing a tenant's slug, and so its host. Implemented by Core; a package only calls it |
 | `Tenancy\Contracts\TenantDecommissionerInterface` | Experimental. Removing a tenant completely and for good. Implemented by Core; a package only calls it |
 | `Tenancy\Contracts\TenantSelfDeletionPolicyInterface` | Experimental. Whether a tenant's owner may delete the workspace from its settings. Implemented by an operator package; Core's default answers no |
+| `Tenancy\Contracts\TenantDataExportInterface` | Experimental. The address of the page where a tenant's administrators export the workspace's data. Implemented by Core; a package only links to it |
 | `Tenancy\Contracts\TenantOnboardingInterface` | Experimental. Putting a tenant back into the first-run setup wizard, and asking whether it is pending. Implemented by Core; a package only calls it |
 
 `provision(ProvisionTenant): ProvisionedTenant` creates the tenant record, its database schema,
@@ -249,6 +250,15 @@ irreversibly. No backup or dump is made: ask the owner or the operator to confir
 - Run it from a job that is unique per tenant. Core's own job (`DecommissionTenantJob`) runs on the
   `tenancy.decommission` queue, on a connection whose `retry_after` is above the job's timeout (see
   [Queues](/reference/queues)).
+
+`Tenancy\Contracts\TenantDataExportInterface` (experimental, Foundation 0.53) is implemented by Core.
+
+- `pageUrl(string $tenantId): ?string` is the absolute URL of the [data export](/using/data-export) page on the
+  tenant's own host, or `null` for a tenant Core does not know or no longer serves. It has no side effects, does not
+  start an export and says nothing about whether one exists, so it is cheap to ask once per tenant in a mail run.
+- It never returns the file or a signed download link: the page asks the reader to sign in as an administrator.
+  Put it in a notice to the tenant (a deletion warning, for example), never in operators' mail, and do not store it.
+- Treat a missing interface (Foundation older than 0.53), a missing binding or an exception as "no export offered".
 
 `Tenancy\Contracts\TenantSelfDeletionPolicyInterface` (experimental) is implemented by an operator package.
 

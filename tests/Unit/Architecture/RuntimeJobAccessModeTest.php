@@ -16,11 +16,14 @@ use App\Domains\Staff\Jobs\SendActivationEmailJob;
 use App\Domains\Staff\Jobs\SendLimitNoticeJob;
 use App\Domains\Staff\Jobs\SendStaffNotificationJob;
 use App\Domains\Staff\Jobs\SendWorkspaceDeletionNoticeJob;
+use App\Domains\Staff\Jobs\SendWorkspaceExportNoticeJob;
 use App\Domains\Tenancy\Jobs\DecommissionTenantJob;
 use App\Domains\Tenancy\Queue\RespectsTenantAccessMode;
 use App\Domains\Tenancy\Queue\TenantAccessGatedJob;
 use App\Domains\Tenancy\Services\TenantAccessStates;
 use App\Domains\Webhook\Jobs\IncomingMessageJob;
+use App\Infrastructure\DataExport\Jobs\BuildWorkspaceExportJob;
+use App\Infrastructure\DataExport\Jobs\PruneWorkspaceExportsJob;
 use App\Infrastructure\Erasure\Jobs\EraseOwnerDataJob;
 use App\Infrastructure\Solution\RunsSolutionJob;
 use App\Jobs\Flow\ContinueAfterFlowQuestionJob;
@@ -114,6 +117,10 @@ final class RuntimeJobAccessModeTest extends TestCase
         PrepareSolutionSchemaJob::class,
         // Tells the admins that the workspace's deletion was scheduled or cancelled: about the tenant's own state.
         SendWorkspaceDeletionNoticeJob::class,
+        // A stopped tenant's admins may take their data out: the build, its mail and the sweep of expired archives run.
+        BuildWorkspaceExportJob::class,
+        PruneWorkspaceExportsJob::class,
+        SendWorkspaceExportNoticeJob::class,
     ];
 
     public function test_every_queued_job_is_decided(): void

@@ -37,6 +37,7 @@ use App\Domains\Tenancy\Services\AlwaysActiveAccessMode;
 use App\Domains\Tenancy\Services\ByteQuota;
 use App\Domains\Tenancy\Services\ConfigTenantResolver;
 use App\Domains\Tenancy\Services\CoreBootstrap;
+use App\Domains\Tenancy\Services\CoreTenantDataExport;
 use App\Domains\Tenancy\Services\CurrentAccessState;
 use App\Domains\Tenancy\Services\DomainBootstrapper;
 use App\Domains\Tenancy\Services\HostModeDeploymentCheck;
@@ -81,6 +82,7 @@ use Fapost\Foundation\Settings\Contracts\PlatformSettingsInterface;
 use Fapost\Foundation\Settings\Enums\PlatformSettingType;
 use Fapost\Foundation\Tenancy\Contracts\SupportAccessInterface;
 use Fapost\Foundation\Tenancy\Contracts\TenantAccessModeInterface;
+use Fapost\Foundation\Tenancy\Contracts\TenantDataExportInterface;
 use Fapost\Foundation\Tenancy\Contracts\TenantDecommissionerInterface;
 use Fapost\Foundation\Tenancy\Contracts\TenantDirectoryInterface;
 use Fapost\Foundation\Tenancy\Contracts\TenantProvisionerInterface;
@@ -152,6 +154,8 @@ final class DomainServiceProvider extends ServiceProvider
         $this->app->bind(TenantDecommissionerInterface::class, CoreTenantDecommissioner::class);
         // bindIf: the operator package that lets an owner delete the workspace binds its own answer first. Without
         // one the answer is no, so a self-hosted installation never offers it.
+        // Plain bind: Core is the only implementation of the export page's address; an operator package only reads it.
+        $this->app->bind(TenantDataExportInterface::class, CoreTenantDataExport::class);
         $this->app->bindIf(TenantSelfDeletionPolicyInterface::class, NeverAllowsSelfDeletion::class);
         $this->app->bind(TenantDeletionRequestRepositoryInterface::class, TenantDeletionRequestRepository::class);
         // What Tenancy keeps in the cache per tenant, and what the other domains tag, is forgotten with the tenant.

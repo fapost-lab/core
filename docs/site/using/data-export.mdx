@@ -1,0 +1,63 @@
+---
+title: "Export workspace data"
+sidebarTitle: "Data export"
+description: "Download a copy of all of a FaPost workspace's data as one ZIP archive: contacts, conversations, flows, forms, settings and media files."
+---
+
+An administrator of the workspace can download a copy of its data as one ZIP archive: before
+deleting the workspace, to move to another tool, or to keep a backup. It is under **System →
+Data export** in the admin panel's menu, and the [Delete workspace](/using/tenant-settings#delete-workspace)
+section and its banner link to it.
+
+<Note>
+  Only administrators of the workspace see the page and can download the archive. Other staff
+  users, API tokens and the platform's support access cannot. The export also works while the
+  workspace is stopped (for example, after a trial or subscription ended).
+</Note>
+
+## Exporting
+
+1. Open **Data export** and choose **Export data**. The archive is built in the background; the
+   page shows that it is being prepared.
+2. When it is ready, the administrator who asked gets an email with a link to the page. The email
+   never contains the file or a direct link to it: sign in and download it from the page.
+3. Choose **Download**. The page shows the archive's size and until when it can be downloaded.
+
+A finished archive is kept for **7 days**, then deleted. **Delete file** removes it earlier; after
+that you can export again. Only one export exists at a time: asking again while one is being
+built or is ready shows that one. If the workspace is deleted, its archive goes with it.
+
+The export is not a snapshot of one moment: data changed while it is being built may or may not be
+in it. The archive says when it was started and finished.
+
+## What the archive contains
+
+| Path | Contents |
+|---|---|
+| `manifest.json` | Format version, when it was built, the workspace, every file with its number of rows or bytes, the media summary and what was left out and why |
+| `data/<entity>.jsonl` | One file per kind of record, one JSON object per line ([JSON Lines](https://jsonlines.org)): contacts with their groups, tags and segments; channels; conversations and messages; assistants; flows, their drafts, triggers, sessions, history and logs (as far as retention keeps them); forms and their answers; broadcasts and recipients; staff users, roles and permissions; variables, translations and workspace settings; media folders and file details; the activity log, analytics events and notifications |
+| `data/contacts.csv` | Contacts again, as a spreadsheet for a CRM or a table |
+| `media/<file id>-<name>` | The media files the installation stores for the workspace |
+
+Times are ISO 8601 in UTC. Ids are the ones the workspace uses everywhere, so records refer to
+each other by them.
+
+**Never in the archive:** saved [credentials](/using/credentials) and connected accounts,
+[API tokens](/using/api-tokens), channel tokens and secrets, webhook trigger secrets, passwords,
+sign-in sessions, invitation and password-reset links, the support access log, files in the trash,
+and the tables of installed [Solutions](/using/solutions).
+
+Files kept in the workspace's own storage bucket, when it has one, are not copied (they are
+already yours): the manifest lists them. A file that disappeared while the archive was built is
+listed as missing.
+
+<Warning>
+  Anything people typed into flows, variables or messages is exported as written. If someone put a
+  password or key directly into a flow instead of saving it as a credential, it is in the archive.
+</Warning>
+
+## Limits
+
+One archive holds up to 5 GB of data and files by default; the installation can change this. A
+workspace that is larger, or that the worker has no room for, fails with a message saying so: ask
+whoever runs your installation.

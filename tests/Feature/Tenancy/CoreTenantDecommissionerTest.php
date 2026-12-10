@@ -491,6 +491,8 @@ final class CoreTenantDecommissionerTest extends FeatureTestCase
         $disk = $this->app->make(TenantMediaDisk::class)->installation();
         $disk->put("tenants/{$id}/image/2026-10/ab/blob.jpg", 'bytes');
         $disk->put("tenants/{$id}/document/2026-10/cd/blob.pdf", 'bytes');
+        // A finished workspace export lives under the same prefix, so the media purge takes it with the tenant.
+        $disk->put("tenants/{$id}/exports/01ex-port.zip", 'bytes');
         $this->mediaDirectories[] = storage_path("app/tenants/{$id}");
     }
 
@@ -508,6 +510,7 @@ final class CoreTenantDecommissionerTest extends FeatureTestCase
         $disk = $this->app->make(TenantMediaDisk::class)->installation();
         $this->assertFalse($disk->exists("tenants/{$id}/image/2026-10/ab/blob.jpg"));
         $this->assertFalse($disk->exists("tenants/{$id}/document/2026-10/cd/blob.pdf"));
+        $this->assertFalse($disk->exists("tenants/{$id}/exports/01ex-port.zip"), 'The workspace exports leave with the tenant.');
         $this->assertNotContains($tenant->schema_name, $this->schemas->schemas);
     }
 
@@ -521,6 +524,7 @@ final class CoreTenantDecommissionerTest extends FeatureTestCase
         $this->assertSame(1, DB::connection('landlord')->table('flow_schedule_registry')->where('tenant_id', $id)->count());
         $this->assertSame(1, DB::connection('landlord')->table('support_access_tokens')->where('tenant_id', $id)->count());
         $this->assertTrue($this->app->make(TenantMediaDisk::class)->installation()->exists("tenants/{$id}/image/2026-10/ab/blob.jpg"));
+        $this->assertTrue($this->app->make(TenantMediaDisk::class)->installation()->exists("tenants/{$id}/exports/01ex-port.zip"));
     }
 
     private function channel(Assistant $assistant, string $token, bool $active): Channel

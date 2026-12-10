@@ -682,6 +682,8 @@ final class FlowServiceProvider extends ServiceProvider
             \App\Domains\Flow\Services\FlowFormUsage::class,
         );
         $this->app->bind(NodeUsageStatisticsInterface::class, NodeUsageStatisticsService::class);
+        // The workspace export reads the partitioned log through this port, never the table.
+        $this->app->bind(\App\Domains\Flow\Contracts\FlowLogExportReaderInterface::class, \App\Domains\Flow\Retention\FlowLogExportReader::class);
         $this->app->bind(
             SubflowResumerInterface::class,
             fn ($app): DefaultSubflowResumer => new DefaultSubflowResumer(
