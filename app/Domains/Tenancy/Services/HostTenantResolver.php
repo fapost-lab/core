@@ -20,6 +20,9 @@ use Illuminate\Http\Request;
  * tenant slug fails the same way a missing tenant does: a reserved name is never served
  * as a tenant even if a row exists for it. The order is: reserved name, current slug, former slug; a
  * current slug always wins over a former one.
+ *
+ * Every refusal here is marked as coming from the request host: the client gets a 404 and the
+ * exception is not reported, since anyone can send a request to any subdomain.
  */
 final readonly class HostTenantResolver implements TenantResolverInterface
 {
@@ -35,13 +38,13 @@ final readonly class HostTenantResolver implements TenantResolverInterface
         $host = $this->classifier->classify($request);
 
         if (! $host->isTenant() || null === $host->slug) {
-            throw new TenantNotFoundException("Host [{$request->getHost()}] does not belong to a tenant.");
+            throw TenantNotFoundException::forRequestHost("Host [{$request->getHost()}] does not belong to a tenant.");
         }
 
         $slug = $host->slug;
 
         if ($this->slugPolicy->isReserved($slug)) {
-            throw TenantNotFoundException::forSlug($slug);
+            throw TenantNotFoundException::forRequestHost("Tenant with slug [{$slug}] not found.");
         }
 
         $tenant = $this->tenantRepository->findBySlug($slug);
@@ -55,11 +58,11 @@ final readonly class HostTenantResolver implements TenantResolverInterface
                 throw new TenantSlugMovedException($slug, $moved);
             }
 
-            throw TenantNotFoundException::forSlug($slug);
+            throw TenantNotFoundException::forRequestHost("Tenant with slug [{$slug}] not found.");
         }
 
         if (! $tenant->isActive()) {
-            throw new TenantNotActiveException("Tenant [{$slug}] is not active.");
+            throw TenantNotActiveException::forRequestHost($slug);
         }
 
         return $tenant;

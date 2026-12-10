@@ -36,6 +36,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -186,13 +187,29 @@ return Application::configure(basePath: dirname(__DIR__))
             return redirect()->away(TenantHost::urlFor($exception->tenant, $request->getRequestUri()), 302);
         });
 
-        // In host mode a host that names no servable tenant is "not found" to the client. Only the
-        // response changes: the exception is still reported, so a queued job that loses its tenant
-        // stays visible. In single mode the host names nothing, so a missing tenant is a
-        // misconfiguration and stays a server error.
+        // In host mode a host that names no servable tenant is "not found" to the client. A refusal raised by the
+        // request host is not reported to the error tracker: anyone can send a request to any subdomain (scanners try
+        // www, mail, api), so it says nothing wrong about the installation. It is written to the log instead, so the
+        // attempts stay visible. Any other lost tenant — a queued job, a console command — is still reported. In
+        // single mode the host names nothing, so a missing tenant is a misconfiguration and stays a server error.
+        $exceptions->dontReportWhen(
+            fn (Throwable $exception): bool => ($exception instanceof TenantNotFoundException || $exception instanceof TenantNotActiveException)
+                && $exception->fromRequestHost,
+        );
+
         $exceptions->render(function (TenantNotFoundException|TenantNotActiveException $exception, Request $request) {
             if (TenancyResolutionMode::Host !== TenancyResolutionMode::tryFrom((string) config('tenancy.resolution'))) {
                 return null;
+            }
+
+            if ($exception->fromRequestHost) {
+                Log::info('Request host names no servable tenant.', [
+                    'reason' => $exception->getMessage(),
+                    'host'   => $request->getHost(),
+                    'method' => $request->getMethod(),
+                    'path'   => $request->path(),
+                    'ip'     => $request->ip(),
+                ]);
             }
 
             return app(ExceptionHandler::class)->render($request, new NotFoundHttpException('', $exception));

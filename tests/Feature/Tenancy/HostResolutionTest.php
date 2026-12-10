@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Tenancy;
 
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
+use App\Domains\Tenancy\Exceptions\TenantNotActiveException;
 use App\Domains\Tenancy\Exceptions\TenantNotFoundException;
 use App\Domains\Tenancy\Exceptions\TenantSlugMovedException;
 use Fapost\Foundation\Tenancy\Contracts\TenantRenamerInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Tests\Feature\FeatureTestCase;
 
@@ -213,13 +215,40 @@ final class HostResolutionTest extends FeatureTestCase
             ->assertJsonPath('slug', 'second');
     }
 
-    public function test_unresolvable_tenant_host_is_still_reported(): void
+    public function test_a_host_that_names_no_servable_tenant_is_not_reported(): void
+    {
+        Exceptions::fake();
+        DB::connection('landlord')->table('tenants')->where('slug', 'second')->update(['status' => 'suspended']);
+
+        $this->get("http://ghost.{$this->base}/_probe/tenant")->assertNotFound();
+        $this->get("http://www.{$this->base}/_probe/tenant")->assertNotFound();
+        $this->get("http://second.{$this->base}/_probe/tenant")->assertNotFound();
+
+        Exceptions::assertNothingReported();
+    }
+
+    public function test_a_host_that_names_no_servable_tenant_is_logged(): void
+    {
+        Log::spy();
+
+        $this->get("http://www.{$this->base}/_probe/tenant")->assertNotFound();
+
+        Log::shouldHaveReceived('info')
+            ->once()
+            ->withArgs(fn (string $message, array $context): bool => 'Request host names no servable tenant.' === $message
+                && "www.{$this->base}" === $context['host']
+                && 'GET' === $context['method']);
+    }
+
+    public function test_a_tenant_lost_outside_the_request_host_is_still_reported(): void
     {
         Exceptions::fake();
 
-        $this->get("http://ghost.{$this->base}/_probe/tenant")->assertNotFound();
+        report(TenantNotFoundException::forId('01JZZZZZZZZZZZZZZZZZZZZZZZ'));
+        report(new TenantNotActiveException('Tenant [second] is not active.'));
 
         Exceptions::assertReported(TenantNotFoundException::class);
+        Exceptions::assertReported(TenantNotActiveException::class);
     }
 
     public function test_single_mode_without_a_tenant_slug_stays_a_server_error(): void

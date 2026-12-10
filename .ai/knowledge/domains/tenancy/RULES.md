@@ -61,6 +61,10 @@ broken.
   host while `redirect_until` is ahead and the tenant is Active (`TenantSlugMovedException`,
   rendered before the generic not-found; it is deliberately not a `TenantNotFoundException`
   subclass because Pint's `final_class`); other methods and expired aliases are 404.
+  A refusal raised by the request host (`HostTenantResolver`, `forRequestHost()`, `fromRequestHost`) is
+  logged at `info` and never reported to the error tracker: anyone can send any subdomain, and scanners
+  trying `www`/`mail`/`api` filled it with issues that said nothing about the installation. A tenant lost
+  anywhere else (a queued job, a console command, `single` mode) is still reported.
   Enforced: `RequestHostClassifierTest`, `HostTenantResolverTest`, `HostResolutionTest`,
   `ConsoleHostModeTest::test_the_base_domain_foreign_hosts_and_platform_subdomains_answer_404`,
   `TenantSlugPolicyTest::test_platform_subdomains_are_reserved`.
