@@ -15,7 +15,7 @@ import { Input } from '@fapost/ui/components/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@fapost/ui/components/select'
 import { Textarea } from '@fapost/ui/components/textarea'
 import NewGroupDialog from '../ContentGroups/NewGroupDialog.vue'
-import type { ContentGroupOption } from '../Flows/types'
+import type { ContentGroupOption } from '../ContentGroups/types'
 import type { FlowTemplatesPageProps } from './types'
 
 const props = defineProps<{

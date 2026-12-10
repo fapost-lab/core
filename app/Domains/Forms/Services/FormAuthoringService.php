@@ -19,7 +19,7 @@ use App\Domains\Forms\Repositories\FormUploadRepository;
 use App\Domains\Forms\Validation\FormFieldType;
 use App\Domains\Forms\Validation\FormSchemaRules;
 use App\Domains\Forms\Validation\InvalidFormSchemaException;
-use App\Domains\Grouping\Models\ContentGroup;
+use App\Domains\Grouping\Support\MemberGroupColumn;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -82,9 +82,7 @@ final readonly class FormAuthoringService
     public function query(): Builder
     {
         return $this->forms->queryForAssistant($this->assistantId())->addSelect([
-            'group_name' => ContentGroup::query()
-                ->select('name')
-                ->whereColumn('content_groups.id', 'forms.content_group_id'),
+            MemberGroupColumn::NAME_ALIAS => self::groupColumn()->nameQuery(),
         ]);
     }
 
@@ -97,13 +95,7 @@ final readonly class FormAuthoringService
      */
     public function filterByGroup(Builder $query, string $groupId): bool
     {
-        if (!Str::isUuid($groupId)) {
-            return false;
-        }
-
-        $query->where('forms.content_group_id', $groupId);
-
-        return true;
+        return self::groupColumn()->filter($query, $groupId);
     }
 
     /**
@@ -114,13 +106,7 @@ final readonly class FormAuthoringService
      */
     public function orderByGroup(Builder $query): void
     {
-        // A form whose group is gone (the column has no foreign key) counts as having none. An explicit CASE: where
-        // NULLs sort differs between Postgres and SQLite.
-        $exists = 'EXISTS (SELECT 1 FROM content_groups WHERE content_groups.id = forms.content_group_id)';
-
-        $query->orderByRaw("CASE WHEN {$exists} THEN 0 ELSE 1 END")
-            ->orderBy('group_name')
-            ->orderByRaw("CASE WHEN {$exists} THEN forms.content_group_id END");
+        self::groupColumn()->orderByGroup($query);
     }
 
     /**
@@ -262,6 +248,11 @@ final readonly class FormAuthoringService
         if ([] !== $mediaFileIds) {
             DeleteFormFilesJob::dispatch((string) $form->tenant_id, $mediaFileIds);
         }
+    }
+
+    private static function groupColumn(): MemberGroupColumn
+    {
+        return new MemberGroupColumn('forms.content_group_id');
     }
 
     private function record(AuditAction $action, Form $form, ?AuditChanges $changes = null): void

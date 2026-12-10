@@ -11,7 +11,8 @@ import { Switch } from '@fapost/ui/components/switch'
 import { Textarea } from '@fapost/ui/components/textarea'
 import NewGroupDialog from '../ContentGroups/NewGroupDialog.vue'
 import { engineToSend, offersEngineChoice } from './expressionEngine'
-import type { ContentGroupOption, FlowsPageProps } from './types'
+import type { ContentGroupOption } from '../ContentGroups/types'
+import type { FlowsPageProps } from './types'
 
 /** The fields of a flow, shared by the create and the edit screen. The server validates; its errors show under the fields. */
 const props = defineProps<{

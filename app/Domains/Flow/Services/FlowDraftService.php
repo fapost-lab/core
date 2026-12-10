@@ -27,7 +27,7 @@ use App\Domains\Flow\Models\FlowTriggerState;
 use App\Domains\Flow\Schedule\ScheduleRegistrySync;
 use App\Domains\Flow\Templates\TemplateUsageFinder;
 use App\Domains\Flow\Templates\TemplateUsageRepository;
-use App\Domains\Grouping\Models\ContentGroup;
+use App\Domains\Grouping\Support\MemberGroupColumn;
 use App\Domains\Tenancy\Contracts\TenantContextInterface;
 use Fapost\Foundation\Quota\Contracts\RecordQuotaInterface;
 use Fapost\Foundation\Quota\Exceptions\RecordLimitReachedException;
@@ -100,9 +100,7 @@ final readonly class FlowDraftService
                     ->selectRaw('MAX(version)')
                     ->whereColumn('flow_id', 'flow_drafts.flow_id')
                     ->where('is_active', true),
-                'group_name' => ContentGroup::query()
-                    ->select('name')
-                    ->whereColumn('content_groups.id', 'flow_drafts.content_group_id'),
+                MemberGroupColumn::NAME_ALIAS => self::groupColumn()->nameQuery(),
                 // 1 when a live trigger of the flow is paused by the run rate breaker, null otherwise. A message trigger
                 // never asks admission: a pause left on a trigger a publish turned into one is not shown.
                 'has_paused_trigger' => FlowTriggerState::query()
@@ -166,13 +164,7 @@ final readonly class FlowDraftService
      */
     public function filterByGroup(Builder $query, string $groupId): bool
     {
-        if (! Str::isUuid($groupId)) {
-            return false;
-        }
-
-        $query->where('flow_drafts.content_group_id', $groupId);
-
-        return true;
+        return self::groupColumn()->filter($query, $groupId);
     }
 
     /**
@@ -201,13 +193,7 @@ final readonly class FlowDraftService
      */
     public function orderByGroup(Builder $query): void
     {
-        // A flow whose group is gone (the column has no foreign key) counts as having none. An explicit CASE: where
-        // NULLs sort differs between Postgres and SQLite.
-        $exists = 'EXISTS (SELECT 1 FROM content_groups WHERE content_groups.id = flow_drafts.content_group_id)';
-
-        $query->orderByRaw("CASE WHEN {$exists} THEN 0 ELSE 1 END")
-            ->orderBy('group_name')
-            ->orderByRaw("CASE WHEN {$exists} THEN flow_drafts.content_group_id END");
+        self::groupColumn()->orderByGroup($query);
     }
 
     /**
@@ -407,6 +393,11 @@ final readonly class FlowDraftService
         }
 
         return $result;
+    }
+
+    private static function groupColumn(): MemberGroupColumn
+    {
+        return new MemberGroupColumn('flow_drafts.content_group_id');
     }
 
     /**

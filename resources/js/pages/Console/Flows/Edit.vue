@@ -8,7 +8,8 @@ export default { layout: AppShell }
 import { computed } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import FlowForm from './Form.vue'
-import type { ContentGroupOption, FlowsPageProps } from './types'
+import type { ContentGroupOption } from '../ContentGroups/types'
+import type { FlowsPageProps } from './types'
 
 defineProps<{
   flow: { id: string; name: string; groupId: string | null; description: string | null; isPublic: boolean; loggingEnabled: boolean; expressionEngine: string }
