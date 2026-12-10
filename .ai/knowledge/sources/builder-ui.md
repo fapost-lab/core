@@ -8,8 +8,8 @@ paths:
   - "resources/js/builder/**"
 source: docs/site/extending/builder-ui.mdx
 summary: "How an extension gets builder UI: config schema first, overrides only when needed"
-source_hash: 262948938e4bf9960b57424b733fbb879f5d3152
-reviewed_at: 2026-10-14
+source_hash: 013333a8c0c865dc55aef6b4bd8d77cce1a96347
+reviewed_at: 2026-12-10
 ---
 # Builder UI extensions
 

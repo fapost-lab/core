@@ -8,8 +8,8 @@ paths:
   - "app/Domains/Channels/**"
 source: docs/site/extending/channel-drivers.mdx
 summary: The channel driver contract and what an integration must provide
-source_hash: 61dc5a32b593bb505cf03a2571af712715b3fc3e
-reviewed_at: 2026-11-30
+source_hash: 338754cf2131695c62f63286951e4309198c7e25
+reviewed_at: 2026-12-10
 ---
 # Channel drivers
 

@@ -11,8 +11,8 @@ paths:
   - app/Domains/Flow/Services/PublishFlowService.php
 source: docs/reference/specs/flow-engine/06-validation.md
 summary: What validates a flow at save, validate and publish time, and what each layer returns
-source_hash: 4d37fc32f5b7d270a7de48a6dd81f4fa759a173f
-reviewed_at: 2026-11-27
+source_hash: f3d10e2a142f4c3b6865c7068c97f6a07562e247
+reviewed_at: 2026-12-10
 ---
 # Flow validation
 

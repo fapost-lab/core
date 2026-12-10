@@ -9,8 +9,8 @@ paths:
   - tests/Architecture/HandlerVersionContractTest.php
 source: docs/site/extending/flow-nodes/versioning.mdx
 summary: Versioning a node handler after a breaking change
-source_hash: 0a709a1699d3d7c1eeb150d3c67e7464bf988054
-reviewed_at: 2026-10-05
+source_hash: ed17926338c4efac50822ef42d59f0bc3fca4a1a
+reviewed_at: 2026-12-10
 ---
 # Versioning and compatibility
 

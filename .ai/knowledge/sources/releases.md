@@ -8,8 +8,8 @@ paths:
   - .github/workflows/release-tag.yml
 source: docs/site/contributing/releases.mdx
 summary: Versioning in 0.x, image tags, hotfix and pre-release procedure
-source_hash: 8df73163bbb2db0d0fe3ec394f61b850a9b2fda1
-reviewed_at: 2026-11-27
+source_hash: d075bbd9e2e89d631ff048000a9a23c621f032e4
+reviewed_at: 2026-12-10
 ---
 # Releases and versioning
 

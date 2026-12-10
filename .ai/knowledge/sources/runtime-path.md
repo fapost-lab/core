@@ -9,8 +9,8 @@ paths:
   - "app/Domains/Flow/Concurrency/**"
 source: docs/site/contributing/runtime.mdx
 summary: End-to-end runtime path from webhook to reply and the concurrency layers along it
-source_hash: ce1e70b8c9c297166c3a14dd44f4a0906125300a
-reviewed_at: 2026-10-05
+source_hash: 7e9144ecada5f7d52e99868b57ba59af476a4fd5
+reviewed_at: 2026-12-10
 ---
 # Runtime architecture
 

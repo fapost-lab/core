@@ -6,7 +6,8 @@ domains: []
 paths: []
 source: docs/site/contributing/commits.mdx
 summary: "Conventional Commits: types, scopes, breaking-change footer and reverts"
-source_hash: af16edb7176f3cf91e07e0f46cdc5726725ed18d
+source_hash: 8608c2396f483bd240cc82d5b1042b18674af6d5
+reviewed_at: 2026-12-10
 ---
 # Commit messages
 

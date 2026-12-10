@@ -8,8 +8,8 @@ paths:
   - "app/Domains/Staff/**"
 source: docs/platform/architecture/platform/03-staff-users.md
 summary: Staff users, roles and permissions schema and deactivation semantics
-source_hash: 2f410f5a2f4e4ede4d5d11c904ded9d763648707
-reviewed_at: 2026-10-14
+source_hash: 281c6ba3dd3713cde3e7697836aeb2d6dedd537d
+reviewed_at: 2026-12-10
 ---
 # 03 — Staff Users
 
