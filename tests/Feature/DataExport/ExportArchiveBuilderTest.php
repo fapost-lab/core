@@ -204,7 +204,7 @@ final class ExportArchiveBuilderTest extends DataExportTestCase
                 'node_id'      => 'n' . $i,
                 'node_type'    => 'send_message',
                 'node_version' => 1,
-                'status'       => 'ok',
+                'status'       => 'executed',
                 'resolved'     => json_encode(['k' => $i]),
                 'created_at'   => CarbonImmutable::now()->toDateTimeString(),
             ]);

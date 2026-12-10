@@ -378,6 +378,8 @@ final class AdminWorkspaceDeletionConsoleTest extends FeatureTestCase
 
     private function panelAdminUrl(string $path): string
     {
-        return 'http://' . $this->slug() . '.' . config('tenancy.base_domain') . $path;
+        $port = parse_url((string) config('app.url'), PHP_URL_PORT);
+
+        return 'http://' . $this->slug() . '.' . config('tenancy.base_domain') . (is_int($port) ? ':' . $port : '') . $path;
     }
 }

@@ -48,8 +48,12 @@ final class CoreTenantDataExportTest extends FeatureTestCase
 
         $url = $this->app->make(TenantDataExportInterface::class)->pageUrl(self::TENANT_ID);
 
-        $this->assertSame('http://' . $slug . '.' . config('tenancy.base_domain') . '/admin/data-export', $url);
-        $this->assertSame('http://second.' . config('tenancy.base_domain') . '/admin/data-export', $this->app->make(TenantDataExportInterface::class)->pageUrl('00000000-0000-0000-0000-000000000002'));
+        // The scheme and port come from APP_URL (CI runs with a port), the host from the tenant.
+        $port = parse_url((string) config('app.url'), PHP_URL_PORT);
+        $port = is_int($port) ? ':' . $port : '';
+
+        $this->assertSame('http://' . $slug . '.' . config('tenancy.base_domain') . $port . '/admin/data-export', $url);
+        $this->assertSame('http://second.' . config('tenancy.base_domain') . $port . '/admin/data-export', $this->app->make(TenantDataExportInterface::class)->pageUrl('00000000-0000-0000-0000-000000000002'));
     }
 
     public function test_it_is_null_for_a_tenant_that_is_unknown_pending_or_not_active(): void
