@@ -23,7 +23,9 @@ paths:
   - app/Http/Controllers/Admin/RoleController.php
   - "app/Http/Requests/Admin/**"
   - "database/migrations/tenant/*builder_mode*"
-reviewed_at: 2026-11-23
+  - "app/Http/Controllers/Console/Auth/**"
+  - "resources/js/pages/Auth/**"
+reviewed_at: 2026-12-11
 ---
 # Staff
 
@@ -57,6 +59,9 @@ API tokens, their `api-token` guard and stack, and their screen.
   `api-tokens:notify-expiring` (daily, `Services/ApiTokenExpiryNotifier.php`).
 - Activation: `/activate` routes (`routes/web.php`), `Services/ActivationTokenService.php`,
   `Jobs/SendActivationEmailJob.php`.
+- Password reset: `admin/forgot-password` and `admin/reset-password/{token}` in the sign-in group of
+  `routes/inertia.php` (`Console/Auth/{ForgotPassword,ResetPassword}Controller`), `Services/PasswordResetService.php`,
+  `Jobs/SendPasswordResetEmailJob.php`, pages `resources/js/pages/Auth/{ForgotPassword,ResetPassword}.vue`.
 - Notifications: `Jobs/SendStaffNotificationJob.php` (queue `messaging.system`), the staff
   notifier registry (`StaffNotifierInterface::send(User, StaffMessage)` — text and an optional link), the bell's
   `Services/StaffNotificationInbox.php`, and its live channel in `Live/` (announced by

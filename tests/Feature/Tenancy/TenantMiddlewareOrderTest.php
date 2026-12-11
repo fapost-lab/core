@@ -30,7 +30,7 @@ final class TenantMiddlewareOrderTest extends FeatureTestCase
 
     public function test_panel_logins_enter_the_tenant_before_the_session_starts(): void
     {
-        foreach (['console.auth.login', 'console.auth.assistant-login'] as $name) {
+        foreach (['console.auth.login', 'console.auth.assistant-login', 'console.auth.password.request', 'console.auth.password.email', 'console.auth.password.reset', 'console.auth.password.update'] as $name) {
             $stack = $this->stackFor($name);
 
             $tenant = array_search(TenancyMiddleware::class, $stack, true);

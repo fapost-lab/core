@@ -28,7 +28,10 @@ final class LoginController extends Controller
             return Inertia::location($this->home());
         }
 
-        return Inertia::render('Auth/Login', ['action' => route('console.auth.login.attempt')]);
+        return Inertia::render('Auth/Login', [
+            'action'    => route('console.auth.login.attempt'),
+            'forgotUrl' => route('console.auth.password.request'),
+        ]);
     }
 
     public function store(Request $request, ConsoleLoginService $login): SymfonyResponse
