@@ -8,11 +8,13 @@ Work happens on a branch and reaches `main` through a pull request.
 
 ## Branches
 
-`main` is the only long-lived branch. Nothing is pushed to it directly, and it
-is expected to be releasable at every commit. There is no `develop` branch and
-no permanent feature branches. Branch protection is switched on wherever the
-hosting plan allows it; where it is not, the rule holds by convention and a
-direct push to `main` is treated as a mistake to be reverted, not a shortcut.
+There are two long-lived branches. `main` is expected to be releasable at every
+commit; `staging` collects changes that are merged but not yet checked, and
+every merge into it is deployed to a staging installation. Nothing is pushed to
+either directly. There are no permanent feature branches. Branch protection is
+switched on wherever the hosting plan allows it; where it is not, the rule
+holds by convention and a direct push is treated as a mistake to be reverted,
+not a shortcut.
 
 Every change starts from the current `main` on a short-lived branch named after
 what it is:
@@ -30,6 +32,13 @@ for days, not weeks: rebase it on `main` if it falls behind, and split work that
 grows past a single reviewable change into several pull requests rather than one
 large branch. Behaviour that is not ready to be seen ships behind a feature flag,
 not on a branch that waits.
+
+A change travels in two pull requests of the same branch. The first targets
+`staging`; once it is merged, the change is tried on the staging installation.
+When it holds up, a second pull request brings the branch into `main`. The
+branch is always cut from `main`, never from `staging`, so a change that fails
+on staging never drags into `main` the work of another one. `staging` itself is
+never merged into `main`.
 
 Commit messages and pull request titles follow one format, described in
 [Commit messages](/contributing/commits). The title matters more than the
