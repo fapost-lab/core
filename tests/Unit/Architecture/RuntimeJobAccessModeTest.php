@@ -14,6 +14,7 @@ use App\Domains\Forms\Jobs\DeleteFormFilesJob;
 use App\Domains\Forms\Jobs\PruneFormUploadsJob;
 use App\Domains\Staff\Jobs\SendActivationEmailJob;
 use App\Domains\Staff\Jobs\SendLimitNoticeJob;
+use App\Domains\Staff\Jobs\SendPasswordResetEmailJob;
 use App\Domains\Staff\Jobs\SendStaffNotificationJob;
 use App\Domains\Staff\Jobs\SendWorkspaceDeletionNoticeJob;
 use App\Domains\Staff\Jobs\SendWorkspaceExportNoticeJob;
@@ -107,6 +108,8 @@ final class RuntimeJobAccessModeTest extends TestCase
         FetchConversationMediaJob::class,
         SyncChannelWebhookJob::class,
         SendActivationEmailJob::class,
+        // A staff user of a stopped tenant may still sign in, so the link to reset a forgotten password is still sent.
+        SendPasswordResetEmailJob::class,
         SendLimitNoticeJob::class,
         CleanupSoftDeletedMediaJob::class,
         // Removes uploads no submission claimed: media cleanup, like the soft-deleted media sweep.

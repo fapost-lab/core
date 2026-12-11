@@ -134,9 +134,13 @@ final class ConsolePasswordResetTest extends FeatureTestCase
     {
         Mail::fake();
         $user = $this->user(['is_active' => false]);
+        // A key in the column's own format (a uuid on PostgreSQL) that no longer names anyone.
+        $gone    = $this->user();
+        $goneKey = (string) $gone->getKey();
+        $gone->delete();
 
         $this->runJob(new SendPasswordResetEmailJob('00000000-0000-0000-0000-000000000001', (string) $user->getKey(), 'https://example.test/reset/abc', 'en'));
-        $this->runJob(new SendPasswordResetEmailJob('00000000-0000-0000-0000-000000000001', '01JMISSING000000000000000000', 'https://example.test/reset/abc', 'en'));
+        $this->runJob(new SendPasswordResetEmailJob('00000000-0000-0000-0000-000000000001', $goneKey, 'https://example.test/reset/abc', 'en'));
 
         Mail::assertNothingSent();
     }
