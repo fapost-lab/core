@@ -281,9 +281,9 @@ flaws fixed on 21 October 2026.
 
 ## Extension packages and Foundation
 
-Core now requires `fapost/foundation` ^0.49. A Solution, connector or operator package
+Core now requires `fapost/foundation` ^0.53 (0.25 required ^0.49). A Solution, connector or operator package
 installed next to it (`fapost/saas` included) must accept that version, or Composer will not
-install the upgrade. Two changes on the way can reach a package's code:
+install the upgrade. These changes on the way can reach a package's code:
 
 - A flow run may now have no contact (schedule, webhook, API and event starts). A node that declares
   `none` or `any` through Foundation's `DeclaresContextRequirementInterface` then gets `null` for
@@ -297,6 +297,11 @@ install the upgrade. Two changes on the way can reach a package's code:
   its manifest (see [Solutions](/extending/solutions#tenant-migrations)).
 - A Solution's console UI built for a kit, Vue or Inertia outside the range Core ships is no longer
   served: staff see a page asking for an update, and the Solutions screen marks it *Needs an update*.
+- Flow groups are now content groups, shared by flows, templates and forms: the console routes
+  `console.flow-groups.*` are `console.content-groups.*` (addresses `assistant/{assistant}/content-groups`), the
+  tenant table `flow_groups` is `content_groups` and `flow_drafts.flow_group_id` is `content_group_id`, and Core's
+  `Permission::ManageFlowGroups` case is `ManageContentGroups`. The stored permission value `manage_flow_groups` is
+  kept, so roles and API token abilities need nothing. See [Groups](/using/groups).
 
 ## Host-mode installs: sessions are now checked
 
@@ -347,6 +352,63 @@ The scheduler runs seven more tasks (`flow:fire-scheduled-triggers`, `flow:rebui
 every minute. `flow:prune-automation-runs` deletes finished automation runs after 7 days (succeeded)
 or 30 days (all others) unless the [platform settings](/self-hosting/platform-settings) say otherwise.
 
+## The `exports` supervisor and the `data.erasure` queue
+
+Horizon gains `exports`, one process on `redis-long` serving `data.export`, which builds a workspace's
+[data export](/using/data-export). Its worker stages an archive in `DATA_EXPORT_TMP_PATH` (default
+`storage/app/export-tmp`) and needs free disk there of about twice the largest archive, `DATA_EXPORT_MAX_BYTES`
+(default 5 GB). The `low` supervisor also takes the new `data.erasure` queue, and the Horizon master may use
+128 MB instead of 64. All of it starts with the `horizon:terminate` every upgrade ends with. See
+[Queues](/reference/queues#building-a-data-export).
+
+## Scheduled tasks for forms, erasure, exports and retention
+
+The scheduler runs seven more tasks:
+
+- every minute: `flow:sweep-form-timeouts`;
+- every 15 minutes: `erasures:resume`;
+- hourly: `exports:prune` and the sweep of form uploads no submission claimed;
+- daily: `conversations:create-partition` (02:45), `flow:prune-session-history` (04:45) and `flow:prune-versions`
+  (05:00).
+
+`exports:prune` deletes data export archives after 7 days, and the upload sweep deletes unclaimed form files once
+their link is over. `flow:prune-session-history` and `flow:prune-versions` delete nothing until the
+[platform settings](/self-hosting/platform-settings) `flow.session_history.retention_days` and
+`flow.versions.keep_last` are set above `0`, their default.
+
+## Deleting a contact, assistant or channel erases its data
+
+Deleting an assistant or a channel used to leave its conversations, files and sessions behind; it now erases them
+for good, in the background on `data.erasure`, and contacts can now be deleted too
+([Contacts](/using/contacts#deleting-a-contact), [Assistants](/using/assistants)). Tell the staff who may delete
+them that it cannot be undone.
+
+Data that deletions made before the upgrade left behind stays until you remove it. `php artisan
+erasures:sweep-orphans` counts it per tenant and changes nothing; `--execute` erases it and cannot be undone, so
+back up the database and the file storage first. See [Artisan commands](/reference/artisan-commands).
+
+## Flow groups are now groups
+
+Flow groups became groups that hold flows, flow templates and forms. Existing groups and their flows are kept (the
+migration renames the table). Their screen moved from `assistant/{id}/flow-groups` to
+`assistant/{id}/content-groups`; the old address answers 404, so update bookmarks. The migration renames a table
+and a column, so 0.25 code does not run on a migrated database: going back means restoring the backup. See
+[Groups](/using/groups).
+
+## nginx resolves PHP-FPM per request
+
+The `web` image's nginx now resolves the `app` service through Docker's DNS on each request (`resolver
+127.0.0.11`), so recreating `app` alone no longer leaves every request answering 502 until `web` restarts. Nothing
+to do with the bundled images. If you copied `docker/nginx/default.conf` to a host without Docker, point
+`fastcgi_pass` at your PHP-FPM socket and drop the `resolver` and `set $php_upstream` lines; see
+[Bare metal](/self-hosting/bare-metal#7-web-server).
+
+## Password reset sends mail
+
+Staff can now reset a forgotten console password from the sign-in page ([Users](/using/users#forgotten-passwords)).
+The link goes by email through the `messaging.system` queue, with the same `MAIL_*` settings as invitations; with
+`MAIL_MAILER=log` nobody receives it. The data export's "archive ready" notice is an email too.
+
 ## New permissions and custom roles
 
 The upgrade adds permissions and grants them to the built-in roles only:
@@ -355,6 +417,7 @@ The upgrade adds permissions and grants them to the built-in roles only:
 |---|---|
 | **Manage automations**, **Use credentials**, **View run payloads**, **Re-run failed automation runs** | Admin, Content manager |
 | **Manage credentials**, **Manage API tokens**, **Start flow runs through the API**, **View the activity log** | Admin |
+| **Manage forms** (0.26) | Admin, Content manager |
 
 A custom role gets none of them, and some things it could do before now need one: publishing a change
 to a schedule, webhook, API or event trigger, and switching on a flow that has one, needs
