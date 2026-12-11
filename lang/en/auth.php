@@ -36,12 +36,15 @@ return [
     ],
     'password_reset' => [
         'request' => [
-            'title'       => 'Reset password',
-            'heading'     => 'Forgot your password?',
-            'description' => 'Enter your email address and we will send you a link to choose a new password.',
-            'email'       => 'Email address',
-            'submit'      => 'Send the link',
-            'back'        => 'Back to sign in',
+            'title'        => 'Reset password',
+            'heading'      => 'Forgot your password?',
+            'description'  => 'Enter your email address and we will send you a link to choose a new password.',
+            'email'        => 'Email address',
+            'submit'       => 'Send the link',
+            'back'         => 'Back to sign in',
+            'sent_heading' => 'Check your email',
+            'sent_hint'    => 'No email? Check the spam folder, or send the link again.',
+            'resend'       => 'Send the link again',
         ],
         'sent'  => 'If an account with this email exists, we have sent a link to reset the password.',
         'reset' => [
