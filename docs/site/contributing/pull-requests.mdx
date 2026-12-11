@@ -34,8 +34,11 @@ large branch. Behaviour that is not ready to be seen ships behind a feature flag
 not on a branch that waits.
 
 A change travels in two pull requests of the same branch. The first targets
-`staging`; once it is merged, the change is tried on the staging installation.
-When it holds up, a second pull request brings the branch into `main`. The
+`staging` and is merged with a merge commit, not squashed, so that the
+branch's own commits are on `staging` and the promotion can tell the tested
+work from anything else; once it is merged, the change is tried on the staging
+installation. When it holds up, a second pull request brings the branch into
+`main`, squash-merged like every change there. The
 branch is always cut from `main`, never from `staging`, so a change that fails
 on staging never drags into `main` the work of another one. `staging` itself is
 never merged into `main`.

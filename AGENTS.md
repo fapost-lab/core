@@ -35,9 +35,10 @@ to the code.
 
 - `main` and `staging` are the long-lived branches. Work happens on short-lived branches (`feat/`, `fix/`,
   `chore/`, `docs/`, `refactor/`, or Jig's `task/`) cut from `main`. Its pull request goes into `staging`
-  first, which deploys it to the staging stand; it reaches `main` through a squash-merged pull request
-  only once it was checked there and promoted (`jig task promote`, on the owner's "prepare for prod").
-  Releases are `v*` tags on `main`.
+  first (merged with a merge commit, never squashed), which deploys it to the staging stand; it reaches
+  `main` through a squash-merged pull request only once it was checked there and promoted
+  (`jig task promote`, on the owner's "prepare for prod"; a change entirely under `.ai/` is promoted
+  at once). Releases are `v*` tags on `main`.
 - Commit messages and pull request titles use Conventional Commits:
   `type(scope): subject`. Full rules: https://docs.fapost.in/contributing/commits
 - Do not commit or push unless explicitly asked to.
