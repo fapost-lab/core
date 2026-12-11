@@ -62,6 +62,21 @@ everyone else only roles below their own, and roles out of their reach stay as
 they are. Nobody changes their own roles. Changing roles takes effect on
 the person's next request; they do not need to sign in again.
 
+## Forgotten passwords
+
+**Forgot password?** on the sign-in page asks for the email and sends a link to
+choose a new password. The link works once and for 60 minutes; asking again
+within a minute sends nothing new. The page answers the same whether or not the
+address has an account, so it cannot be used to find out who works here. Only an
+account that can sign in gets a link: an invitation that was not accepted yet
+uses its activation link, and a deactivated account gets nothing. After the
+reset the person signs in with the new password, and every other session of the
+account is signed out.
+
+The email is written in the language the person chose in the console, or else in
+the language of the page where they asked. Like every email, it needs the queue
+worker running.
+
 ## Platform support
 
 When the platform's support team helps you, they enter your tenant as one shared

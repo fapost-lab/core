@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Architecture;
 
+use App\Http\Controllers\Console\Auth\ForgotPasswordController;
 use App\Http\Controllers\Console\Auth\LoginController;
 use App\Http\Controllers\Console\Auth\LogoutController;
+use App\Http\Controllers\Console\Auth\ResetPasswordController;
 use App\Http\Controllers\Console\LocaleController;
 use FilesystemIterator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -28,8 +30,8 @@ use ReflectionNamedType;
  *
  * Limits: a check inside a method the action calls is not seen (put it in the action, or in the FormRequest);
  * a comment or a string that spells the call satisfies the scan; the scan reads only the controller files under
- * `app/Http/Controllers/Console` and `app/Http/Controllers/Admin`. The sign-in and sign-out controllers are exempt:
- * they act for a visitor who has no abilities yet. So is the language switch, which stores the user's own interface
+ * `app/Http/Controllers/Console` and `app/Http/Controllers/Admin`. The sign-in, sign-out and password reset
+ * controllers are exempt: they act for a visitor who has no abilities yet. So is the language switch, which stores the user's own interface
  * language and touches no record.
  */
 final class ConsoleAuthorizationTest extends TestCase
@@ -42,6 +44,9 @@ final class ConsoleAuthorizationTest extends TestCase
     private const array EXEMPT = [
         LoginController::class,
         LogoutController::class,
+        // Password reset acts for a visitor who cannot sign in: they have no abilities, the emailed token is the proof.
+        ForgotPasswordController::class,
+        ResetPasswordController::class,
         // Sets the signed-in user's own interface language: a browser preference, not a record.
         LocaleController::class,
     ];

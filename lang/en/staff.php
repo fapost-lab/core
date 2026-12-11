@@ -383,4 +383,13 @@ return [
             'nothing_lost' => 'Nothing was deleted and the workspace goes on as before.',
         ],
     ],
+
+    'password_reset' => [
+        'subject'  => 'Reset your :app password',
+        'greeting' => 'Hello :name',
+        'body'     => 'We received a request to reset the password of your account. Use the button below to choose a new one.',
+        'button'   => 'Choose a new password',
+        'expires'  => 'The link works once and expires in :minutes minutes.',
+        'ignore'   => 'If you did not ask for this, ignore this email: your password stays the same.',
+    ],
 ];
