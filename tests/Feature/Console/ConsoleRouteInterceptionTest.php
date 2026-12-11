@@ -24,8 +24,10 @@ use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Console\ApplicationRailController;
 use App\Http\Controllers\Console\AssistantHomeController;
 use App\Http\Controllers\Console\AssistantSettingsController;
+use App\Http\Controllers\Console\Auth\ForgotPasswordController;
 use App\Http\Controllers\Console\Auth\LoginController;
 use App\Http\Controllers\Console\Auth\LogoutController;
+use App\Http\Controllers\Console\Auth\ResetPasswordController;
 use App\Http\Controllers\Console\BroadcastController;
 use App\Http\Controllers\Console\ChannelController;
 use App\Http\Controllers\Console\ContactController;
@@ -274,6 +276,10 @@ final class ConsoleRouteInterceptionTest extends FeatureTestCase
     {
         $this->assertSame(LoginController::class . '@store', $this->route('console.auth.login.attempt')->getActionName());
         $this->assertSame(LogoutController::class, $this->route('console.auth.logout')->getActionName());
+        $this->assertSame(ForgotPasswordController::class . '@show', $this->route('console.auth.password.request')->getActionName());
+        $this->assertSame(ForgotPasswordController::class . '@store', $this->route('console.auth.password.email')->getActionName());
+        $this->assertSame(ResetPasswordController::class . '@show', $this->route('console.auth.password.reset')->getActionName());
+        $this->assertSame(ResetPasswordController::class . '@store', $this->route('console.auth.password.update')->getActionName());
         $this->assertSame(LocaleController::class, $this->route('console.locale.update')->getActionName());
 
         foreach ([

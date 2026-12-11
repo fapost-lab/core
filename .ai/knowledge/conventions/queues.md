@@ -11,7 +11,7 @@ paths:
   - "app/Domains/Messaging/**"
   - "app/Domains/Forms/Jobs/**"
 summary: Queues are split by purpose (flow.execution, messaging.*, scheduled.triggers, sync.external); rate limits and backpressure are preventive, not reactive.
-reviewed_at: 2026-12-10
+reviewed_at: 2026-12-11
 ---
 # Messaging and queues
 
@@ -63,6 +63,8 @@ Queue assignment by purpose, as it exists in the codebase today:
   `app/Jobs/Flow/SendOneTimeCodeJob.php` (the encrypted one-time code of an `auth_request` node),
   `app/Domains/Staff/Jobs/SendStaffNotificationJob.php`,
   `app/Domains/Staff/Jobs/SendLimitNoticeJob.php`,
+  `app/Domains/Staff/Jobs/SendPasswordResetEmailJob.php` (the console's password reset link; the link is built in the
+  request, the job only sends),
   `app/Domains/Staff/Jobs/SendWorkspaceExportNoticeJob.php` (a workspace data export is ready or failed; keeps running
   while the tenant is stopped),
   `app/Jobs/Flow/NotifyTriggerPausedJob.php` (a trigger the run rate breaker paused),

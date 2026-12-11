@@ -34,8 +34,10 @@ use App\Http\Controllers\Admin\WorkspaceDeletionController as AdminWorkspaceDele
 use App\Http\Controllers\Console\ApplicationRailController;
 use App\Http\Controllers\Console\AssistantHomeController;
 use App\Http\Controllers\Console\AssistantSettingsController;
+use App\Http\Controllers\Console\Auth\ForgotPasswordController;
 use App\Http\Controllers\Console\Auth\LoginController;
 use App\Http\Controllers\Console\Auth\LogoutController;
+use App\Http\Controllers\Console\Auth\ResetPasswordController;
 use App\Http\Controllers\Console\BroadcastController;
 use App\Http\Controllers\Console\BroadcastReportController;
 use App\Http\Controllers\Console\ChannelController;
@@ -85,6 +87,14 @@ Route::domain(TenantHost::panelDomain())->group(function (): void {
     Route::middleware(['web', 'tenant', ForgetInvalidAuthenticatedSession::class, SetConsoleRootView::class])->group(function (): void {
         Route::get('admin/login', [LoginController::class, 'show'])->name('console.auth.login');
         Route::post('admin/login', [LoginController::class, 'store'])->name('console.auth.login.attempt');
+
+        // Password reset is for visitors who are not signed in either; the route throttles are the hard backstop, the
+        // service's own per-client limit answers first with a readable message. Each has a counter of its own (the key prefix).
+        Route::get('admin/forgot-password', [ForgotPasswordController::class, 'show'])->name('console.auth.password.request');
+        Route::post('admin/forgot-password', [ForgotPasswordController::class, 'store'])->middleware('throttle:20,1,password-reset-request')->name('console.auth.password.email');
+        Route::get('admin/reset-password/{token}', [ResetPasswordController::class, 'show'])->middleware('throttle:30,1,password-reset-page')->name('console.auth.password.reset');
+        Route::post('admin/reset-password', [ResetPasswordController::class, 'store'])->middleware('throttle:20,1,password-reset')->name('console.auth.password.update');
+
         Route::get('assistant/login', [LoginController::class, 'assistant'])->name('console.auth.assistant-login');
         Route::post('console/logout', LogoutController::class)->name('console.auth.logout');
     });

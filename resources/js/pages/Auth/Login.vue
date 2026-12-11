@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm, usePage } from '@inertiajs/vue3'
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import { computed } from 'vue'
 import { Button } from '@fapost/ui/components/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@fapost/ui/components/card'
@@ -16,13 +16,16 @@ interface AuthTranslations {
     password: string
     remember: string
     submit: string
+    forgot: string
   }
 }
 
-const props = defineProps<{ action: string }>()
+const props = defineProps<{ action: string; forgotUrl: string }>()
 
 const page = usePage<{ translations: { auth: AuthTranslations } }>()
 const t = computed(() => page.props.translations.auth.login)
+// Inertia flash data, not a prop: it is not kept in the history, so Back does not bring the message back.
+const status = computed(() => (page.flash as { success?: string } | undefined)?.success ?? null)
 
 const form = useForm({
   email: '',
@@ -48,6 +51,8 @@ function submit(): void {
       </CardHeader>
       <CardContent>
         <form class="flex flex-col gap-4" @submit.prevent="submit">
+          <p v-if="status" class="text-sm" role="status">{{ status }}</p>
+
           <div class="flex flex-col gap-2">
             <Label for="email">{{ t.email }}</Label>
             <Input
@@ -63,7 +68,10 @@ function submit(): void {
           </div>
 
           <div class="flex flex-col gap-2">
-            <Label for="password">{{ t.password }}</Label>
+            <div class="flex items-center justify-between gap-2">
+              <Label for="password">{{ t.password }}</Label>
+              <Link :href="forgotUrl" class="text-muted-foreground text-sm underline-offset-4 hover:underline">{{ t.forgot }}</Link>
+            </div>
             <Input
               id="password"
               v-model="form.password"

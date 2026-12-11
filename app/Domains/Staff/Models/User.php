@@ -188,11 +188,16 @@ final class User extends Authenticatable implements HasLocalePreference
 
     /**
      * The language of this person's notifications and mail, which a worker cannot read from a session.
-     * Set when they pick a language or sign in; the platform default until then.
+     * Set when they pick a language or sign in; until then `$fallback` when given (the language of the page that caused
+     * the mail), else the platform default.
      */
-    public function preferredLocale(): string
+    public function preferredLocale(?string $fallback = null): string
     {
-        return is_string($this->locale) && '' !== $this->locale ? $this->locale : (string) config('app.locale');
+        if (is_string($this->locale) && '' !== $this->locale) {
+            return $this->locale;
+        }
+
+        return null !== $fallback && '' !== $fallback ? $fallback : (string) config('app.locale');
     }
 
     public function isAdmin(): bool

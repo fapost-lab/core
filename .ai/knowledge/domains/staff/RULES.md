@@ -16,7 +16,9 @@ paths:
   - app/Http/Controllers/Admin/UserController.php
   - app/Http/Controllers/Admin/RoleController.php
   - "app/Http/Requests/Admin/**"
-reviewed_at: 2026-12-09
+  - "app/Http/Controllers/Console/Auth/**"
+  - "resources/js/pages/Auth/**"
+reviewed_at: 2026-12-11
 ---
 # Staff rules
 
@@ -123,6 +125,17 @@ broken.
   IP, every attempt counted; one failure message for an unknown email, a wrong password and an
   account that may not sign in, padded by a `Timebox`; the `Attempting`, `Failed` and `Login` events
   (the SaaS shell listens to `Login`). Enforced: `ConsoleLoginTest`.
+- **A password reset never tells whether an email has an account** (`PasswordResetService`, on Laravel's `users`
+  broker, tokens in the tenant's `password_reset_tokens`, 60 minutes). Asking for a link always gets the same answer;
+  the broker's status is dropped and its own timebox pads both calls (no second timebox). Only an account that may use
+  the console resets: a pending, suspended or deactivated account and the platform support user get no mail and their
+  token is deleted, and the job checks again before sending. A wrong email, a wrong or expired token and a refused
+  account are one error. The page the link opens does not check the token (a check on a visit would be an oracle); the
+  POST does. 5 requests and 5 resets a minute per IP with the sign-in's throttled text, named route throttles behind
+  them. The link is built in the request (`UrlGenerator`), never by `TenantHost::urlFor()` in the worker: in `single`
+  mode that is `APP_URL`, which may be the base domain where the panel routes do not exist. A reset does not sign in;
+  `AuthenticateSession` ends other sessions and the remember token is rotated. Not audited (no guest `AuditAction`).
+  Enforced: `ConsolePasswordResetTest`, `PasswordResetHostModeTest`.
 
 ## Rules
 
