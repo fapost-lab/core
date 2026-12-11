@@ -176,7 +176,8 @@ ever fires.
 
 Point the document root at `public/` and pass `.php` to PHP-FPM. The nginx server
 block in [`docker/nginx/default.conf`](https://github.com/fapost-lab/core/blob/main/docker/nginx/default.conf) is a
-working reference — adjust `fastcgi_pass` to your socket.
+working reference — point `fastcgi_pass` at your PHP-FPM socket and drop the
+`resolver` and `set $php_upstream` lines, which only serve Docker's DNS.
 
 Terminate TLS here or in front. Whatever does it **must forward request bodies
 unmodified**: webhook signatures are computed over the exact bytes the provider
