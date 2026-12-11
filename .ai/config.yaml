@@ -9,6 +9,11 @@ adapters: [claude, codex]
 git.base_branch: main                 # merge target for ancestry checks
 git.branch_per_task: true             # `jig task start` creates and checks out a branch
 git.branch_template: task/{id}        # {id} is the task id; validated by git itself
+# A task's pull request goes into `staging` first: a merge there deploys it to the staging stand
+# (fapost-lab/infra, runbooks/staging.md). It reaches main only when the owner says "prepare for
+# prod" and `jig task promote` opens its pull request into main.
+git.flow: staging
+git.staging_branch: staging
 forge: auto                           # auto | github | gitlab | none
 
 # A worktree is finished by `make worktree-setup` (tools/worktree-setup): it installs the
