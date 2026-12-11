@@ -6,10 +6,13 @@ short version of the rules that govern how code moves through the repository.
 
 ## Branches
 
-- `main` is the only long-lived branch. Nothing is pushed to it directly; it is
-  releasable at every commit. There is no `develop`.
+- `main` and `staging` are the long-lived branches. Nothing is pushed to either
+  directly; `main` is releasable at every commit.
 - Every change starts from `main` on a short-lived branch:
   `feat/…`, `fix/…`, `chore/…`, `docs/…`, `refactor/…`.
+- Its pull request goes into `staging` first, which runs on the staging stand.
+  Once it has been checked there, a second pull request of the same branch
+  brings it into `main`.
 - Keep a branch to days, not weeks. Rebase on `main` if it falls behind; split
   work that outgrows one reviewable change into several pull requests.
 
