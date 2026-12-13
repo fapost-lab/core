@@ -49,7 +49,7 @@ final class SendPasswordResetEmailJob implements ShouldQueue, ShouldBeEncrypted
         $switcher->runForTenant($tenant, function () use ($mailer): void {
             $user = User::query()->find($this->userId);
 
-            if (! $user instanceof User || ! $user->canAccessConsole() || $user->isPlatformSupport()) {
+            if (! $user instanceof User || ! $user->mayResetPassword()) {
                 return;
             }
 
