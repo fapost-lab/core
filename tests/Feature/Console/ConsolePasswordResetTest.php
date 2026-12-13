@@ -130,6 +130,29 @@ final class ConsolePasswordResetTest extends FeatureTestCase
         Mail::assertSent(PasswordResetMail::class, fn (PasswordResetMail $mail): bool => $mail->hasTo($user->email) && 'https://example.test/reset/abc' === $mail->resetUrl);
     }
 
+    public function test_the_link_is_queued_in_the_language_of_the_page_it_was_asked_from(): void
+    {
+        Queue::fake();
+        $user = $this->user();
+
+        $this->post($this->panelUrl('/admin/forgot-password?lang=ru'), ['email' => $user->email])->assertSessionHasNoErrors();
+
+        Queue::assertPushed(SendPasswordResetEmailJob::class, fn (SendPasswordResetEmailJob $job): bool => 'ru' === $job->locale);
+    }
+
+    public function test_the_mail_is_written_in_the_account_language_before_the_page_language(): void
+    {
+        Mail::fake();
+        $withLocale    = $this->user(['locale' => 'uk']);
+        $withoutLocale = $this->user();
+
+        $this->runJob(new SendPasswordResetEmailJob('00000000-0000-0000-0000-000000000001', (string) $withLocale->getKey(), 'https://example.test/reset/abc', 'ru'));
+        $this->runJob(new SendPasswordResetEmailJob('00000000-0000-0000-0000-000000000001', (string) $withoutLocale->getKey(), 'https://example.test/reset/abc', 'ru'));
+
+        Mail::assertSent(PasswordResetMail::class, fn (PasswordResetMail $mail): bool => $mail->hasTo($withLocale->email) && 'uk' === $mail->locale);
+        Mail::assertSent(PasswordResetMail::class, fn (PasswordResetMail $mail): bool => $mail->hasTo($withoutLocale->email) && 'ru' === $mail->locale);
+    }
+
     public function test_the_job_sends_nothing_when_the_account_may_no_longer_sign_in(): void
     {
         Mail::fake();
