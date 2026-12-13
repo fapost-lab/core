@@ -43456,13 +43456,31 @@ var ProfileRun = class {
     });
   }
   /**
-   * `<cmd...> 2>/dev/null`, a question the profile asks a tool rather than a check (`git rev-parse`): its exit code and stdout,
-   * the stderr dropped. Started as `run` starts a check's tool — on the run's PATH, in the project — and never fails: a tool that
-   * cannot be started answers 127, as a shell does.
+   * `<cmd...> 2>/dev/null`, a question the profile asks one of the project's own tools rather than a check (`cargo metadata`,
+   * `go list`): its exit code and stdout, the stderr dropped. Started where the checks run — on the run's PATH, in the project, and
+   * under an environment behind its prefix, as `run` starts a check's tool — and never fails: a tool that cannot be started answers
+   * 127, as a shell does. A question about the checkout itself (git) is not for `ask`: it goes to `git()`.
    */
   async ask(argv) {
     try {
       const r = await this.start(argv, "separate");
+      return { code: r.code, stdout: r.stdout.toString("utf8") };
+    } catch {
+      return { code: 127, stdout: "" };
+    }
+  }
+  /**
+   * `git <args...> 2>/dev/null`: a question about the checkout itself, answered on this machine, in the checkout, whatever the
+   * environment: its exit code and stdout, the stderr dropped. Never behind the environment's prefix and with no run token: a linked
+   * worktree's `.git` names an absolute path on the host that a container does not have, and the changed-file list and the base the
+   * run narrows to live on the host too; 0.51.2 (`jp_files` and the profiles' own git calls) ran git bare, here. Like `ask`, it
+   * never fails: a git that cannot be started answers 127. Started in the core's form, `git -c core.fsmonitor=false -C <root>`
+   * (core/exec.ts `git`), on the run's PATH. A tool of the project (cargo, go, a test runner) is not asked here: it goes through
+   * `ask`, where the project runs.
+   */
+  async git(args) {
+    try {
+      const r = await runCheckTool("git", ["-c", "core.fsmonitor=false", "-C", this.host.root, ...args], { cwd: this.host.root, baseEnv: this.host.env, env: {}, mode: "separate", tmpDir: this.host.tmpDir });
       return { code: r.code, stdout: r.stdout.toString("utf8") };
     } catch {
       return { code: 127, stdout: "" };
@@ -43557,8 +43575,8 @@ var ProfileRun = class {
    * skips `.git`, `node_modules`, `vendor`, `.venv`, `venv`, `target`, `build` and `.dart_tool` at any depth.
    */
   async files() {
-    if ((await this.ask(["git", "rev-parse", "--is-inside-work-tree"])).code === 0) {
-      const listed = await this.ask(["git", "ls-files", "-co", "--exclude-standard"]);
+    if ((await this.git(["rev-parse", "--is-inside-work-tree"])).code === 0) {
+      const listed = await this.git(["ls-files", "-co", "--exclude-standard"]);
       return listed.stdout.split("\n").filter((f) => f !== "" && isFile4(this.at(f)));
     }
     const prune = [".git", "node_modules", "vendor", ".venv", "venv", "target", "build", ".dart_tool"];
@@ -43869,7 +43887,7 @@ var generic = /* @__PURE__ */ __name(async (input2, host) => {
     p.plan("repository", "skip", "this fallback profile verifies nothing about the code");
     return p.exit(0);
   }
-  if ((await p.ask(["git", "rev-parse", "--show-toplevel"])).code !== 0) {
+  if ((await p.git(["rev-parse", "--show-toplevel"])).code !== 0) {
     p.fail("repository", "not a git repository");
     return p.end();
   }
@@ -45378,8 +45396,8 @@ var shell = /* @__PURE__ */ __name(async (input2, host) => {
   const allScripts = /* @__PURE__ */ __name(async () => {
     if (allScriptsMemo !== void 0) return allScriptsMemo;
     const out4 = [];
-    if ((await p.ask(["git", "rev-parse", "--is-inside-work-tree"])).code === 0) {
-      const r = await p.ask(["git", "ls-files", "-co", "--exclude-standard"]);
+    if ((await p.git(["rev-parse", "--is-inside-work-tree"])).code === 0) {
+      const r = await p.git(["ls-files", "-co", "--exclude-standard"]);
       for (const f of r.stdout.split("\n")) {
         if (f === "" || !isFile4(at(f))) continue;
         if (isScript(f)) out4.push(f);
@@ -45402,11 +45420,11 @@ var shell = /* @__PURE__ */ __name(async (input2, host) => {
   const changedScripts = /* @__PURE__ */ __name(() => changedFiles2.filter((f) => f !== "" && isFile4(at(f)) && isScript(f)), "changedScripts");
   const changedFunctions = /* @__PURE__ */ __name(async (f) => {
     const base2 = input2.scope?.base !== void 0 && input2.scope.base !== "" ? input2.scope.base : "HEAD";
-    if ((await p.ask(["git", "cat-file", "-e", `${base2}:${f}`])).code !== 0) return ["ALL"];
+    if ((await p.git(["cat-file", "-e", `${base2}:${f}`])).code !== 0) return ["ALL"];
     const newSpans = fnSpans(readText4(at(f)) ?? "");
-    const shown3 = await p.ask(["git", "show", `${base2}:${f}`]);
+    const shown3 = await p.git(["show", `${base2}:${f}`]);
     const oldSpans = shown3.code === 0 ? fnSpans(shown3.stdout) : [];
-    const diff = await p.ask(["git", "diff", "-U0", "--no-color", "--no-ext-diff", base2, "--", f]);
+    const diff = await p.git(["diff", "-U0", "--no-color", "--no-ext-diff", base2, "--", f]);
     let hits;
     if (diff.code !== 0) {
       hits = ["ALL"];

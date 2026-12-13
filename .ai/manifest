@@ -1,5 +1,5 @@
 # jig manifest. Do not edit by hand; maintained by `jig init` and `jig upgrade`.
-jig.version: 0.51.2+4bda83f
+jig.version: 0.51.2+ea75145
 jig.source: /Users/bpartner/Projects/bpai.worktrees/trial-source
 jig.mode: copy
 installed_at: 2026-12-13
@@ -17,7 +17,7 @@ e4bc86fa075a7e17b2f8c05813c4bf1b9c258072 .ai/profiles/generic/profile.yaml
 5011209cea56938e04cfbca8d2f5bd34e3ed15ad .ai/scripts/jig-session-end-hook
 9485119c4cf212b80974998135330bf632b3e755 .ai/scripts/jig-session-hook
 fa84518ef6732b72a94ec6aa9fe32938a656e454 .ai/scripts/jig.cmd
-e118d109dff487995b26980264ded84d6bad4dd4 .ai/scripts/jig.mjs
+f2f4eab4525e01ee5e667c5b48366bf255507491 .ai/scripts/jig.mjs
 7c5d28561ef4cc2f3bc784e8a6fc9a5e28d06d50 .ai/scripts/lib/globalskill.sh
 32887c2477330834406bf257600d9209f1e24dd2 .ai/scripts/lib/profile.sh
 53bc3092a45c390824cd9eb7c039bb9effe09f5d .ai/scripts/lib/version.sh
