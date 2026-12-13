@@ -127,7 +127,7 @@ final readonly class PasswordResetService
 
     private function mayReset(CanResetPassword $user): bool
     {
-        return $user instanceof User && $user->canAccessConsole() && ! $user->isPlatformSupport();
+        return $user instanceof User && $user->mayResetPassword();
     }
 
     private function broker(): PasswordBroker

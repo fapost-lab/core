@@ -215,6 +215,16 @@ final class User extends Authenticatable implements HasLocalePreference
     }
 
     /**
+     * Whether the person may choose a new password through a reset link: one who may use the console and is not the
+     * platform support account, which never has a password of its own. The request for a link and the job that mails
+     * it ask the same question, so they never disagree.
+     */
+    public function mayResetPassword(): bool
+    {
+        return $this->canAccessConsole() && ! $this->isPlatformSupport();
+    }
+
+    /**
      * People of the tenant: everything except its platform support user.
      *
      * @param  Builder<User>  $query
