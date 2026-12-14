@@ -62,26 +62,34 @@ const commentText = computed<string | null>(() => {
     return typeof raw === 'string' ? raw : ''
 })
 
+interface SummaryRow {
+    key: string
+    val: unknown
+    mono?: boolean
+    muted?: boolean
+}
+
 /** Compact summary rows for the card body */
-const summaryRows = computed(() => {
+const summaryRows = computed((): SummaryRow[] => {
     const node   = props.treeNode.node
     const config = node.config ?? {}
     const type   = node.type
 
     if (type === 'send_message') {
-        const CONTENT_TYPE_LABELS: Record<string, string> = {
-            text: 'Text', text_with_keyboard: 'Text with keyboard',
-            image: 'Image', document: 'Document', video: 'Video', voice: 'Voice',
-        }
+        const contentTypes = ['text', 'text_with_keyboard', 'image', 'document', 'video', 'voice']
         const rows = []
-        const mediaHint = config.media_file?.name ?? (config.media_file_id ? '(media)' : null)
+        const mediaHint = config.media_file?.name ?? (config.media_file_id ? t('nodes.send_message.card_media') : null)
         const text = config.text ?? config.caption ?? mediaHint ?? config.body ?? config.content_key ?? null
         const rawType = String(config.content_type ?? 'text')
-        if (text) rows.push({ key: 'Text', val: typeof text === 'object' ? Object.values(text)[0] : text, mono: false })
-        rows.push({ key: 'Type', val: CONTENT_TYPE_LABELS[rawType] ?? rawType, muted: true })
+        if (text) rows.push({ key: t('nodes.send_message.card_text'), val: typeof text === 'object' ? Object.values(text)[0] : text, mono: false })
+        rows.push({ key: t('nodes.send_message.section_type'), val: contentTypes.includes(rawType) ? t(`nodes.send_message.content_types.${rawType}`) : rawType, muted: true })
         const btns = config.buttons?.length ?? 0
-        if (btns > 0) rows.push({ key: 'Buttons', val: `${btns} button${btns > 1 ? 's' : ''}`, muted: true })
-        if (config.keyboard_mode === 'reply') rows.push({ key: 'Mode', val: 'reply keyboard', muted: true })
+        if (btns > 0) rows.push({
+            key: t('nodes.send_message.buttons'),
+            val: t(btns === 1 ? 'nodes.send_message.card_buttons_one' : 'nodes.send_message.card_buttons_many').replace(':count', String(btns)),
+            muted: true,
+        })
+        if (config.keyboard_mode === 'reply') rows.push({ key: t('nodes.send_message.card_mode'), val: t('nodes.send_message.card_reply'), muted: true })
         return rows
     }
 
@@ -92,11 +100,11 @@ const summaryRows = computed(() => {
             const isArray = v.type === 'array'
             const suffix  = isArray ? '[]' : ''
             const icon    = v.storage === 'contact' ? ' 💾' : ''
-            rows.push({ key: 'Var', val: `${String(v.name)}${suffix}${icon}`, mono: true })
+            rows.push({ key: t('nodes.input.card_variable'), val: `${String(v.name)}${suffix}${icon}`, mono: true })
         } else if (config.save_to) {
-            rows.push({ key: 'Var', val: config.save_to, mono: true })
+            rows.push({ key: t('nodes.input.card_variable'), val: config.save_to, mono: true })
         }
-        if (config.expected_type) rows.push({ key: 'Type', val: config.expected_type, muted: true })
+        if (config.expected_type) rows.push({ key: t('nodes.input.type'), val: t(`nodes.input.types.${config.expected_type}`), muted: true })
         return rows
     }
 
@@ -224,9 +232,9 @@ function openMoveDialog() {
             <div class="node-type-icon"><NodeIcon :type="treeNode.node.type" /></div>
             <span class="node-type-label">{{ typeLabel }}</span>
             <span v-if="endStatusLabel" class="end-status-badge">{{ endStatusLabel }}</span>
-            <div v-if="hasError" class="node-warn" title="Validation error">!</div>
+            <div v-if="hasError" class="node-warn" :title="t('node_card.validation_error')">!</div>
             <span v-if="index != null" class="node-num">#{{ index }}</span>
-            <button v-if="canDelete" class="node-delete-btn" title="Delete node" @click.stop="deleteNode">×</button>
+            <button v-if="canDelete" class="node-delete-btn" :title="t('node_card.delete')" @click.stop="deleteNode">×</button>
         </div>
 
         <div v-if="unavailableText" class="node-card-body">
@@ -257,20 +265,20 @@ function openMoveDialog() {
     <div v-if="treeNode.node.type !== 'loop_end'" class="node-side-actions" @click.stop>
         <button
             class="node-side-btn"
-            title="Move up"
+            :title="t('node_card.move_up')"
             :disabled="!canMoveUp"
             @click.stop="moveUp"
         >↑</button>
         <button
             class="node-side-btn"
-            title="Move down"
+            :title="t('node_card.move_down')"
             :disabled="!canMoveDown"
             @click.stop="moveDown"
         >↓</button>
         <button
             v-if="treeNode.node.type !== 'end'"
             class="node-side-btn"
-            title="Move to another branch…"
+            :title="t('node_card.move_branch')"
             @click.stop="openMoveDialog"
         >⇆
         </button>

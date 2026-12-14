@@ -21,6 +21,7 @@ use App\Domains\Flow\Validation\ValidationResult;
 use App\Domains\Media\Contracts\MediaIngestorInterface;
 use App\Domains\Media\Contracts\MediaServiceInterface;
 use App\Domains\Media\Exceptions\StorageLimitReachedException;
+use BackedEnum;
 use Fapost\Foundation\DTO\IncomingMedia;
 use Fapost\Foundation\DTO\NodeExecutionContext;
 use Fapost\Foundation\DTO\NodeExecutionResult;
@@ -59,6 +60,11 @@ final class InputNodeHandler extends AbstractVersionedHandler
         return 1;
     }
 
+    public function label(): string
+    {
+        return (string) __('builder.nodes.input.type_label');
+    }
+
     public function category(): string
     {
         return 'Conversation';
@@ -71,27 +77,27 @@ final class InputNodeHandler extends AbstractVersionedHandler
     {
         return Schema::make()
             ->section(
-                Section::make('storage', 'Storage')
+                Section::make('storage', (string) __('builder.nodes.input.section_storage'))
                     ->icon('archive-box')
                     ->fields([
                         StatePickerField::make('save_to')
-                            ->label('Save to')
+                            ->label((string) __('builder.nodes.input.save_to'))
                             ->placeholder('flow.user_input'),
                     ]),
             )
             ->section(
-                Section::make('validation', 'Validation')
+                Section::make('validation', (string) __('builder.nodes.input.section_validation'))
                     ->icon('check-circle')
                     ->fields([
                         SelectField::make('expected_type')
-                            ->label('Expected input')
-                            ->options(InputExpectedType::cases())
+                            ->label((string) __('builder.nodes.input.section_expected'))
+                            ->options(self::optionLabels(InputExpectedType::cases(), 'types'))
                             ->default(InputExpectedType::Text),
                         TextField::make('retry_limit')
-                            ->label('Retry limit')
+                            ->label((string) __('builder.nodes.input.retry_limit'))
                             ->default(self::DEFAULT_RETRY_LIMIT),
                         TextareaField::make('on_invalid_message')
-                            ->label('On invalid message'),
+                            ->label((string) __('builder.nodes.input.on_invalid')),
                     ]),
             )
             ->toArray();
@@ -144,6 +150,23 @@ final class InputNodeHandler extends AbstractVersionedHandler
         }
 
         return $this->handleInvalid($result, $config, $state, $context);
+    }
+
+    /**
+     * Dropdown options: value → label in the language of the admin UI.
+     *
+     * @param  list<BackedEnum>  $cases
+     *
+     * @return array<string, string>
+     */
+    private static function optionLabels(array $cases, string $key): array
+    {
+        $options = [];
+        foreach ($cases as $case) {
+            $options[(string) $case->value] = (string) __("builder.nodes.input.{$key}.{$case->value}");
+        }
+
+        return $options;
     }
 
     /**

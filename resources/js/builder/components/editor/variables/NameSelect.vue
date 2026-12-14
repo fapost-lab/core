@@ -6,6 +6,7 @@
  * new variable (the typed value is the model). No separate "create" mode.
  */
 import {computed, nextTick, onUnmounted, ref, watch} from 'vue'
+import {useTranslations} from '@builder/composables/useTranslations'
 
 const props = defineProps<{
     modelValue:  string
@@ -17,6 +18,8 @@ const emit = defineEmits<{
     (e: 'update:modelValue', value: string): void
     (e: 'pick', value: string): void
 }>()
+
+const {t} = useTranslations()
 
 const open      = ref(false)
 const activeIdx = ref(-1)
@@ -163,14 +166,14 @@ onUnmounted(() => {
                 >
                     <span class="ns-option-mark">{{ modelValue === name ? '✓' : '' }}</span>
                     <span class="ns-option-label">{{ name }}</span>
-                    <span class="ns-option-tag">existing</span>
+                    <span class="ns-option-tag">{{ t('variable_editor.existing') }}</span>
                 </button>
 
                 <div v-if="matches.length > 0 && showCreateRow" class="ns-divider" />
 
                 <div v-if="showCreateRow" class="ns-create-hint">
                     <span class="ns-option-mark">✎</span>
-                    <span class="ns-option-label">New variable: <strong>{{ modelValue.trim() }}</strong></span>
+                    <span class="ns-option-label">{{ t('variable_editor.new_variable') }} <strong>{{ modelValue.trim() }}</strong></span>
                 </div>
             </div>
         </Teleport>

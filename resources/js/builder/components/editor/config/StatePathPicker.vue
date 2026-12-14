@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, nextTick, onUnmounted, ref, watch} from 'vue'
 import {useFlowVariables} from '@builder/composables/useFlowVariables'
+import {useTranslations} from '@builder/composables/useTranslations'
 
 /**
  * Picker for a state path. Two render modes:
@@ -35,6 +36,7 @@ const emit = defineEmits<{
 const MANUAL = '__manual__'
 
 const {userVars} = useFlowVariables()
+const {t} = useTranslations()
 
 const flowPaths = computed(() => {
     const allowed = props.namespaces
@@ -178,7 +180,7 @@ onUnmounted(() => {
                 :aria-expanded="open"
                 @click="toggle"
             >
-                <span class="spp-trigger-label">{{ modelValue || (placeholder ?? 'Select a variable…') }}</span>
+                <span class="spp-trigger-label">{{ modelValue || (placeholder ?? t('pickers.select')) }}</span>
                 <span class="spp-trigger-caret" :class="{ 'spp-trigger-caret--open': open }">▾</span>
             </button>
 
@@ -195,7 +197,7 @@ onUnmounted(() => {
                         v-model="search"
                         type="text"
                         class="spp-search"
-                        placeholder="Search…"
+                        :placeholder="t('pickers.search')"
                         autocomplete="off"
                         spellcheck="false"
                     >
@@ -213,13 +215,13 @@ onUnmounted(() => {
                             <span class="spp-option-mark">{{ p.path === modelValue ? '✓' : '' }}</span>
                             <span class="spp-option-label">{{ p.path }}</span>
                         </button>
-                        <div v-if="filteredPaths.length === 0" class="spp-empty">No matches</div>
+                        <div v-if="filteredPaths.length === 0" class="spp-empty">{{ t('pickers.no_matches') }}</div>
                     </div>
                 </div>
             </Teleport>
 
             <p v-if="!hasOptions" class="no-vars-hint">
-                No variables found. Add an upstream node (Call / Assign / Input) that saves one.
+                {{ t('pickers.none_found') }}
             </p>
         </template>
 
@@ -231,7 +233,7 @@ onUnmounted(() => {
                 :value="selectVal"
                 @change="onSelectChange(($event.target as HTMLSelectElement).value)"
             >
-                <option value="" disabled>Select a variable…</option>
+                <option value="" disabled>{{ t('pickers.select') }}</option>
                 <option
                     v-for="p in flowPaths"
                     :key="p.path"
@@ -239,7 +241,7 @@ onUnmounted(() => {
                 >{{ p.path }}</option>
                 <template v-if="allowManual">
                     <option disabled>──────────────</option>
-                    <option :value="MANUAL">Type manually…</option>
+                    <option :value="MANUAL">{{ t('pickers.manual') }}</option>
                 </template>
             </select>
 
@@ -254,7 +256,7 @@ onUnmounted(() => {
             >
 
             <p v-if="!hasOptions" class="no-vars-hint">
-                No flow variables found. Add an Assign or Call node that saves a collection.
+                {{ t('pickers.none_found_flow') }}
             </p>
         </template>
     </div>

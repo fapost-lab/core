@@ -4,6 +4,7 @@ import {useSelectionStore} from '@builder/store/selectionStore'
 import {useBuilderStore} from '@builder/store/builderStore'
 import {nodeColors} from '@builder/utils/nodeColors'
 import {nodeMustBeLast} from '@builder/utils/nodeTerminal'
+import {useTranslations} from '@builder/composables/useTranslations'
 import {useMoveNode} from '@builder/composables/useMoveNode'
 import {useDeleteNode} from '@builder/composables/useDeleteNode'
 import NodeIcon from '@builder/components/NodeIcon.vue'
@@ -15,6 +16,7 @@ const props = defineProps({
     index:        { type: Number, default: null },
 })
 
+const {t} = useTranslations()
 const selectionStore = useSelectionStore()
 const builderStore   = useBuilderStore()
 
@@ -41,8 +43,8 @@ function selectBranch(buttonId: string) {
 
 function btnLabel(btn: KbButton): string {
     const lbl = btn.label
-    if (!lbl) return 'Button'
-    if (typeof lbl === 'object') return String(Object.values(lbl as Record<string, unknown>)[0] ?? 'Button')
+    if (!lbl) return t('nodes.send_message.card_button')
+    if (typeof lbl === 'object') return String(Object.values(lbl as Record<string, unknown>)[0] ?? t('nodes.send_message.card_button'))
     return String(lbl)
 }
 
@@ -79,9 +81,9 @@ function openMoveDialog() {
 }
 
 const textPreview = computed(() => {
-    const t = config.value.text
-    if (!t) return null
-    const val = typeof t === 'object' ? Object.values(t)[0] : t
+    const text = config.value.text
+    if (!text) return null
+    const val = typeof text === 'object' ? Object.values(text)[0] : text
     return typeof val === 'string' ? val.slice(0, 60) : null
 })
 </script>
@@ -102,26 +104,26 @@ const textPreview = computed(() => {
             :style="{ background: colors.bg, color: colors.color }"
         >
             <div class="node-type-icon"><NodeIcon type="send_message" /></div>
-            <span class="node-type-label">Send message</span>
-            <div v-if="hasError" class="node-warn" title="Validation error">!</div>
+            <span class="node-type-label">{{ t('nodes.send_message.type_label') }}</span>
+            <div v-if="hasError" class="node-warn" :title="t('node_card.validation_error')">!</div>
             <span v-if="index != null" class="node-num">#{{ index }}</span>
-            <button class="node-delete-btn" title="Delete node" @click.stop="deleteDialog.requestDelete(node.id)">×</button>
+            <button class="node-delete-btn" :title="t('node_card.delete')" @click.stop="deleteDialog.requestDelete(node.id)">×</button>
         </div>
 
         <div class="node-card-body">
             <div v-if="textPreview" class="node-summary-row">
-                <span class="node-summary-key">Text</span>
+                <span class="node-summary-key">{{ t('nodes.send_message.card_text') }}</span>
                 <span class="node-summary-val">{{ textPreview }}</span>
             </div>
             <div v-if="buttons.length > 0" class="branch-hint">
-                Click a button to wire its branch →
+                {{ t('nodes.send_message.card_wire_hint') }}
             </div>
             <div class="condition-branches">
                 <button
                     v-for="btn in buttons"
                     :key="btn.id"
                     class="branch-btn branch-default"
-                    :title="`Open ${btnLabel(btn)} branch`"
+                    :title="t('node_card.open_branch').replace(':name', btnLabel(btn))"
                     @click.stop="selectBranch(btn.id)"
                 >
                     {{ btnLabel(btn) }}
@@ -135,19 +137,19 @@ const textPreview = computed(() => {
     <div class="node-side-actions" @click.stop>
         <button
             class="node-side-btn"
-            title="Move up"
+            :title="t('node_card.move_up')"
             :disabled="!canMoveUp"
             @click.stop="builderStore.moveNodeUp(node.id)"
         >↑</button>
         <button
             class="node-side-btn"
-            title="Move down"
+            :title="t('node_card.move_down')"
             :disabled="!canMoveDown"
             @click.stop="builderStore.moveNodeDown(node.id)"
         >↓</button>
         <button
             class="node-side-btn"
-            title="Move to another branch…"
+            :title="t('node_card.move_branch')"
             @click.stop="openMoveDialog"
         >⇆
         </button>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, nextTick, onUnmounted, ref, watch} from 'vue'
 import {type PickerSourceKind, type PickerVariable, useFlowVariables} from '@builder/composables/useFlowVariables'
+import {useTranslations} from '@builder/composables/useTranslations'
 import {groupVariablesBySource, SOURCE_ORDER, splitContactByGroup,} from '@builder/utils/variableGrouping'
 
 const emit = defineEmits<{
@@ -8,6 +9,7 @@ const emit = defineEmits<{
 }>()
 
 const { allVars } = useFlowVariables()
+const {t} = useTranslations()
 
 const open         = ref(false)
 const copied       = ref<string | null>(null)
@@ -33,16 +35,20 @@ interface Section {
     total:    number
 }
 
-const SOURCE_META: Record<PickerSourceKind, { icon: string; title: string }> = {
-    'contact-profile':   { icon: '💾', title: 'Contact profile' },
-    'temporary':         { icon: '⏱', title: 'Temporary' },
+const SOURCE_META: Record<PickerSourceKind, { icon: string }> = {
+    'contact-profile':   { icon: '💾' },
+    'temporary':         { icon: '⏱' },
     // Holds every `system.*` path — the last inbound message, language, retry
     // count, and the channel the session runs on.
-    'last-user-message': { icon: '💬', title: 'System' },
-    'rag':               { icon: '🧠', title: 'RAG' },
-    'api-response':      { icon: '⚡', title: 'API response' },
-    'module':            { icon: '🏢', title: 'Module' },
-    'solution':          { icon: '🧩', title: 'Solution state' },
+    'last-user-message': { icon: '💬' },
+    'rag':               { icon: '🧠' },
+    'api-response':      { icon: '⚡' },
+    'module':            { icon: '🏢' },
+    'solution':          { icon: '🧩' },
+}
+
+function itemTitle(v: PickerVariable): string {
+    return v.sourceNode ? t('pickers.from').replace(':node', v.sourceNode) : t('pickers.item_hint')
 }
 
 function matchesSearch(v: PickerVariable, q: string): boolean {
@@ -96,11 +102,11 @@ const sections = computed<Section[]>(() => {
                 .filter((g) => g.vars.length > 0)
             const total = flatVars.length + groups.reduce((sum, g) => sum + g.vars.length, 0)
             if (total === 0) continue
-            out.push({ kind, icon: meta.icon, title: meta.title, flatVars, groups, total })
+            out.push({ kind, icon: meta.icon, title: t(`pickers.sources.${kind}`), flatVars, groups, total })
         } else {
             const flatVars = vars.filter((v) => matchesDeep(v, q))
             if (flatVars.length === 0) continue
-            out.push({ kind, icon: meta.icon, title: meta.title, flatVars, groups: [], total: flatVars.length })
+            out.push({ kind, icon: meta.icon, title: t(`pickers.sources.${kind}`), flatVars, groups: [], total: flatVars.length })
         }
     }
 
@@ -227,7 +233,7 @@ function onDragStart(v: PickerVariable, e: DragEvent) {
             class="vp-trigger"
             :class="{ 'vp-trigger--open': open }"
             type="button"
-            title="Insert variable"
+            :title="t('pickers.insert')"
             @click="open = !open"
         >{{ '{…}' }}</button>
 
@@ -239,7 +245,7 @@ function onDragStart(v: PickerVariable, e: DragEvent) {
                         v-model="searchQuery"
                         type="text"
                         class="vp-search-input"
-                        placeholder="Search variables…"
+                        :placeholder="t('pickers.search_variables')"
                         autocomplete="off"
                         spellcheck="false"
                         @keydown.esc.stop="searchQuery ? (searchQuery = '') : (open = false)"
@@ -248,7 +254,7 @@ function onDragStart(v: PickerVariable, e: DragEvent) {
                         v-if="searchQuery"
                         type="button"
                         class="vp-search-clear"
-                        title="Clear search"
+                        :title="t('pickers.clear')"
                         @click="searchQuery = ''; searchInput?.focus()"
                     >×</button>
                 </div>
@@ -273,20 +279,20 @@ function onDragStart(v: PickerVariable, e: DragEvent) {
                                     class="vp-item"
                                     :class="{ 'vp-item--parent': v.children?.length }"
                                     draggable="true"
-                                    :title="v.sourceNode ? `from ${v.sourceNode}` : 'Click to insert/copy · drag to drop'"
+                                    :title="itemTitle(v)"
                                     @click="selectVar(v)"
                                     @dragstart="onDragStart(v, $event)"
                                 >
                                     <span
                                         v-if="v.children?.length"
                                         class="vp-expand"
-                                        :title="isVarExpanded(v.path) ? 'Collapse' : 'Show fields'"
+                                        :title="isVarExpanded(v.path) ? t('pickers.collapse') : t('pickers.show_fields')"
                                         @click.stop="toggleVar(v.path)"
                                     >{{ isVarExpanded(v.path) ? '▾' : '▸' }}</span>
                                     <span class="vp-key">{{ v.snippet }}</span>
                                     <span v-if="v.children?.length" class="vp-children-count">{{ v.children.length }}</span>
                                     <span class="vp-badge" :class="{ 'vp-badge--ok': copied === v.path }">
-                                        {{ copied === v.path ? '✓' : 'use' }}
+                                        {{ copied === v.path ? '✓' : t('pickers.use') }}
                                     </span>
                                 </div>
                                 <template v-if="v.children?.length && isVarExpanded(v.path)">
@@ -295,13 +301,13 @@ function onDragStart(v: PickerVariable, e: DragEvent) {
                                         :key="c.path"
                                         class="vp-item vp-item--json-child"
                                         draggable="true"
-                                        :title="`Insert ${c.snippet}`"
+                                        :title="t('pickers.insert_one').replace(':name', c.snippet)"
                                         @click="selectVar(c)"
                                         @dragstart="onDragStart(c, $event)"
                                     >
                                         <span class="vp-key vp-key--rel">{{ c.label }}</span>
                                         <span class="vp-badge" :class="{ 'vp-badge--ok': copied === c.path }">
-                                            {{ copied === c.path ? '✓' : 'use' }}
+                                            {{ copied === c.path ? '✓' : t('pickers.use') }}
                                         </span>
                                     </div>
                                 </template>
@@ -314,13 +320,13 @@ function onDragStart(v: PickerVariable, e: DragEvent) {
                                     :key="v.path"
                                     class="vp-item vp-item--nested"
                                     draggable="true"
-                                    :title="v.sourceNode ? `from ${v.sourceNode}` : 'Click to insert/copy · drag to drop'"
+                                    :title="itemTitle(v)"
                                     @click="selectVar(v)"
                                     @dragstart="onDragStart(v, $event)"
                                 >
                                     <span class="vp-key">{{ v.snippet }}</span>
                                     <span class="vp-badge" :class="{ 'vp-badge--ok': copied === v.path }">
-                                        {{ copied === v.path ? '✓' : 'use' }}
+                                        {{ copied === v.path ? '✓' : t('pickers.use') }}
                                     </span>
                                 </div>
                             </template>
@@ -328,7 +334,7 @@ function onDragStart(v: PickerVariable, e: DragEvent) {
                     </template>
 
                     <div v-if="sections.length === 0" class="vp-empty">
-                        {{ searchQuery ? 'No matches' : 'No variables yet' }}
+                        {{ searchQuery ? t('pickers.no_matches') : t('pickers.no_variables') }}
                     </div>
                 </div>
             </div>

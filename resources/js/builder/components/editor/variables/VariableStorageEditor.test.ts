@@ -24,6 +24,6 @@ describe('VariableStorageEditor list size', () => {
 
         const emitted = wrapper.emitted('update:modelValue') as Array<[{maxSize: number | null}]>
         expect(emitted.at(-1)?.[0].maxSize).toBe(1500)
-        expect(wrapper.text()).toContain('Whole number from 1 to 1000')
+        expect(wrapper.text()).toContain('variable_editor.max_size_error')
     })
 })

@@ -4,6 +4,7 @@ import AccordionSection from '../AccordionSection.vue'
 import KeyboardListEditor from './KeyboardListEditor.vue'
 import VariableStorageEditor from '@builder/components/editor/variables/VariableStorageEditor.vue'
 import {useKnownGroups} from '@builder/composables/useKnownGroups'
+import {useTranslations} from '@builder/composables/useTranslations'
 import {useBuilderStore} from '@builder/store/builderStore'
 import {compileVariable, decodeInputVariable} from '@builder/utils/variableCompiler'
 import {storedTypeForInput} from '@builder/utils/inputVariableType'
@@ -20,6 +21,7 @@ interface KbButton {
 }
 
 const builderStore = useBuilderStore()
+const {t} = useTranslations()
 
 const props = defineProps({
     node:   { type: Object, required: true },
@@ -31,28 +33,16 @@ const emit = defineEmits(['update:config'])
 // Backend enum: App\Domains\Flow\Enums\InputExpectedType. Order matches the
 // taxonomy doc — textual first, then select-like, platform-native, media.
 const INPUT_TYPES = [
-    { value: 'text',     label: 'Text' },
-    { value: 'number',   label: 'Number' },
-    { value: 'email',    label: 'Email' },
-    { value: 'phone',    label: 'Phone' },
-    { value: 'date',     label: 'Date' },
-    { value: 'select',   label: 'Select (buttons)' },
-    { value: 'confirm',  label: 'Yes / No' },
-    { value: 'contact',  label: 'Contact (button)' },
-    { value: 'location', label: 'Location (button)' },
-    { value: 'file',     label: 'File' },
-    { value: 'image',    label: 'Image' },
-    { value: 'document', label: 'Document' },
-    { value: 'video',    label: 'Video' },
-    { value: 'voice',    label: 'Voice' },
-    { value: 'audio',    label: 'Audio' },
-]
+    'text', 'number', 'email', 'phone', 'date', 'select', 'confirm', 'contact', 'location',
+    'file', 'image', 'document', 'video', 'voice', 'audio',
+] as const
+const inputTypes = computed(() => INPUT_TYPES.map((value) => ({value, label: t(`nodes.input.types.${value}`)})))
 
 // Phone formats come from the assistant's served countries (configured in
 // assistant settings). The author may narrow to one or accept any of them.
 const assistantCountries = computed(() => builderStore.availableCountries)
 const phoneCountryOptions = computed(() => [
-    { value: '', label: 'Any served country' },
+    { value: '', label: t('nodes.input.country_any') },
     ...assistantCountries.value,
 ])
 
@@ -93,8 +83,8 @@ const inLoop = computed(() => builderStore.isNodeInLoopBody(String(props.node.id
 // (via storedTypeForInput) — a "photo" input stores a media reference, not a
 // photo. Wrapped in "List of …" when accumulating.
 const variableTypeDisplay = computed(() => {
-    const { label } = storedTypeForInput(expectedType.value)
-    return variable.value.isList ? `List of: ${label}` : label
+    const label = t(`nodes.input.stored_types.${storedTypeForInput(expectedType.value).labelKey}`)
+    return variable.value.isList ? t('nodes.input.stored_list').replace(':type', label) : label
 })
 
 function decodeVariableWithLoopDefault(): Variable {
@@ -184,43 +174,37 @@ function onTypeChange(newType: string) {
 
 <template>
     <div class="accordion">
-        <AccordionSection default-open title="Prompt">
+        <AccordionSection default-open :title="t('nodes.input.section_prompt')">
             <div class="config-field">
-                <div class="field-label">Question</div>
+                <div class="field-label">{{ t('nodes.input.question') }}</div>
                 <textarea
                     :value="localizedFieldValue(props.node.config?.prompt)"
                     class="field-input"
-                    placeholder="What the bot asks before waiting (e.g. «Send me your phone number»)"
+                    :placeholder="t('nodes.input.question_placeholder')"
                     rows="3"
                     @input="emitLocalizedField('prompt', ($event.target as HTMLTextAreaElement).value)"
                 />
-                <p class="field-help">
-                    Sent right before the bot starts waiting. For Select / Confirm the prompt is sent
-                    together with the inline keyboard.
-                </p>
+                <p class="field-help">{{ t('nodes.input.question_help') }}</p>
             </div>
         </AccordionSection>
 
-        <AccordionSection title="Expected input" default-open>
+        <AccordionSection :title="t('nodes.input.section_expected')" default-open>
             <div class="config-field">
-                <div class="field-label">Type</div>
+                <div class="field-label">{{ t('nodes.input.type') }}</div>
                 <select
                     class="field-input"
                     :value="expectedType"
                     @change="onTypeChange(($event.target as HTMLSelectElement).value)"
                 >
-                    <option v-for="opt in INPUT_TYPES" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+                    <option v-for="opt in inputTypes" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
                 </select>
-                <p class="field-help">
-                    Drives validation and how the bot waits. Select / Confirm render an inline keyboard.
-                    Contact / Location require the user to share via Telegram's native button.
-                </p>
+                <p class="field-help">{{ t('nodes.input.type_help') }}</p>
             </div>
 
             <!-- Yes / No: only label editing, values are fixed -->
             <template v-if="expectedType === 'confirm'">
                 <div class="config-field">
-                    <div class="field-label">Button labels</div>
+                    <div class="field-label">{{ t('nodes.input.confirm_labels') }}</div>
                     <div style="display:flex;flex-direction:column;gap:6px">
                         <div v-for="(btn, idx) in buttons" :key="btn.id" style="display:flex;align-items:center;gap:8px">
                             <span style="font-size:11px;color:var(--text-3);width:28px;text-align:right;flex-shrink:0">
@@ -234,34 +218,28 @@ function onTypeChange(newType: string) {
                             >
                         </div>
                     </div>
-                    <p class="field-help">
-                        The value stored on press (<em>yes</em> / <em>no</em>) is fixed. Only the visible label is editable.
-                    </p>
+                    <p class="field-help">{{ t('nodes.input.confirm_labels_help') }}</p>
                 </div>
             </template>
 
             <!-- Select: full keyboard editor -->
             <template v-if="expectedType === 'select'">
                 <div class="config-field">
-                    <div class="field-label">Buttons</div>
+                    <div class="field-label">{{ t('nodes.input.buttons') }}</div>
                     <KeyboardListEditor
                         :buttons="buttons"
                         :is-reply-keyboard="false"
                         save-to-type="string"
                         @update="update('buttons', $event)"
                     />
-                    <p class="field-help">
-                        The user must press one of these buttons. The pressed button's <em>value</em> is stored
-                        in the variable above. All buttons route through the <em>default</em> output —
-                        branch downstream with a condition node if you need per-value paths.
-                    </p>
+                    <p class="field-help">{{ t('nodes.input.buttons_help') }}</p>
                 </div>
             </template>
 
             <template v-if="expectedType === 'text'">
                 <div class="config-field" style="display:flex;gap:8px">
                     <div style="flex:1">
-                        <div class="field-label">Min length</div>
+                        <div class="field-label">{{ t('nodes.input.min_length') }}</div>
                         <input
                             class="field-input"
                             type="number"
@@ -271,7 +249,7 @@ function onTypeChange(newType: string) {
                         >
                     </div>
                     <div style="flex:1">
-                        <div class="field-label">Max length</div>
+                        <div class="field-label">{{ t('nodes.input.max_length') }}</div>
                         <input
                             class="field-input"
                             type="number"
@@ -282,7 +260,7 @@ function onTypeChange(newType: string) {
                     </div>
                 </div>
                 <div class="config-field">
-                    <div class="field-label">Pattern (PHP regex)</div>
+                    <div class="field-label">{{ t('nodes.input.pattern') }}</div>
                     <input
                         class="field-input"
                         style="font-family:var(--font-mono);font-size:12px"
@@ -296,7 +274,7 @@ function onTypeChange(newType: string) {
             <template v-if="expectedType === 'number'">
                 <div class="config-field" style="display:flex;gap:8px">
                     <div style="flex:1">
-                        <div class="field-label">Min</div>
+                        <div class="field-label">{{ t('nodes.input.min') }}</div>
                         <input
                             class="field-input"
                             type="number"
@@ -305,7 +283,7 @@ function onTypeChange(newType: string) {
                         >
                     </div>
                     <div style="flex:1">
-                        <div class="field-label">Max</div>
+                        <div class="field-label">{{ t('nodes.input.max') }}</div>
                         <input
                             class="field-input"
                             type="number"
@@ -321,14 +299,14 @@ function onTypeChange(newType: string) {
                             :checked="!!validation.integer_only"
                             @change="updateValidation({ integer_only: ($event.target as HTMLInputElement).checked || null })"
                         >
-                        Integer only
+                        {{ t('nodes.input.integer_only') }}
                     </label>
                 </div>
             </template>
 
             <template v-if="expectedType === 'phone'">
                 <div class="config-field">
-                    <div class="field-label">Country</div>
+                    <div class="field-label">{{ t('nodes.input.country') }}</div>
                     <template v-if="assistantCountries.length > 0">
                         <select
                             class="field-input"
@@ -337,76 +315,65 @@ function onTypeChange(newType: string) {
                         >
                             <option v-for="c in phoneCountryOptions" :key="c.value" :value="c.value">{{ c.label }}</option>
                         </select>
-                        <p class="field-help">
-                            Formats come from the assistant's served countries. Leave “Any served country”
-                            to accept a number from any of them, or narrow to one. National format is
-                            normalized to E.164.
-                        </p>
+                        <p class="field-help">{{ t('nodes.input.country_help') }}</p>
                     </template>
-                    <p v-else class="field-help" style="color: var(--amber)">
-                        No countries configured for this assistant. Add them in
-                        <strong>Assistant settings → Served countries</strong> to validate phone formats.
-                    </p>
+                    <p v-else class="field-help" style="color: var(--amber)">{{ t('nodes.input.country_none') }}</p>
                 </div>
             </template>
 
             <template v-if="expectedType === 'date'">
                 <div class="config-field">
-                    <div class="field-label">Date format</div>
+                    <div class="field-label">{{ t('nodes.input.date_format') }}</div>
                     <select
                         class="field-input"
                         :value="validation.format ?? 'Y-m-d'"
                         @change="updateValidation({ format: ($event.target as HTMLSelectElement).value })"
                     >
-                        <optgroup label="Year-Month-Day">
+                        <optgroup :label="t('nodes.input.date_ymd')">
                             <option value="Y-m-d">2026-05-31</option>
                             <option value="Y.m.d">2026.05.31</option>
                             <option value="Y/m/d">2026/05/31</option>
                         </optgroup>
-                        <optgroup label="Day-Month-Year">
+                        <optgroup :label="t('nodes.input.date_dmy')">
                             <option value="d-m-Y">31-05-2026</option>
                             <option value="d.m.Y">31.05.2026</option>
                             <option value="d/m/Y">31/05/2026</option>
                         </optgroup>
-                        <optgroup label="Month-Day-Year">
+                        <optgroup :label="t('nodes.input.date_mdy')">
                             <option value="m-d-Y">05-31-2026</option>
                             <option value="m.d.Y">05.31.2026</option>
                             <option value="m/d/Y">05/31/2026</option>
                         </optgroup>
-                        <optgroup label="Short year">
+                        <optgroup :label="t('nodes.input.date_short')">
                             <option value="d-m-y">31-05-26</option>
                             <option value="d.m.y">31.05.26</option>
                             <option value="d/m/y">31/05/26</option>
                         </optgroup>
                     </select>
-                    <p class="field-help">Stored value is always normalized to <code>Y-m-d</code>.</p>
+                    <p class="field-help">{{ t('nodes.input.date_help') }}</p>
                 </div>
             </template>
 
             <template v-if="expectedType === 'contact' || expectedType === 'location'">
                 <div class="config-field">
-                    <div class="field-label">Button label</div>
+                    <div class="field-label">{{ t('nodes.input.button_label') }}</div>
                     <input
                         class="field-input"
                         :value="localizedFieldValue(props.node.config?.request_button_label)"
-                        :placeholder="expectedType === 'contact' ? '📱 Share contact' : '📍 Share location'"
+                        :placeholder="expectedType === 'contact' ? t('nodes.input.share_contact') : t('nodes.input.share_location')"
                         @input="emitLocalizedField('request_button_label', ($event.target as HTMLInputElement).value)"
                     >
                     <p class="field-help">
-                        The input node sends the <em>prompt</em> above together with this native Telegram button.
-                        When pressed, Telegram sends the user's
-                        {{ expectedType === 'contact' ? 'phone number and name' : 'GPS coordinates' }}
-                        back to the bot automatically.
-                        {{ expectedType === 'location' ? 'Stored as { latitude, longitude }.' : '' }}
+                        {{ expectedType === 'contact' ? t('nodes.input.share_contact_help') : t('nodes.input.share_location_help') }}
                     </p>
                 </div>
             </template>
         </AccordionSection>
 
-        <AccordionSection title="Variable" default-open>
+        <AccordionSection :title="t('nodes.input.section_variable')" default-open>
             <VariableStorageEditor
                 :model-value="variable"
-                :type-options="INPUT_TYPES"
+                :type-options="inputTypes"
                 :known-groups="knownGroups"
                 :owner-node-id="String(props.node.id)"
                 :show-type="false"
@@ -418,9 +385,9 @@ function onTypeChange(newType: string) {
             />
         </AccordionSection>
 
-        <AccordionSection title="Retry / fallback">
+        <AccordionSection :title="t('nodes.input.section_retry')">
             <div class="config-field">
-                <div class="field-label">Retry limit</div>
+                <div class="field-label">{{ t('nodes.input.retry_limit') }}</div>
                 <input
                     class="field-input"
                     type="number"
@@ -429,25 +396,23 @@ function onTypeChange(newType: string) {
                     :value="props.node.config?.retry_limit ?? 3"
                     @input="update('retry_limit', ($event.target as HTMLInputElement).value === '' ? null : Number(($event.target as HTMLInputElement).value))"
                 >
-                <p class="field-help">
-                    How many invalid attempts to accept before routing to the <em>invalid</em> output.
-                </p>
+                <p class="field-help">{{ t('nodes.input.retry_limit_help') }}</p>
             </div>
             <div class="config-field">
-                <div class="field-label">On invalid message</div>
+                <div class="field-label">{{ t('nodes.input.on_invalid') }}</div>
                 <input
                     class="field-input"
                     :value="localizedFieldValue(props.node.config?.on_invalid_message)"
-                    placeholder="Please enter a valid value"
+                    :placeholder="t('nodes.input.on_invalid_placeholder')"
                     @input="emitLocalizedField('on_invalid_message', ($event.target as HTMLInputElement).value)"
                 >
-                <p class="field-help">Sent on each failed attempt while retries remain.</p>
+                <p class="field-help">{{ t('nodes.input.on_invalid_help') }}</p>
             </div>
         </AccordionSection>
 
-        <AccordionSection title="Meta">
+        <AccordionSection :title="t('nodes.input.meta')">
             <div class="config-field">
-                <div class="field-label">Node ID</div>
+                <div class="field-label">{{ t('nodes.input.node_id') }}</div>
                 <input
                     class="field-input"
                     style="font-family:var(--font-mono);font-size:11.5px"
