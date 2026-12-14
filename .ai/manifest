@@ -1,8 +1,8 @@
 # jig manifest. Do not edit by hand; maintained by `jig init` and `jig upgrade`.
-jig.version: 0.51.2+ea75145
+jig.version: 0.51.2+95d3dfb
 jig.source: /Users/bpartner/Projects/bpai.worktrees/trial-source
 jig.mode: copy
-installed_at: 2026-12-13
+installed_at: 2026-12-14
 adapters: [claude, codex]
 instructions.section: ec7a07433572acb2aae84cfd6600737fbc4dd2fd AGENTS.md
 ---
@@ -12,15 +12,16 @@ e4bc86fa075a7e17b2f8c05813c4bf1b9c258072 .ai/profiles/generic/profile.yaml
 5e82ac235e5c32d6beaf2bf31a9346babfef951a .ai/profiles/php/profile.yaml
 80d25edfc7894667f0287ea7e89e73ff8a46f32e .ai/profiles/shell/profile.yaml
 969eb252497ceec1593a4b037de294d89fa0996e .ai/scripts/VERSION
-3d5a41bb7c0fa5e02b493267b2ccf08e3f05483e .ai/scripts/jig
+96403256a2f50f076ab5865e96914ea1be1eebf1 .ai/scripts/jig
 9da71e13ca97fe3a8fabd5d622a95a7bdc93843a .ai/scripts/jig-notify-hook
 5011209cea56938e04cfbca8d2f5bd34e3ed15ad .ai/scripts/jig-session-end-hook
 9485119c4cf212b80974998135330bf632b3e755 .ai/scripts/jig-session-hook
-fa84518ef6732b72a94ec6aa9fe32938a656e454 .ai/scripts/jig.cmd
-f2f4eab4525e01ee5e667c5b48366bf255507491 .ai/scripts/jig.mjs
+30e7bf15954e100293653836f68c8d818b9487b0 .ai/scripts/jig.cmd
+cafb28f46ceb22fdf55f071f84bed4bf7f80fb35 .ai/scripts/jig.mjs
 7c5d28561ef4cc2f3bc784e8a6fc9a5e28d06d50 .ai/scripts/lib/globalskill.sh
 32887c2477330834406bf257600d9209f1e24dd2 .ai/scripts/lib/profile.sh
 53bc3092a45c390824cd9eb7c039bb9effe09f5d .ai/scripts/lib/version.sh
+a3c15a7a6312b4c27cc889aafeed79bea64ecf55 .ai/scripts/package.json
 36a40b9c6ccacca53a73edc57fecbc90dae2bb81 .ai/templates/AGENTS.md
 0bfa7525891285b0ade4424461b542041a8580b3 .ai/templates/knowledge/ARCHITECTURE.md
 4d242f6e411f31ac0d087f53ecd3f1fa135c8425 .ai/templates/knowledge/GLOSSARY.md
@@ -45,9 +46,9 @@ adf2f1aceb12eee13a0810b6144e9d88a426db62 .claude/agents/jig-reviewer.md
 5985851bb3fad0ec1df74b272493b92789cfce61 .claude/skills/jig-analyze/references/ambiguity.md
 cc14c0e364790232149d7ce806492ea2da94e203 .claude/skills/jig-architecture-review/SKILL.md
 531ae1bad51f3a16abb83a7048431e6fb1909a0b .claude/skills/jig-autopilot/SKILL.md
-08972191aef7c5aea0c205866e807bbbebbfe8fe .claude/skills/jig-autopilot/references/phase-run.md
-4676132d601ca84868be340b589376dbe41ca58d .claude/skills/jig-consolidate/SKILL.md
-a0f1511f343e65df155358b420d7a6c2ab483899 .claude/skills/jig-idea/SKILL.md
+80c946d1b85c65527da52dc44d29a2f1317851fa .claude/skills/jig-autopilot/references/phase-run.md
+94f2bf1fc6206b848b623d100243ee48cc8c8fa7 .claude/skills/jig-consolidate/SKILL.md
+663b9f3ac458e6c6c78429cb3def34371c8a8b7e .claude/skills/jig-idea/SKILL.md
 ee285c76a268f9fe16a2f3f864baa58a4ceafc6d .claude/skills/jig-idea/references/pressure.md
 8ec533864ffdfcd40c493e523abcedfab16c67f1 .claude/skills/jig-idea/references/rounds.md
 ffded1c762d6455a9ab5978218356e12f45126fc .claude/skills/jig-implement/SKILL.md
@@ -56,7 +57,7 @@ ffded1c762d6455a9ab5978218356e12f45126fc .claude/skills/jig-implement/SKILL.md
 15dfb7d4bc1b7b525387470b7fa6c3186dec1f8c .claude/skills/jig-map/SKILL.md
 5230d65611a93c17915b98fd2b291474ea337dcb .claude/skills/jig-pr-review/SKILL.md
 16a4c1f3942099e2912674e27d14f3164ba5ed4a .claude/skills/jig-pr-review/references/draft.md
-0bc047c055166c79cdf0e7a949988914c0d3ac63 .claude/skills/jig-release/SKILL.md
+9f22401012151ee3294e498c8da74c28d573d9ea .claude/skills/jig-release/SKILL.md
 3491a97fd3fc841398baa49a8e646c0e13ec0c41 .claude/skills/jig-release/references/release-notes.md
 0e49ce9c8e3a54c9400a8f9cc1a13a05ad9c5c6c .claude/skills/jig-review/SKILL.md
 95dff2d79b4397389f2670b2708bc7d67a403e4c .claude/skills/jig-review/references/change-scope.md
@@ -64,7 +65,7 @@ d1171fa8e6eeb93d275c9b00e302fe65acb744a7 .claude/skills/jig-review/references/co
 9c532f02c218dc1c520001861213cca0af27c399 .claude/skills/jig-review/references/findings.md
 75ab8baed77c7f31f50c964ea62d590a6b5b45d1 .claude/skills/jig-review/references/what-to-run.md
 e2d08c0edd0719e249510fa8130336066c9836b7 .claude/skills/jig-setup/SKILL.md
-982e886ab277a2a0d1ae603248c98259beb0bc87 .claude/skills/jig-task/SKILL.md
+4f4b5635ebf2b39840d475a27c0a78021d42f1ef .claude/skills/jig-task/SKILL.md
 5e8a1886c14219e59773f1eb76de22f38e213d53 .claude/skills/jig-task/references/classification.md
 4f9508f32945a4aa1c604a33910193053dffe2db .claude/skills/jig-task/references/component-boundaries.md
 146188cc6015265181741f5741cd41cc4dfb934f .claude/skills/jig-task/references/delegation.md
@@ -82,9 +83,9 @@ d05941293d5ea28aa7cf23a920be1b3b5c6502cf .claude/skills/jig-verify/SKILL.md
 5985851bb3fad0ec1df74b272493b92789cfce61 .codex/skills/jig-analyze/references/ambiguity.md
 cc14c0e364790232149d7ce806492ea2da94e203 .codex/skills/jig-architecture-review/SKILL.md
 531ae1bad51f3a16abb83a7048431e6fb1909a0b .codex/skills/jig-autopilot/SKILL.md
-08972191aef7c5aea0c205866e807bbbebbfe8fe .codex/skills/jig-autopilot/references/phase-run.md
-4676132d601ca84868be340b589376dbe41ca58d .codex/skills/jig-consolidate/SKILL.md
-a0f1511f343e65df155358b420d7a6c2ab483899 .codex/skills/jig-idea/SKILL.md
+80c946d1b85c65527da52dc44d29a2f1317851fa .codex/skills/jig-autopilot/references/phase-run.md
+94f2bf1fc6206b848b623d100243ee48cc8c8fa7 .codex/skills/jig-consolidate/SKILL.md
+663b9f3ac458e6c6c78429cb3def34371c8a8b7e .codex/skills/jig-idea/SKILL.md
 ee285c76a268f9fe16a2f3f864baa58a4ceafc6d .codex/skills/jig-idea/references/pressure.md
 8ec533864ffdfcd40c493e523abcedfab16c67f1 .codex/skills/jig-idea/references/rounds.md
 ffded1c762d6455a9ab5978218356e12f45126fc .codex/skills/jig-implement/SKILL.md
@@ -93,7 +94,7 @@ ffded1c762d6455a9ab5978218356e12f45126fc .codex/skills/jig-implement/SKILL.md
 15dfb7d4bc1b7b525387470b7fa6c3186dec1f8c .codex/skills/jig-map/SKILL.md
 5230d65611a93c17915b98fd2b291474ea337dcb .codex/skills/jig-pr-review/SKILL.md
 16a4c1f3942099e2912674e27d14f3164ba5ed4a .codex/skills/jig-pr-review/references/draft.md
-0bc047c055166c79cdf0e7a949988914c0d3ac63 .codex/skills/jig-release/SKILL.md
+9f22401012151ee3294e498c8da74c28d573d9ea .codex/skills/jig-release/SKILL.md
 3491a97fd3fc841398baa49a8e646c0e13ec0c41 .codex/skills/jig-release/references/release-notes.md
 0e49ce9c8e3a54c9400a8f9cc1a13a05ad9c5c6c .codex/skills/jig-review/SKILL.md
 95dff2d79b4397389f2670b2708bc7d67a403e4c .codex/skills/jig-review/references/change-scope.md
@@ -101,7 +102,7 @@ d1171fa8e6eeb93d275c9b00e302fe65acb744a7 .codex/skills/jig-review/references/cod
 9c532f02c218dc1c520001861213cca0af27c399 .codex/skills/jig-review/references/findings.md
 75ab8baed77c7f31f50c964ea62d590a6b5b45d1 .codex/skills/jig-review/references/what-to-run.md
 e2d08c0edd0719e249510fa8130336066c9836b7 .codex/skills/jig-setup/SKILL.md
-982e886ab277a2a0d1ae603248c98259beb0bc87 .codex/skills/jig-task/SKILL.md
+4f4b5635ebf2b39840d475a27c0a78021d42f1ef .codex/skills/jig-task/SKILL.md
 5e8a1886c14219e59773f1eb76de22f38e213d53 .codex/skills/jig-task/references/classification.md
 4f9508f32945a4aa1c604a33910193053dffe2db .codex/skills/jig-task/references/component-boundaries.md
 146188cc6015265181741f5741cd41cc4dfb934f .codex/skills/jig-task/references/delegation.md
