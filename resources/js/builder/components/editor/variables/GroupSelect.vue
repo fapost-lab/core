@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, nextTick, onUnmounted, ref, watch} from 'vue'
+import {useTranslations} from '@builder/composables/useTranslations'
 
 const props = defineProps<{
     modelValue:  string | null
@@ -10,6 +11,8 @@ const emit = defineEmits<{
     (e: 'update:modelValue', value: string | null): void
     (e: 'create', value: string): void
 }>()
+
+const {t} = useTranslations()
 
 const open        = ref(false)
 const isCreating  = ref(false)
@@ -27,7 +30,7 @@ interface MenuPos {
 
 const menuPos = ref<MenuPos>({top: 0, left: 0, width: 0})
 
-const triggerLabel = computed<string>(() => props.modelValue ?? '(No group)')
+const triggerLabel = computed<string>(() => props.modelValue ?? t('variable_editor.group_none'))
 const hasGroups    = computed<boolean>(() => props.knownGroups.length > 0)
 
 function reposition() {
@@ -129,7 +132,7 @@ onUnmounted(() => {
             v-model="draftName"
             type="text"
             class="group-create-input"
-            placeholder="New group name"
+            :placeholder="t('variable_editor.group_name')"
             @keydown="onCreateKeydown"
             @blur="commitCreate"
         >
@@ -168,7 +171,7 @@ onUnmounted(() => {
                         @click="pick(null)"
                     >
                         <span class="group-option-mark">{{ modelValue === null ? '✓' : '' }}</span>
-                        <span class="group-option-label group-option-label--muted">(No group)</span>
+                        <span class="group-option-label group-option-label--muted">{{ t('variable_editor.group_none') }}</span>
                     </button>
 
                     <div v-if="hasGroups" class="group-divider"/>
@@ -195,7 +198,7 @@ onUnmounted(() => {
                         @click="startCreate"
                     >
                         <span class="group-option-mark">+</span>
-                        <span class="group-option-label">Create new group…</span>
+                        <span class="group-option-label">{{ t('variable_editor.group_create') }}</span>
                     </button>
                 </div>
             </Teleport>

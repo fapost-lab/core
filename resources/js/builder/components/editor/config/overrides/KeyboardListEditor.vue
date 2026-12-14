@@ -2,6 +2,7 @@
 import {computed, ref} from 'vue'
 import QuickAddButtonsModal from './QuickAddButtonsModal.vue'
 import KeyboardLayoutModal from './KeyboardLayoutModal.vue'
+import {useTranslations} from '@builder/composables/useTranslations'
 import VariablePicker from '../VariablePicker.vue'
 
 interface KbButton {
@@ -21,6 +22,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update'])
+const {t} = useTranslations()
 
 const UNPLACED = 999
 
@@ -182,15 +184,15 @@ function dropInsert(e: DragEvent, currentValue: string): string | null {
 // ── Validation ───────────────────────────────────────────────────────────────
 function checkValueType(value: string): string | null {
     if (!value || value === '') return null
-    if (props.saveToType === 'number' && Number.isNaN(Number(value))) return 'Must be a number'
-    if (props.saveToType === 'boolean' && value !== 'true' && value !== 'false') return 'Must be "true" or "false"'
+    if (props.saveToType === 'number' && Number.isNaN(Number(value))) return t('keyboard_editor.error_number')
+    if (props.saveToType === 'boolean' && value !== 'true' && value !== 'false') return t('keyboard_editor.error_boolean')
     return null
 }
 
 function valuePlaceholder(): string {
-    if (props.saveToType === 'number') return 'e.g. 42'
-    if (props.saveToType === 'boolean') return 'true or false'
-    return 'Saved to flow state'
+    if (props.saveToType === 'number') return t('keyboard_editor.value_number')
+    if (props.saveToType === 'boolean') return t('keyboard_editor.value_boolean')
+    return t('keyboard_editor.value_any')
 }
 
 // ── Modal state ──────────────────────────────────────────────────────────────
@@ -203,7 +205,7 @@ const layoutOpen   = ref(false)
         <!-- Toolbar -->
         <div class="kl-toolbar">
             <button type="button" class="kl-tool-btn" @click="quickAddOpen = true">
-                <span class="kl-tool-icon">+</span> Quick add
+                <span class="kl-tool-icon">+</span> {{ t('keyboard_editor.quick_add') }}
             </button>
             <button
                 type="button"
@@ -211,17 +213,17 @@ const layoutOpen   = ref(false)
                 :disabled="buttons.length === 0"
                 @click="layoutOpen = true"
             >
-                <span class="kl-tool-icon">⊞</span> Layout
-                <span v-if="rowSizes.length > 1" class="kl-rows-badge">{{ rowSizes.length }} rows</span>
+                <span class="kl-tool-icon">⊞</span> {{ t('keyboard_editor.layout') }}
+                <span v-if="rowSizes.length > 1" class="kl-rows-badge">{{ t('keyboard_editor.rows_badge').replace(':count', String(rowSizes.length)) }}</span>
             </button>
             <VariablePicker />
         </div>
 
         <!-- Empty state -->
         <div v-if="flat.length === 0" class="kl-empty">
-            <p class="kl-empty-text">No buttons yet</p>
-            <button type="button" class="kl-empty-cta" @click="addButton">+ Add button</button>
-            <p class="kl-empty-hint">or use <strong>Quick add</strong> to create several at once</p>
+            <p class="kl-empty-text">{{ t('keyboard_editor.empty') }}</p>
+            <button type="button" class="kl-empty-cta" @click="addButton">{{ t('keyboard_editor.add') }}</button>
+            <p class="kl-empty-hint">{{ t('keyboard_editor.empty_hint') }}</p>
         </div>
 
         <!-- Button list -->
@@ -232,7 +234,7 @@ const layoutOpen   = ref(false)
                     v-if="idx > 0 && item.rowIdx !== flat[idx - 1].rowIdx"
                     class="kl-row-sep"
                 >
-                    <span class="kl-row-sep-label">Row {{ item.rowIdx + 1 }}</span>
+                    <span class="kl-row-sep-label">{{ t('keyboard_editor.row').replace(':n', String(item.rowIdx + 1)) }}</span>
                 </div>
 
                 <div
@@ -248,7 +250,7 @@ const layoutOpen   = ref(false)
                     <div
                         class="kl-handle"
                         draggable="true"
-                        title="Drag to reorder"
+                        :title="t('keyboard_editor.drag')"
                         @dragstart="onDragStart(idx, $event)"
                         @dragend="onDragEnd"
                     >⋮⋮</div>
@@ -257,7 +259,7 @@ const layoutOpen   = ref(false)
                         <input
                             class="field-input kl-input"
                             :value="resolveLabel(item.btn)"
-                            placeholder="Label"
+                            :placeholder="t('keyboard_editor.label')"
                             @input="updateButton(idx, { label: ($event.target as HTMLInputElement).value })"
                             @drop="(e: DragEvent) => { const s = dropInsert(e, resolveLabel(item.btn)); if (s !== null) updateButton(idx, { label: s }) }"
                         >
@@ -274,21 +276,21 @@ const layoutOpen   = ref(false)
                     <button
                         type="button"
                         class="kl-del"
-                        title="Remove button"
+                        :title="t('keyboard_editor.remove')"
                         @click="removeButton(idx)"
                     >×</button>
                 </div>
 
             </template>
 
-            <button type="button" class="kl-add-btn" @click="addButton">+ Add button</button>
+            <button type="button" class="kl-add-btn" @click="addButton">{{ t('keyboard_editor.add') }}</button>
         </div>
 
         <!-- Validation summary -->
         <div v-if="!isReplyKeyboard" class="kl-errors">
             <template v-for="(item, idx) in flat" :key="item.btn.id">
                 <div v-if="checkValueType(item.btn.value ?? '')" class="kl-error">
-                    Button {{ idx + 1 }}: {{ checkValueType(item.btn.value ?? '') }}
+                    {{ t('keyboard_editor.error_line').replace(':n', String(idx + 1)).replace(':error', checkValueType(item.btn.value ?? '') ?? '') }}
                 </div>
             </template>
         </div>
@@ -381,7 +383,6 @@ const layoutOpen   = ref(false)
 }
 .kl-empty-cta:hover { opacity: .9; }
 .kl-empty-hint { margin: 0; font-size: 11px; color: var(--text-3); }
-.kl-empty-hint strong { color: var(--text-2); }
 
 /* List */
 .kl-list {

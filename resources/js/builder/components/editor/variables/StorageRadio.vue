@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useTranslations} from '@builder/composables/useTranslations'
 import type {VariableStorage} from '@builder/dto/types'
 
 withDefaults(defineProps<{
@@ -9,6 +10,8 @@ withDefaults(defineProps<{
 defineEmits<{
     (e: 'update:modelValue', value: VariableStorage): void
 }>()
+
+const {t} = useTranslations()
 </script>
 
 <template>
@@ -20,11 +23,11 @@ defineEmits<{
             role="radio"
             :aria-checked="modelValue === 'contact'"
             :disabled="disabled"
-            title="Contact profile — persists on the contact"
+            :title="t('variable_editor.storage_contact_title')"
             @click="$emit('update:modelValue', 'contact')"
         >
             <span class="icon">💾</span>
-            <span class="label">Profile</span>
+            <span class="label">{{ t('variable_editor.storage_contact') }}</span>
         </button>
         <button
             type="button"
@@ -33,11 +36,11 @@ defineEmits<{
             role="radio"
             :aria-checked="modelValue === 'session'"
             :disabled="disabled"
-            title="Temporary — only for the current flow session"
+            :title="t('variable_editor.storage_session_title')"
             @click="$emit('update:modelValue', 'session')"
         >
             <span class="icon">⏱</span>
-            <span class="label">Temporary</span>
+            <span class="label">{{ t('variable_editor.storage_session') }}</span>
         </button>
     </div>
 </template>
