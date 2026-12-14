@@ -1,0 +1,132 @@
+# The checks of a pull request into `staging`: what the change touches, nothing more.
+#
+# `staging` is where a change is tried on the stand, not where it is released from. The full set (ci.yml: both
+# databases, the Solutions, the images) runs on the second pull request of the same branch, into `main`, and once
+# more on the merged commit.
+#
+# The job must never be named after a check `main` requires (PHP (sqlite), PHP (pgsql), Frontend, Gateway). Both
+# pull requests have the same head commit and GitHub matches required checks by commit and name, so a light check
+# under a required name would let the pull request into `main` merge before its full run.
+
+name: CI (staging)
+
+on:
+  pull_request:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-staging-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changed:
+    name: Changed files
+    runs-on: ubuntu-latest
+
+    services:
+      # A few feature tests need a real Redis, see ci.yml.
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      # The checked-out commit merges the head into staging, so its first
+      # parent is what the change is measured against.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Select the checks
+        id: select
+        run: |
+          set -euo pipefail
+          git diff --name-only --no-renames --diff-filter=d HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+          cat "$RUNNER_TEMP/changed"
+
+          touched() { if grep -qE "$1" "$RUNNER_TEMP/changed"; then echo true; else echo false; fi; }
+          {
+            echo "php=$(touched '\.php$|^composer\.(json|lock)$')"
+            echo "frontend=$(touched '^resources/js/|^package(-lock)?\.json$|^(vite|vitest)\.config\.ts$|^tsconfig.*\.json$')"
+            echo "gateway=$(touched '^gateway/')"
+          } | tee -a "$GITHUB_OUTPUT"
+
+          grep -E '\.php$' "$RUNNER_TEMP/changed" > "$RUNNER_TEMP/php-files" || true
+          .github/scripts/changed-php-tests.sh < "$RUNNER_TEMP/changed" > "$RUNNER_TEMP/php-tests"
+          echo "PHP tests to run:"
+          cat "$RUNNER_TEMP/php-tests"
+
+      - uses: shivammathur/setup-php@v2
+        if: steps.select.outputs.php == 'true'
+        with:
+          php-version: "8.5"
+          extensions: pdo_pgsql, pdo_sqlite, intl, bcmath, zip, gd, pcntl, sockets, redis
+          coverage: none
+        env:
+          fail-fast: true
+
+      # The same key as in ci.yml, so a lock file seen there is not downloaded again.
+      - name: Cache Composer packages
+        if: steps.select.outputs.php == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install PHP dependencies
+        if: steps.select.outputs.php == 'true'
+        # COMPOSER_AUTH: see ci.yml.
+        env:
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Code style of the changed files
+        if: steps.select.outputs.php == 'true'
+        run: xargs -r -d '\n' vendor/bin/pint --test < "$RUNNER_TEMP/php-files"
+
+      - name: PHP tests of the changed files
+        # SQLite, from phpunit.xml. PostgreSQL is the full run's.
+        if: steps.select.outputs.php == 'true'
+        env:
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+          REDIS_PASSWORD: "null"
+        run: xargs -r -d '\n' php artisan test --compact < "$RUNNER_TEMP/php-tests"
+
+      - uses: actions/setup-node@v7
+        if: steps.select.outputs.frontend == 'true'
+        with:
+          node-version: "26"
+          cache: npm
+
+      - name: Front end types and related tests
+        if: steps.select.outputs.frontend == 'true'
+        run: |
+          npm ci
+          npm run type-check
+          npx vitest run --changed HEAD^1 --passWithNoTests
+
+      - uses: actions/setup-go@v7
+        if: steps.select.outputs.gateway == 'true'
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+
+      - name: Gateway
+        if: steps.select.outputs.gateway == 'true'
+        working-directory: gateway
+        run: |
+          go vet ./...
+          go test ./...

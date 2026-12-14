@@ -60,7 +60,9 @@ deleting it. It asks two things of a reviewer who has not seen the branch:
   change is visual or operational.
 
 Formatting, tests and architecture rules are not ticked off in the description:
-CI runs them on every pull request.
+CI runs them. On the pull request into `staging` it checks only what the change
+touches; the full set runs on the pull request into `main`, see
+[Testing and architecture checks](/contributing/testing).
 
 One pull request carries one concern. A fix that was noticed while building a
 feature goes in its own pull request, so that it can be reviewed, released and,

@@ -1,6 +1,7 @@
 # The checks a change has to pass before it reaches main.
 #
-# Runs on every pull request and on every push to main, so a merged change is
+# Runs on every pull request except those into staging (ci-staging.yml checks only
+# what such a change touches) and on every push to main, so a merged change is
 # checked once more on the exact commit a release tag would point at. The parts
 # of the repository (PHP application, Go gateway, Vue builder, container images)
 # have nothing in common at build time, so they are separate jobs and run at once.
@@ -19,6 +20,7 @@ name: CI
 
 on:
   pull_request:
+    branches-ignore: [staging]
   push:
     branches: [main]
 

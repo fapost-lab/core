@@ -76,7 +76,16 @@ GNU Make still executes the recipe lines that call `$(MAKE)`.
 ## Continuous integration
 
 The same checks run in GitHub Actions (`.github/workflows/ci.yml`) on every
-pull request and on every push to `main`. Seven jobs run in parallel:
+pull request into `main` and on every push to `main`.
+
+A pull request into `staging` gets a short run instead
+(`.github/workflows/ci-staging.yml`), because the change is about to be tried on
+the staging installation and gets the full run on its way to `main`. One job
+checks only the changed files: Pint, the changed tests and the tests named after
+a changed class (on SQLite), the front-end type check with the related Vitest
+tests, and the gateway's checks when the gateway changed.
+
+In the full run seven jobs run in parallel:
 
 - **PHP** — Pint in `--test` mode, the PHPUnit suites, the architecture rules.
   The suites run twice, as a matrix: once on SQLite in memory, exactly as

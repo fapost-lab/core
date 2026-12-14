@@ -58,11 +58,19 @@ reviewed_at: 2026-12-10
 `composer run test:arch` runs
 `vendor/bin/phpstan analyse --configuration phpstan.neon --memory-limit=512M
 --no-interaction`, which is what both `make test-arch` and `make stan` (its alias)
-invoke. CI (`.github/workflows/ci.yml`) runs the same checks on every pull request,
+invoke. CI (`.github/workflows/ci.yml`) runs the same checks on every pull request into `main`,
 plus `go test` for the gateway and type-check/Vitest/build for the frontend. The
 PHPUnit suite itself runs twice there: once on SQLite, matching a local run, and
 once on PostgreSQL 15, where schema-per-tenant switching, partitioned tables and
 `uuid` columns are exercised for real.
+
+A pull request into `staging` gets `.github/workflows/ci-staging.yml` instead: Pint on the changed PHP
+files, the changed tests and those named after a changed class (SQLite), the front-end type check with the
+related Vitest tests, and the gateway's checks when it changed. A green staging pull request therefore says
+nothing about PostgreSQL, PHPat or the images. Never give that job the name of a check `main` requires
+(`PHP (sqlite)`, `PHP (pgsql)`, `Frontend`, `Gateway`): the staging and the main pull request share one head
+commit, GitHub matches required checks by commit and name, and auto-merge on the promotion would take the
+light run for the full one.
 
 ## Rationale
 
