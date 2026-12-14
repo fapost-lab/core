@@ -127,7 +127,7 @@ development image, built from the same base. Running them: [Docker Compose](/sel
 | `vue-tsc` | Types across the Vue and TypeScript code. |
 | `go vet` and `go test` | The gateway. |
 
-CI runs the PHP job twice — on SQLite, what a developer runs locally, and on
+On a pull request into `main` CI runs the PHP job twice — on SQLite, what a developer runs locally, and on
 PostgreSQL, where schema-per-tenant switching and partitioned tables actually
 behave as in production — with a real Redis beside both. The front-end job
 type-checks, tests and runs the same production build the `web` image does. How
