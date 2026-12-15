@@ -1,8 +1,8 @@
 # jig manifest. Do not edit by hand; maintained by `jig init` and `jig upgrade`.
-jig.version: 0.51.2+95d3dfb
-jig.source: /Users/bpartner/Projects/bpai.worktrees/trial-source
+jig.version: 1.0.0
+jig.source: global
 jig.mode: copy
-installed_at: 2026-12-14
+installed_at: 2026-12-15
 adapters: [claude, codex]
 instructions.section: ec7a07433572acb2aae84cfd6600737fbc4dd2fd AGENTS.md
 ---
@@ -11,16 +11,16 @@ e4bc86fa075a7e17b2f8c05813c4bf1b9c258072 .ai/profiles/generic/profile.yaml
 9ddd23236ef06127c7aaabc00ce585371cb9f4c2 .ai/profiles/node/profile.yaml
 5e82ac235e5c32d6beaf2bf31a9346babfef951a .ai/profiles/php/profile.yaml
 80d25edfc7894667f0287ea7e89e73ff8a46f32e .ai/profiles/shell/profile.yaml
-969eb252497ceec1593a4b037de294d89fa0996e .ai/scripts/VERSION
+3eefcb9dd5b38e2c1dc061052455dd97bcd51e6c .ai/scripts/VERSION
 96403256a2f50f076ab5865e96914ea1be1eebf1 .ai/scripts/jig
 9da71e13ca97fe3a8fabd5d622a95a7bdc93843a .ai/scripts/jig-notify-hook
 5011209cea56938e04cfbca8d2f5bd34e3ed15ad .ai/scripts/jig-session-end-hook
 9485119c4cf212b80974998135330bf632b3e755 .ai/scripts/jig-session-hook
 30e7bf15954e100293653836f68c8d818b9487b0 .ai/scripts/jig.cmd
-cafb28f46ceb22fdf55f071f84bed4bf7f80fb35 .ai/scripts/jig.mjs
+994787527aa79c726ae3dd8dd21998c8b44f0bce .ai/scripts/jig.mjs
 7c5d28561ef4cc2f3bc784e8a6fc9a5e28d06d50 .ai/scripts/lib/globalskill.sh
 32887c2477330834406bf257600d9209f1e24dd2 .ai/scripts/lib/profile.sh
-53bc3092a45c390824cd9eb7c039bb9effe09f5d .ai/scripts/lib/version.sh
+a4550514e61bc06cd74b9a48659605d39d849234 .ai/scripts/lib/version.sh
 a3c15a7a6312b4c27cc889aafeed79bea64ecf55 .ai/scripts/package.json
 36a40b9c6ccacca53a73edc57fecbc90dae2bb81 .ai/templates/AGENTS.md
 0bfa7525891285b0ade4424461b542041a8580b3 .ai/templates/knowledge/ARCHITECTURE.md
