@@ -78563,7 +78563,7 @@ function readFromStdin(hidden, seconds) {
 __name(readFromStdin, "readFromStdin");
 
 // src/cli/main.ts
-var baked = true ? "0.51.2" : void 0;
+var baked = true ? "1.0.0" : void 0;
 async function readStdinBytes() {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
