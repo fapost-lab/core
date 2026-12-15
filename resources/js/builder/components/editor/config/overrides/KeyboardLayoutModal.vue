@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue'
+import {useTranslations} from '@builder/composables/useTranslations'
 import BaseModal from './BaseModal.vue'
 
 interface KbButton {
@@ -16,6 +17,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'update'])
+const {t} = useTranslations()
 
 const UNPLACED = 999
 const MIN_DIM  = 1
@@ -166,23 +168,21 @@ function cancel() {
 </script>
 
 <template>
-    <BaseModal :open="open" title="Keyboard layout" width="900px" @close="cancel">
+    <BaseModal :open="open" :title="t('keyboard_editor.layout_title')" width="900px" @close="cancel">
         <p class="kl-hint">
-            Drag buttons into cells to arrange the keyboard.
-            Use <strong>Rows</strong> and <strong>Columns</strong> to resize the grid.
-            Buttons that don't fit appear in <em>Unplaced</em> at the bottom.
+            {{ t('keyboard_editor.layout_hint') }}
         </p>
 
         <!-- Dimension controls -->
         <div class="kl-dims">
             <div class="kl-dim">
-                <span class="kl-dim-label">Rows</span>
+                <span class="kl-dim-label">{{ t('keyboard_editor.rows') }}</span>
                 <button type="button" class="kl-dim-btn" :disabled="rows <= MIN_DIM" @click="setRows(-1)">−</button>
                 <span class="kl-dim-val">{{ rows }}</span>
                 <button type="button" class="kl-dim-btn" :disabled="rows >= MAX_DIM" @click="setRows(+1)">+</button>
             </div>
             <div class="kl-dim">
-                <span class="kl-dim-label">Columns</span>
+                <span class="kl-dim-label">{{ t('keyboard_editor.columns') }}</span>
                 <button type="button" class="kl-dim-btn" :disabled="cols <= MIN_DIM" @click="setCols(-1)">−</button>
                 <span class="kl-dim-val">{{ cols }}</span>
                 <button type="button" class="kl-dim-btn" :disabled="cols >= MAX_DIM" @click="setCols(+1)">+</button>
@@ -222,7 +222,7 @@ function cancel() {
             @dragleave="onDragLeave('unplaced')"
             @drop.prevent="onDropUnplaced"
         >
-            <span class="kl-unplaced-label">Unplaced</span>
+            <span class="kl-unplaced-label">{{ t('keyboard_editor.unplaced') }}</span>
             <template v-if="unplaced.length > 0">
                 <div
                     v-for="btn in unplaced"
@@ -233,12 +233,12 @@ function cancel() {
                     @dragend="onDragEnd"
                 >{{ resolveLabel(btn) }}</div>
             </template>
-            <span v-else class="kl-unplaced-empty">All buttons placed</span>
+            <span v-else class="kl-unplaced-empty">{{ t('keyboard_editor.all_placed') }}</span>
         </div>
 
         <template #footer>
-            <button type="button" class="kl-btn" @click="cancel">Cancel</button>
-            <button type="button" class="kl-btn kl-btn--primary" @click="apply">Apply</button>
+            <button type="button" class="kl-btn" @click="cancel">{{ t('keyboard_editor.cancel') }}</button>
+            <button type="button" class="kl-btn kl-btn--primary" @click="apply">{{ t('keyboard_editor.apply') }}</button>
         </template>
     </BaseModal>
 </template>

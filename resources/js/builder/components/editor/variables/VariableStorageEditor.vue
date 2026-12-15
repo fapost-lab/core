@@ -4,23 +4,10 @@ interface TypeOption {
     label: string
 }
 
-// Default option list — broad set; nodes that need a narrower one pass
-// `typeOptions` explicitly. Defined in module scope so `withDefaults`
-// can reference it (script-setup hoisting restriction).
-const DEFAULT_TYPE_OPTIONS: TypeOption[] = [
-    { value: 'text',     label: 'Text' },
-    { value: 'number',   label: 'Number' },
-    { value: 'phone',    label: 'Phone' },
-    { value: 'email',    label: 'Email' },
-    { value: 'contact',  label: 'Contact' },
-    { value: 'select',   label: 'Select' },
-    { value: 'confirm',  label: 'Confirm' },
-    { value: 'file',     label: 'File' },
-    { value: 'photo',    label: 'Photo' },
-    { value: 'location', label: 'Location' },
-    { value: 'date',     label: 'Date' },
-    { value: 'json',     label: 'JSON / object' },
-]
+// Default types — broad set; nodes that need a narrower one pass `typeOptions` explicitly.
+const DEFAULT_TYPES = [
+    'text', 'number', 'phone', 'email', 'contact', 'select', 'confirm', 'file', 'photo', 'location', 'date', 'json',
+] as const
 
 // Reserved attribute names that collide with canonical contact columns or
 // JSON envelope keys — see Contact Domain in CLAUDE.md.
@@ -42,6 +29,7 @@ import { computed, ref, watch } from 'vue'
 import StorageRadio from './StorageRadio.vue'
 import GroupSelect from './GroupSelect.vue'
 import NameSelect from './NameSelect.vue'
+import { useTranslations } from '@builder/composables/useTranslations'
 import { useFlowVariables } from '@builder/composables/useFlowVariables'
 import { LIST_DEFAULT_SIZE, LIST_MAX_SIZE, LIST_MIN_SIZE } from '@builder/dto/types'
 import type { Variable, VariableStorage, VariableType } from '@builder/dto/types'
@@ -68,7 +56,7 @@ const props = withDefaults(defineProps<{
      */
     ownerNodeId?: string
 }>(), {
-    typeOptions: () => DEFAULT_TYPE_OPTIONS,
+    typeOptions: undefined,
     knownGroups: () => [],
     showGroup:   true,
     showStorage: true,
@@ -82,10 +70,16 @@ const emit = defineEmits<{
     (e: 'update:modelValue', value: Variable): void
 }>()
 
+const { t } = useTranslations()
+
+const typeOptions = computed<TypeOption[]>(() =>
+    props.typeOptions ?? DEFAULT_TYPES.map((value) => ({ value, label: t(`variable_editor.types.${value}`) })),
+)
+
 function defaultVariable(): Variable {
     return {
         name:    '',
-        type:    (props.typeOptions[0]?.value ?? 'text') as VariableType,
+        type:    (typeOptions.value[0]?.value ?? 'text') as VariableType,
         storage: 'contact',
         group:   null,
         isList:  false,
@@ -100,7 +94,7 @@ function normalize(input: Variable | null): Variable {
     const base = input ?? defaultVariable()
     return {
         name:    typeof base.name === 'string' ? base.name : '',
-        type:    (base.type ?? props.typeOptions[0]?.value ?? 'text') as VariableType,
+        type:    (base.type ?? typeOptions.value[0]?.value ?? 'text') as VariableType,
         storage: base.storage === 'session' ? 'session' : 'contact',
         group:   typeof base.group === 'string' && base.group !== '' ? base.group : null,
         isList:  base.isList === true,
@@ -171,16 +165,16 @@ const isExistingName = computed<boolean>(() => {
 const nameError = computed<string | null>(() => {
     const name = state.value.name
     if (name === '') {
-        return 'Name is required'
+        return t('variable_editor.name_required')
     }
     if (name.includes('.')) {
-        return 'Group depth is limited to 1 level'
+        return t('variable_editor.name_depth')
     }
     if (!NAME_PATTERN.test(name)) {
-        return 'Use letters, digits, underscore only'
+        return t('variable_editor.name_chars')
     }
     if (RESERVED_NAMES.has(name)) {
-        return 'Name is reserved'
+        return t('variable_editor.name_reserved')
     }
     return null
 })
@@ -188,7 +182,7 @@ const nameError = computed<string | null>(() => {
 const groupError = computed<string | null>(() => {
     const group = state.value.group
     if (group !== null && RESERVED_GROUPS.has(group)) {
-        return 'Group "meta" is reserved'
+        return t('variable_editor.group_reserved')
     }
     return null
 })
@@ -252,7 +246,9 @@ const maxSizeError = computed<string | null>(() => {
     if (value === null || value === undefined || isValidListSize(value)) {
         return null
     }
-    return `Whole number from ${LIST_MIN_SIZE} to ${LIST_MAX_SIZE}`
+    return t('variable_editor.max_size_error')
+        .replace(':min', String(LIST_MIN_SIZE))
+        .replace(':max', String(LIST_MAX_SIZE))
 })
 
 function onMaxSizeInput(event: Event) {
@@ -284,11 +280,11 @@ function onGroupCreate(name: string) {
 
 <template>
     <div class="variable-storage-editor">
-        <div class="vse-section-title">Save as:</div>
+        <div class="vse-section-title">{{ t('variable_editor.title') }}</div>
 
         <div class="vse-card">
             <div class="vse-row">
-                <label class="vse-label">Name:</label>
+                <label class="vse-label">{{ t('variable_editor.name') }}:</label>
                 <div class="vse-control">
                     <NameSelect
                         :model-value="state.name"
@@ -300,14 +296,14 @@ function onGroupCreate(name: string) {
                     />
                     <div v-if="nameError" class="vse-error">{{ nameError }}</div>
                     <div v-else-if="isExistingName" class="vse-hint vse-hint--warn">
-                        Already used in this flow — will overwrite.
+                        {{ t('variable_editor.name_exists') }}
                     </div>
-                    <div v-else class="vse-hint">Latin letters, digits, underscore — snake_case</div>
+                    <div v-else class="vse-hint">{{ t('variable_editor.name_hint') }}</div>
                 </div>
             </div>
 
             <div v-if="props.showType" class="vse-row">
-                <label class="vse-label">Type:</label>
+                <label class="vse-label">{{ t('variable_editor.type') }}:</label>
                 <div class="vse-control">
                     <select
                         class="vse-input"
@@ -315,7 +311,7 @@ function onGroupCreate(name: string) {
                         @change="onTypeChange"
                     >
                         <option
-                            v-for="opt in props.typeOptions"
+                            v-for="opt in typeOptions"
                             :key="opt.value"
                             :value="opt.value"
                         >
@@ -326,14 +322,14 @@ function onGroupCreate(name: string) {
             </div>
 
             <div v-if="!props.showType && props.typeDisplay" class="vse-row vse-row-inline">
-                <label class="vse-label">Type:</label>
+                <label class="vse-label">{{ t('variable_editor.type') }}:</label>
                 <div class="vse-control vse-control-inline">
                     <span class="vse-type-display">{{ props.typeDisplay }}</span>
                 </div>
             </div>
 
             <div v-if="props.showList" class="vse-row vse-row-inline">
-                <label class="vse-label">List:</label>
+                <label class="vse-label">{{ t('variable_editor.list') }}:</label>
                 <div class="vse-control vse-control-inline">
                     <label class="vse-toggle">
                         <input
@@ -341,13 +337,13 @@ function onGroupCreate(name: string) {
                             :checked="state.isList === true"
                             @change="onListChange"
                         >
-                        <span>Store as list (append each value)</span>
+                        <span>{{ t('variable_editor.list_toggle') }}</span>
                     </label>
                 </div>
             </div>
 
             <div v-if="maxSizeVisible" class="vse-row">
-                <label class="vse-label">Keep last:</label>
+                <label class="vse-label">{{ t('variable_editor.keep_last') }}:</label>
                 <div class="vse-control">
                     <input
                         class="vse-input"
@@ -362,12 +358,12 @@ function onGroupCreate(name: string) {
                         @input="onMaxSizeInput"
                     >
                     <div v-if="maxSizeError" class="vse-error">{{ maxSizeError }}</div>
-                    <div v-else class="vse-hint">Items kept in the list; the oldest drops out. Empty = {{ LIST_DEFAULT_SIZE }}.</div>
+                    <div v-else class="vse-hint">{{ t('variable_editor.max_size_hint').replace(':default', String(LIST_DEFAULT_SIZE)) }}</div>
                 </div>
             </div>
 
             <div v-if="props.showStorage" class="vse-row vse-row-inline">
-                <label class="vse-label">Save to:</label>
+                <label class="vse-label">{{ t('variable_editor.save_to') }}:</label>
                 <div class="vse-control vse-control-inline">
                     <StorageRadio
                         :model-value="state.storage"
@@ -375,13 +371,13 @@ function onGroupCreate(name: string) {
                         @update:model-value="onStorageChange"
                     />
                     <span v-if="storageLocked" class="vse-hint vse-hint--warn vse-hint--inline">
-                        Locked — name already registered in {{ existingForCurrent?.storage }}.
+                        {{ t('variable_editor.locked').replace(':storage', t(`variable_editor.storage_${existingForCurrent?.storage}`)) }}
                     </span>
                 </div>
             </div>
 
             <div v-if="groupVisible" class="vse-row">
-                <label class="vse-label">Group:</label>
+                <label class="vse-label">{{ t('variable_editor.group') }}:</label>
                 <div class="vse-control">
                     <GroupSelect
                         :model-value="state.group"

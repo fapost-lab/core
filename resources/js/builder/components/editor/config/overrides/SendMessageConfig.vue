@@ -19,17 +19,10 @@ import {
 } from '@builder/utils/variableCompiler'
 import type {Variable} from '@builder/dto/types'
 
-const DYNAMIC_ITEM_TYPES = [
-    { value: 'text', label: 'Text' },
-]
-
 // Aligned with SendMessage button-answer taxonomy. Only three types make
 // sense for a tap-on-button scenario: free text, numeric label, or yes/no.
-const BUTTON_VALUE_TYPES = [
-    { value: 'text',    label: 'Text' },
-    { value: 'number',  label: 'Number' },
-    { value: 'confirm', label: 'Yes/No' },
-]
+const BUTTON_VALUE_TYPES = ['text', 'number', 'confirm'] as const
+const CONTENT_TYPES = ['text', 'text_with_keyboard', 'image', 'document', 'video', 'voice'] as const
 
 interface KbButton {
     id: string
@@ -53,6 +46,11 @@ const props = defineProps({
 const emit = defineEmits(['update:config'])
 const builderStore = useBuilderStore()
 const {t} = useTranslations()
+
+const buttonValueTypes = computed(() =>
+    BUTTON_VALUE_TYPES.map((value) => ({value, label: t(`nodes.send_message.answer_types.${value}`)})),
+)
+const dynamicItemTypes = computed(() => [{value: 'text', label: t('nodes.send_message.answer_types.text')}])
 
 const config = computed((): Record<string, unknown> => (props.node.config as Record<string, unknown>) ?? {})
 
@@ -391,32 +389,32 @@ function updateKeyboardMode(value: string) {
 
 <template>
     <div class="accordion">
-        <AccordionSection title="Type" default-open>
+        <AccordionSection :title="t('nodes.send_message.section_type')" default-open>
             <div class="config-field">
-                <div class="field-label">Content type</div>
+                <div class="field-label">{{ t('nodes.send_message.content_type') }}</div>
                 <select
                     class="field-input"
                     :value="contentType"
                     @change="updateContentType(($event.target as HTMLSelectElement).value)"
                 >
-                    <option value="text">Text</option>
-                    <option value="text_with_keyboard" :disabled="hasAddressee">Text with keyboard</option>
-                    <option value="image" :disabled="isAudience">Image</option>
-                    <option value="document" :disabled="isAudience">Document</option>
-                    <option value="video" :disabled="isAudience">Video</option>
-                    <option value="voice" :disabled="isAudience">Voice</option>
+                    <option
+                        v-for="type in CONTENT_TYPES"
+                        :key="type"
+                        :value="type"
+                        :disabled="type === 'text_with_keyboard' ? hasAddressee : (type !== 'text' && isAudience)"
+                    >{{ t(`nodes.send_message.content_types.${type}`) }}</option>
                 </select>
             </div>
 
             <div v-if="showsButtons" class="config-field">
-                <div class="field-label">Keyboard mode</div>
+                <div class="field-label">{{ t('nodes.send_message.keyboard_mode') }}</div>
                 <select
                     class="field-input"
                     :value="keyboardMode"
                     @change="updateKeyboardMode(($event.target as HTMLSelectElement).value)"
                 >
-                    <option value="inline">Inline</option>
-                    <option value="reply">Reply</option>
+                    <option value="inline">{{ t('nodes.send_message.keyboard_modes.inline') }}</option>
+                    <option value="reply">{{ t('nodes.send_message.keyboard_modes.reply') }}</option>
                 </select>
             </div>
         </AccordionSection>
@@ -503,10 +501,10 @@ function updateKeyboardMode(value: string) {
             </template>
         </AccordionSection>
 
-        <AccordionSection v-if="showsButtons && !isReplyKeyboard" title="Behaviour">
+        <AccordionSection v-if="showsButtons && !isReplyKeyboard" :title="t('nodes.send_message.section_behaviour')">
             <div class="config-field">
                 <label class="toggle-row">
-                    <span class="field-label" style="margin:0">Remove keyboard after press</span>
+                    <span class="field-label" style="margin:0">{{ t('nodes.send_message.remove_keyboard') }}</span>
                     <input
                         type="checkbox"
                         class="toggle-check"
@@ -515,17 +513,17 @@ function updateKeyboardMode(value: string) {
                     >
                 </label>
                 <p class="field-hint">
-                    When off, the keyboard stays forever and button presses are handled even after the session ends.
+                    {{ t('nodes.send_message.remove_keyboard_hint') }}
                 </p>
             </div>
             <div class="config-field">
-                <div class="field-label">Timeout seconds</div>
+                <div class="field-label">{{ t('nodes.send_message.timeout') }}</div>
                 <input
                     class="field-input"
                     type="number"
                     min="1"
                     :value="(config.timeout_seconds as number | string | undefined) ?? ''"
-                    placeholder="Optional"
+                    :placeholder="t('nodes.send_message.timeout_placeholder')"
                     @input="update({ timeout_seconds: ($event.target as HTMLInputElement).value === '' ? null : Number(($event.target as HTMLInputElement).value) })"
                 >
             </div>
@@ -533,11 +531,11 @@ function updateKeyboardMode(value: string) {
 
         <AccordionSection
             v-if="contentType === 'text' || contentType === 'text_with_keyboard'"
-            title="Body"
+            :title="t('nodes.send_message.section_body')"
         >
             <div class="config-field">
                 <div class="field-label field-label--row">
-                    Message text
+                    {{ t('nodes.send_message.text') }}
                     <VariablePicker @select="insertText" />
                 </div>
                 <textarea
@@ -545,16 +543,16 @@ function updateKeyboardMode(value: string) {
                     class="field-input"
                     rows="4"
                     :value="String(config.text ?? '')"
-                    placeholder="Welcome, {{flow.name}}"
+                    :placeholder="t('nodes.send_message.text_placeholder')"
                     @input="update({ text: ($event.target as HTMLTextAreaElement).value })"
                     @drop="(v: DragEvent) => { const s = dropInsert(v, String(config.text ?? '')); if (s !== null) update({ text: s }) }"
                 />
             </div>
         </AccordionSection>
 
-        <AccordionSection v-if="showsMediaUrl" title="Media">
+        <AccordionSection v-if="showsMediaUrl" :title="t('nodes.send_message.section_media')">
             <div class="config-field">
-                <div class="field-label">File</div>
+                <div class="field-label">{{ t('nodes.send_message.file') }}</div>
                 <MediaPicker
                     :value="mediaFile"
                     :kind="mediaPickerKind"
@@ -564,7 +562,7 @@ function updateKeyboardMode(value: string) {
 
             <div v-if="showsCaption" class="config-field">
                 <div class="field-label field-label--row">
-                    Caption
+                    {{ t('nodes.send_message.caption') }}
                     <VariablePicker @select="insertCaption" />
                 </div>
                 <textarea
@@ -572,7 +570,7 @@ function updateKeyboardMode(value: string) {
                     class="field-input"
                     rows="3"
                     :value="String(config.caption ?? '')"
-                    placeholder="Optional caption"
+                    :placeholder="t('nodes.send_message.caption_placeholder')"
                     @input="update({ caption: ($event.target as HTMLTextAreaElement).value })"
                     @drop="(v: DragEvent) => { const s = dropInsert(v, String(config.caption ?? '')); if (s !== null) update({ caption: s }) }"
                 />
@@ -581,32 +579,30 @@ function updateKeyboardMode(value: string) {
 
         <AccordionSection
             v-if="showsButtons"
-            title="Buttons"
-            :badge="isDynamic ? 'dynamic' : (buttons.length > 0 ? buttons.length : null)"
+            :title="t('nodes.send_message.buttons')"
+            :badge="isDynamic ? t('nodes.send_message.buttons_dynamic') : (buttons.length > 0 ? buttons.length : null)"
         >
             <!-- Static / Dynamic toggle (inline keyboards only) -->
             <div v-if="!isReplyKeyboard" class="config-field">
-                <div class="field-label">Keyboard type</div>
+                <div class="field-label">{{ t('nodes.send_message.keyboard_type') }}</div>
                 <div class="kb-type-toggle">
                     <button
                         class="kb-type-btn"
                         :class="{ 'kb-type-btn--active': !isDynamic }"
                         type="button"
                         @click="switchKeyboardType('static')"
-                    >Static</button>
+                    >{{ t('nodes.send_message.keyboard_static') }}</button>
                     <button
                         class="kb-type-btn"
                         :class="{ 'kb-type-btn--active': isDynamic, 'kb-type-btn--disabled': dynamicSwitchBlocked }"
                         :disabled="dynamicSwitchBlocked"
-                        :title="dynamicSwitchBlocked ? 'Remove all button connections in the graph before switching to Dynamic' : undefined"
+                        :title="dynamicSwitchBlocked ? t('nodes.send_message.dynamic_blocked') : undefined"
                         type="button"
                         @click="switchKeyboardType('dynamic')"
-                    >Dynamic</button>
+                    >{{ t('nodes.send_message.keyboard_dynamic') }}</button>
                 </div>
                 <p v-if="isDynamic" class="field-hint">
-                    ⚙️ <em>Advanced / Developer feature.</em> Buttons are generated at runtime from a state
-                    collection. Requires an upstream node (e.g. Call) that populates the source path with
-                    objects containing a <em>label</em> field.
+                    ⚙️ <em>{{ t('nodes.send_message.dynamic_advanced') }}</em> {{ t('nodes.send_message.dynamic_hint') }}
                 </p>
             </div>
 
@@ -628,12 +624,12 @@ function updateKeyboardMode(value: string) {
                                 :checked="saveAnswerEnabled"
                                 @change="onSaveAnswerToggle(($event.target as HTMLInputElement).checked)"
                             >
-                            <span class="save-answer-label">Save answer to variable</span>
+                            <span class="save-answer-label">{{ t('nodes.send_message.save_answer') }}</span>
                         </label>
                         <VariableStorageEditor
                             v-if="saveAnswerEnabled"
                             :model-value="answerVariable"
-                            :type-options="BUTTON_VALUE_TYPES"
+                            :type-options="buttonValueTypes"
                             :known-groups="knownGroups"
                             :owner-node-id="String(props.node.id)"
                             show-storage
@@ -647,7 +643,7 @@ function updateKeyboardMode(value: string) {
             <!-- Dynamic keyboard -->
             <template v-else>
                 <div class="config-field">
-                    <div class="field-label">Source collection</div>
+                    <div class="field-label">{{ t('nodes.send_message.dynamic_source') }}</div>
                     <StatePathPicker
                         :model-value="dynamicSource"
                         :allow-manual="false"
@@ -656,12 +652,12 @@ function updateKeyboardMode(value: string) {
                         @update:model-value="updateDynamicSource"
                     />
                     <p class="field-hint">
-                        Choose any user-registered variable (flow.* or contact.*) populated by an upstream node.
+                        {{ t('nodes.send_message.dynamic_source_hint') }}
                     </p>
                 </div>
 
                 <div class="config-field">
-                    <div class="field-label">Buttons per row</div>
+                    <div class="field-label">{{ t('nodes.send_message.dynamic_per_row') }}</div>
                     <input
                         class="field-input"
                         type="number"
@@ -673,10 +669,10 @@ function updateKeyboardMode(value: string) {
                 </div>
 
                 <div class="config-field">
-                    <div class="field-label">Save selected item to</div>
+                    <div class="field-label">{{ t('nodes.send_message.dynamic_save_to') }}</div>
                     <VariableStorageEditor
                         :model-value="dynamicItemVariable"
-                        :type-options="DYNAMIC_ITEM_TYPES"
+                        :type-options="dynamicItemTypes"
                         :known-groups="knownGroups"
                         :owner-node-id="String(props.node.id)"
                         show-storage
@@ -684,7 +680,7 @@ function updateKeyboardMode(value: string) {
                         @update:model-value="onDynamicItemVariableUpdate"
                     />
                     <p class="field-hint">
-                        Full item object is saved here when a button is pressed.
+                        {{ t('nodes.send_message.dynamic_save_to_hint') }}
                     </p>
                 </div>
             </template>

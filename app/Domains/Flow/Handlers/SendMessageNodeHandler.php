@@ -21,6 +21,7 @@ use App\Domains\Flow\State\Variables\Variable;
 use App\Domains\Flow\State\Variables\VariableStorage;
 use App\Domains\Flow\Support\AddresseeResolver;
 use App\Domains\Flow\Support\CallbackDataCodec;
+use BackedEnum;
 use Carbon\Carbon;
 use Fapost\Foundation\DTO\NodeExecutionContext;
 use Fapost\Foundation\DTO\NodeExecutionResult;
@@ -90,6 +91,11 @@ final class SendMessageNodeHandler extends AbstractVersionedHandler implements N
         return 1;
     }
 
+    public function label(): string
+    {
+        return (string) __('builder.nodes.send_message.type_label');
+    }
+
     public function category(): string
     {
         return 'Conversation';
@@ -107,19 +113,19 @@ final class SendMessageNodeHandler extends AbstractVersionedHandler implements N
                 'text'         => '',
             ])
             ->section(
-                Section::make('content', 'Content')
+                Section::make('content', (string) __('builder.nodes.send_message.section_content'))
                     ->icon('chat-bubble-left-right')
                     ->fields([
                         SelectField::make('content_type')
-                            ->label('Content type')
+                            ->label((string) __('builder.nodes.send_message.content_type'))
                             ->required()
-                            ->options(SendMessageContentType::cases())
+                            ->options(self::optionLabels(SendMessageContentType::cases(), 'content_types'))
                             ->default(SendMessageContentType::Text),
                         TextareaField::make('text')
-                            ->label('Text')
+                            ->label((string) __('builder.nodes.send_message.text'))
                             ->default(''),
                         TextField::make('media_file_id')
-                            ->label('Media file')
+                            ->label((string) __('builder.nodes.send_message.file'))
                             ->visibleWhen([
                                 [
                                     'field' => 'content_type',
@@ -133,7 +139,7 @@ final class SendMessageNodeHandler extends AbstractVersionedHandler implements N
                                 ],
                             ]),
                         TextareaField::make('caption')
-                            ->label('Caption')
+                            ->label((string) __('builder.nodes.send_message.caption'))
                             ->visibleWhen([
                                 [
                                     'field' => 'content_type',
@@ -148,33 +154,33 @@ final class SendMessageNodeHandler extends AbstractVersionedHandler implements N
                     ]),
             )
             ->section(
-                Section::make('keyboard', 'Keyboard')
+                Section::make('keyboard', (string) __('builder.nodes.send_message.section_keyboard'))
                     ->icon('rectangle-group')
                     ->fields([
                         SelectField::make('keyboard_mode')
-                            ->label('Keyboard mode')
-                            ->options(KeyboardMode::cases())
+                            ->label((string) __('builder.nodes.send_message.keyboard_mode'))
+                            ->options(self::optionLabels(KeyboardMode::cases(), 'keyboard_modes'))
                             ->default(KeyboardMode::Inline)
                             ->visibleWhen(['content_type' => SendMessageContentType::TextWithKeyboard]),
                         ObjectArrayField::make('buttons')
-                            ->label('Buttons')
+                            ->label((string) __('builder.nodes.send_message.buttons'))
                             ->itemLabel('{label}')
                             ->itemFields([
-                                TextField::make('id')->label('ID')->required(),
-                                TextareaField::make('label')->label('Label')->required(),
-                                TextareaField::make('value')->label('Value'),
+                                TextField::make('id')->label((string) __('builder.nodes.send_message.button_id'))->required(),
+                                TextareaField::make('label')->label((string) __('builder.nodes.send_message.button_label'))->required(),
+                                TextareaField::make('value')->label((string) __('builder.nodes.send_message.button_value')),
                             ])
                             ->visibleWhen(['content_type' => SendMessageContentType::TextWithKeyboard]),
                         ObjectField::make('dynamic_buttons')
-                            ->label('Dynamic buttons')
+                            ->label((string) __('builder.nodes.send_message.dynamic_buttons'))
                             ->fields([
                                 StatePickerField::make('source')
-                                    ->label('Source')
+                                    ->label((string) __('builder.nodes.send_message.dynamic_source'))
                                     ->required()
                                     ->namespaces([StateNamespace::Flow, StateNamespace::Contact])
                                     ->placeholder('flow.items'),
                                 NumberField::make('max_per_row')
-                                    ->label('Max per row')
+                                    ->label((string) __('builder.nodes.send_message.dynamic_per_row'))
                                     ->default(2)
                                     ->min(1)
                                     ->max(8),
@@ -183,64 +189,64 @@ final class SendMessageNodeHandler extends AbstractVersionedHandler implements N
                     ]),
             )
             ->section(
-                Section::make('addressee', 'Send to')
+                Section::make('addressee', (string) __('builder.nodes.send_message.addressee_title'))
                     ->icon('user')
                     ->collapsed()
                     ->fields([
                         ObjectField::make('addressee')
-                            ->label('Addressee')
-                            ->help('Leave empty to send to the contact of the run. A flow started by a schedule, a webhook, an API call or a Core event has no contact and needs one. A message to an addressee cannot wait for an answer; a message to tags or a segment is a text-only broadcast.')
+                            ->label((string) __('builder.nodes.send_message.addressee_title'))
+                            ->help((string) __('builder.nodes.send_message.addressee_hint'))
                             ->fields([
                                 SelectField::make('kind')
-                                    ->label('Kind')
+                                    ->label((string) __('builder.nodes.send_message.section_type'))
                                     ->options(AddresseeResolver::KINDS)
                                     ->default(AddresseeResolver::KIND_CONTACT),
                                 TextField::make('contact')
-                                    ->label('Contact id')
+                                    ->label((string) __('builder.nodes.send_message.addressee_label'))
                                     ->placeholder('{{flow.contact_id}}')
                                     ->visibleWhen(['kind' => AddresseeResolver::KIND_CONTACT]),
                                 ArrayField::make('tags')
-                                    ->label('Tags')
+                                    ->label((string) __('builder.nodes.send_message.addressee_kind_tags'))
                                     ->visibleWhen(['kind' => AddresseeResolver::KIND_TAGS]),
                                 TextField::make('segment_id')
-                                    ->label('Segment')
+                                    ->label((string) __('builder.nodes.send_message.addressee_segment_label'))
                                     ->visibleWhen(['kind' => AddresseeResolver::KIND_SEGMENT]),
                             ]),
                         TextField::make('broadcast_name')
-                            ->label('Broadcast name'),
+                            ->label((string) __('builder.nodes.send_message.broadcast_name_label')),
                         StatePickerField::make('save_broadcast_to')
-                            ->label('Save broadcast to')
+                            ->label((string) __('builder.nodes.send_message.save_broadcast_to_label'))
                             ->namespaces([StateNamespace::Flow])
                             ->placeholder('flow.broadcast'),
                     ]),
             )
             ->section(
-                Section::make('response', 'Response')
+                Section::make('response', (string) __('builder.nodes.send_message.section_response'))
                     ->icon('arrow-down-tray')
                     ->collapsed()
                     ->fields([
                         StatePickerField::make('save_to')
-                            ->label('Save answer to')
+                            ->label((string) __('builder.nodes.send_message.save_to'))
                             ->placeholder('flow.button_answer'),
                         ObjectField::make('save_to_variable')
-                            ->label('Save answer variable')
+                            ->label((string) __('builder.nodes.send_message.save_answer'))
                             ->fields([
-                                TextField::make('name')->label('Name')->required(),
+                                TextField::make('name')->label((string) __('builder.variable_editor.name'))->required(),
                                 SelectField::make('type')
-                                    ->label('Type')
+                                    ->label((string) __('builder.variable_editor.type'))
                                     ->options(['text', 'number', 'confirm'])
                                     ->default('text'),
                                 SelectField::make('storage')
-                                    ->label('Storage')
+                                    ->label((string) __('builder.variable_editor.save_to'))
                                     ->options(['session', 'contact'])
                                     ->default('session'),
-                                TextField::make('group')->label('Group'),
+                                TextField::make('group')->label((string) __('builder.variable_editor.group')),
                             ]),
                         NumberField::make('timeout_seconds')
-                            ->label('Timeout (seconds)')
+                            ->label((string) __('builder.nodes.send_message.timeout'))
                             ->min(1),
                         ToggleField::make('remove_keyboard_after_press')
-                            ->label('Remove keyboard after press')
+                            ->label((string) __('builder.nodes.send_message.remove_keyboard'))
                             ->default(true),
                     ]),
             )
@@ -442,6 +448,23 @@ final class SendMessageNodeHandler extends AbstractVersionedHandler implements N
             stateChanges: $stateChanges,
             metadata: [self::EXTERNAL_MESSAGE_ID_META => $externalMessageId],
         );
+    }
+
+    /**
+     * Dropdown options: value → label in the language of the admin UI.
+     *
+     * @param  list<BackedEnum>  $cases
+     *
+     * @return array<string, string>
+     */
+    private static function optionLabels(array $cases, string $key): array
+    {
+        $options = [];
+        foreach ($cases as $case) {
+            $options[(string) $case->value] = (string) __("builder.nodes.send_message.{$key}.{$case->value}");
+        }
+
+        return $options;
     }
 
     /**

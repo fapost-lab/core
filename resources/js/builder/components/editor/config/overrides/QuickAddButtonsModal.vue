@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {nextTick, ref, useTemplateRef, watch} from 'vue'
+import {computed, nextTick, ref, useTemplateRef, watch} from 'vue'
+import {useTranslations} from '@builder/composables/useTranslations'
 import BaseModal from './BaseModal.vue'
 
 const props = defineProps({
@@ -8,10 +9,16 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'confirm'])
+const {t} = useTranslations()
 
 const chips = ref<string[]>([])
 const inputValue = ref('')
 const inputRef = useTemplateRef('inputRef')
+
+const addLabel = computed(() => {
+    const count = chips.value.length + (inputValue.value.trim() === '' ? 0 : 1)
+    return t(count === 1 ? 'keyboard_editor.quick_add_one' : 'keyboard_editor.quick_add_many').replace(':count', String(count))
+})
 
 watch(() => props.open, async (val) => {
     if (val) {
@@ -65,10 +72,9 @@ function cancel() {
 </script>
 
 <template>
-    <BaseModal :open="open" title="Quick add buttons" width="460px" @close="cancel">
+    <BaseModal :open="open" :title="t('keyboard_editor.quick_title')" width="460px" @close="cancel">
         <p class="qa-hint">
-            Type a label and press <kbd>Enter</kbd> or <kbd>,</kbd> to create a chip.
-            Each chip becomes a button.
+            {{ t('keyboard_editor.quick_hint') }}
         </p>
 
         <div class="qa-chips" @click="inputRef?.focus()">
@@ -81,21 +87,21 @@ function cancel() {
                 v-model="inputValue"
                 type="text"
                 class="qa-input"
-                :placeholder="chips.length === 0 ? 'e.g. Yes, No, Maybe…' : ''"
+                :placeholder="chips.length === 0 ? t('keyboard_editor.quick_placeholder') : ''"
                 @keydown="onInputKeydown"
                 @blur="commitChip"
             >
         </div>
 
         <template #footer>
-            <button type="button" class="qa-btn" @click="cancel">Cancel</button>
+            <button type="button" class="qa-btn" @click="cancel">{{ t('keyboard_editor.cancel') }}</button>
             <button
                 type="button"
                 class="qa-btn qa-btn--primary"
                 :disabled="chips.length === 0 && inputValue.trim() === ''"
                 @click="confirm"
             >
-                Add {{ chips.length + (inputValue.trim() === '' ? 0 : 1) }} button{{ (chips.length + (inputValue.trim() === '' ? 0 : 1)) === 1 ? '' : 's' }}
+                {{ addLabel }}
             </button>
         </template>
     </BaseModal>
