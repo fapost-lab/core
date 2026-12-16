@@ -13,7 +13,8 @@ T0/T1 need only proportional prose, not a matrix.
 
 Beside the map, in the same document, goes the *what can break* table of
 [likely findings](likely-findings.md): each real risk and the test that will show it. A T1 has no
-map: its table goes in the analysis, appended to `task.md` as `jig-analyze` §4 says.
+map: its table goes in the analysis, appended to `task.md` as `jig-analyze` §4 says. Jig reads the
+header `What can break` as data, so it stays English, and each test cell names its path in backticks.
 
 For a changed contract describe relevant added, modified, removed behavior and preserved
 invariants. Give before/after scenarios where needed, and compatibility consequences for
@@ -32,3 +33,5 @@ Write `plan.md` with `jig task artifact write <id> plan --from <file>`, not with
 editing tools: in a task worktree the workspace is reached through a link, and jig is what
 knows where it leads. Once it is written, show it to the user verbatim
 ([show the document](show-the-document.md)). For T2 that adds no stop to the route.
+At full depth a T2 plan is then read in a fresh context before implement, as
+[plan check](plan-check.md) says.

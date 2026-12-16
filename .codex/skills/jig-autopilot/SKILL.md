@@ -43,6 +43,10 @@ entered. End the session there — say the task is paused at their request and h
 - **Check before the review.** The implementer — you or the helper — runs the self-check of
   [jig-implement](../jig-implement/SKILL.md) §5 before the review stage is marked: part of
   implement, not a stage.
+- **Check the plan before the code.** At T2 (full depth) the plan stage ends with
+  [plan check](../jig-task/references/plan-check.md): one fresh reader, its report pasted into
+  `plan.md`. It is part of plan, not a stage: it spends no repair, adds no stop, and a reader that
+  cannot start is one line in `plan.md`.
 - **Review in a fresh context.** Review and architecture review go to a reader who has not seen
   the implementation, briefed as [jig-review](../jig-review/SKILL.md) §1 says. A code review is two
   readers at either depth, Behaviour then Standards, never side by side; only a `narrow` re-review
@@ -73,12 +77,17 @@ entered. End the session there — say the task is paused at their request and h
   ```
 
   Exit 3 means the limit (2 per run) is used up and the run is stopped. Do not try again.
+- **Jig notices circles.** A `stuck:` line — after `repair`, or on stderr after a refusal — is Jig's
+  advice, from its own record of the run: change the approach. Reread the refusal or the failure from
+  its first line, question the assumption behind the step, look one layer away; never the same step
+  again. A third identical refusal stops the run (`going in circles` in its stop reason): treat it
+  like the repair limit, §3 and §5.
 - **Every finding is fixed in the task, and none waits for a person**
   ([findings](../jig-review/references/findings.md), "Decided in the task"). A P2 or P3 fix spends
   no repair and asks for no review round: fix it in the same pass as anything else, or in one pass
   of its own, then close a P2 with `jig task receipt <id> --fixes … --evidence …` on the task's
   tests. A P3 is in the review's report, not the ledger: its fix rides in that evidence, or, with no
-  P2, in `jig task receipt <id> --evidence …`. A repair is for a P0/P1 or a red verification.
+  P2, in `jig task receipt <id> --evidence …`. A repair is for a P0/P1 or a red verification; a deliberate red of a new risk test is not one.
   Dismiss a P2 or P3 only when the task cannot fix it (`future: X`, `out of scope: <why>`); each
   dismissal goes into the pull request with its reason and into **Decided without you**
   (`decide --reason`). No finding is handed to a task of its own.
@@ -102,6 +111,7 @@ In an unattended run there are no stops: §5. Otherwise, on a stop, record it, t
 | Stop | What you ask |
 |---|---|
 | The human gate of a T3/T4 task | Approve or answer the design, with its `## Gate questions` written (`jig-task`, human gate) — shown as [show the document](../jig-task/references/show-the-document.md) says. The person may answer at the gate from their board: that answers the stop too, and `resume` brings back `gate approved` or `gate answered: <their words>` — rework the design and stop at the gate again on the second |
+| Jig stopped the run for going in circles (a refusal three times the same way, or `going in circles` in a repair-limit stop) | How to proceed: what the repeated step was, and another approach, taking it over (§5, "A person takes the task over"), or dropping the task |
 | `repair` exited 3 on a P0/P1 | How to proceed: another approach, dismissing the finding (only with them), dropping the task, or taking it over (§5, "A person takes the task over") |
 | Re-classification to T3 or T4 | The gate for the new design. Up to T2, continue and say so in the report |
 | A decision nobody made | The decision: a product choice not settled in `task.md`, the spec or knowledge. Never guess one |
@@ -152,7 +162,7 @@ A `not merged` ship does not finish the run: it stays on until you ship again on
 
 Hand back the pull request link (or "ready for your commit", or the pushed branch CI lands) and the
 report. The pull request body — in the commit message when `external` leaves no pull request — is short and in English: what changed and why, the review result, the verify result, and the
-report's blocks as they are — never its stage and repair lines, never a task artifact. Its
+report's blocks (**Tests not seen red first** included, like **Decided without you**) as they are — never its stage and repair lines, never a task artifact. Its
 **Changed linked sources — need your review** block, when there is one, goes into the body as it
 is: a file a stub links was edited, and only a human approves the new text (`jig-accept`). It never
 stops the run. A person's answer quoted in **Resumed on an answer** or **Taken over by a person**
@@ -169,10 +179,11 @@ request or its body, write it in the commit message and the hand-back instead.
 
 | Stop | Instead |
 |---|---|
-| The gate of a T3/T4 task, or a re-classification into one | Write the design as usual, its `## Gate questions` included and each one taken as recommended, then `jig task gate <id> approved --by agent`, `jig task autopilot <id> approve --reason "<what was approved>"`, and in `task.md` (`jig task artifact append <id> task --from -`): "Human gate — approved by the agent (unattended)". The approve reason, in English, says what was approved and names the ADR or knowledge holding the detail; it is the design's only trace in the pull request, which never carries `design.md` |
+| The gate of a T3/T4 task, or a re-classification into one | Write the design as usual, its `## Gate questions` holding every question only the human can answer, however many and never in the design's body, each taken as recommended, then `jig task gate <id> approved --by agent`, `jig task autopilot <id> approve --reason "<what was approved>"`, and in `task.md` (`jig task artifact append <id> task --from -`): "Human gate — approved by the agent (unattended)". The approve reason, in English, says what was approved and names the ADR or knowledge holding the detail; it is the design's only trace in the pull request, which never carries `design.md` |
 | A decision nobody made | The most cautious option that is easiest to undo. `jig task autopilot <id> decide --reason "<what you chose, and why>"` |
 | A destructive operation | Never. Find another way or leave that part out, and say so with `decide --reason` |
 | A gate hook refused and the task's work cannot satisfy it | Never waive. `stop --reason` naming the hook, then `jig task ship <id> --message-file <file> --draft` (a draft runs no hook), its body starting `Not finished: hooks.<gate> refused: <why>`. The run stays `stopped`; a person waives it and resumes with `--by human` |
+| Jig stopped the run for going in circles | As for the repair limit: the run ends unfinished in a draft, its body starting `Not finished: <why>`, naming the step that went in circles. `resume --by human` needs a person's actual answer |
 | `repair` exited 3 on a P0/P1 | The run ends unfinished: stage what there is and run `jig task ship <id> --message-file <file> --draft`. The body starts with `Not finished: <why>`, in English like the rest of it. A draft is never merged — under `git.staging_land: external` it is committed and not pushed, since CI lands whatever is pushed; the run stays `stopped`, and the status page shows it waiting. `resume` is refused after the repair limit, including with `--by human`; a person who takes the task on is the one other ending (below) |
 | The class turns out lower | Lower it with `jig task set <id> class <Tn> --reason "<why>"`, except out of T3/T4 below T3: the script refuses that unattended, so keep the route. `end` comes after the knowledge decision, never to start a fresh run |
 

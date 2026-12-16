@@ -107,7 +107,8 @@ their own file is answered by `config unset` too — say that the key then answe
 10. **Cleanup** (`housekeeping.*`, `git.delete_merged_branches`) — one question, offer to skip:
    how long an abandoned task stays in the lists before it goes to the archive
    (`housekeeping.abandoned_ttl`, 14d), how long the trash of closed tasks is kept
-   (`housekeeping.trash_ttl`, 7d), when an untouched task is moved to the archive
+   (`housekeeping.trash_ttl`, 7d), how long the record of what tasks cost, which `jig metrics`
+   reads, is kept (`housekeeping.extract_ttl`, 180d), when an untouched task is moved to the archive
    (`housekeeping.stale_after`, 60d; the archive keeps it, nothing is deleted), how often cleanup runs (`housekeeping.cadence`, whole
    days, 1d), whether it may `git fetch` (`housekeeping.fetch`, true), and whether a branch Jig
    made is deleted once its work has landed (`git.delete_merged_branches`, true — `false` keeps
@@ -125,8 +126,8 @@ their own file is answered by `config unset` too — say that the key then answe
     the folder that holds it.
 13. **Helpers** (`claude.implement_model`, `claude.review_model`, `codex.implement_model`,
     `codex.review_model`) — ask only about the runtime this session uses. Explain that the
-    agent can hand implementation and review to a helper on a chosen model; Jig still checks
-    findings, the review receipt and verification. One review setting covers every review,
+    agent can hand implementation (with the fresh read of a T2 plan) and review to a helper on a
+    chosen model; Jig still checks findings, the review receipt and verification. One review setting covers every review,
     including architecture review. Ask: "Should helpers do the coding and reviews, and on which
     model?" Options: no helpers (default), one model for both, or a different model for each.
     Write the name exactly as the person gives it: Jig does not validate vendor model names. In
