@@ -29786,6 +29786,8 @@ var init_task_state = __esm({
       "notes_through",
       "pr_url",
       "pr_into",
+      "shipped_head",
+      "finishes_epic",
       "promote_url",
       "park_resumed_at",
       "triage_task",
@@ -30610,6 +30612,10 @@ function pidAlive(pid) {
   }
 }
 __name(pidAlive, "pidAlive");
+function cpuCount() {
+  return Math.max(1, nodeOs2.availableParallelism());
+}
+__name(cpuCount, "cpuCount");
 function hostName() {
   try {
     return nodeOs2.hostname();
@@ -30737,7 +30743,7 @@ var exec = /* @__PURE__ */ __name((cmd, args, opts = {}) => {
   for (const name of GIT_LOCATION_ENV) overlay[name] = void 0;
   for (const [name, value] of Object.entries(opts.env ?? {})) overlay[name] = value;
   const run3 = { cwd: opts.cwd, env: overlay, input: opts.input, inherit: opts.inherit, timeoutMs: opts.timeoutMs };
-  if (cmd === "git" && (gitRead(args) || gitLooks(args))) return runProgram(cmd, args, run3);
+  if (cmd === "git" && (gitRead(args) || gitLooks(args) || gitThrowaway(args, opts))) return runProgram(cmd, args, run3);
   if (asksForge(cmd, args, opts)) return runProgram(cmd, args, run3);
   moved();
   return runProgram(cmd, args, run3).finally(moved);
@@ -30773,9 +30779,14 @@ function apiWrites(rest) {
   return false;
 }
 __name(apiWrites, "apiWrites");
-function gitRead(args) {
+function subcommandAt(args) {
   let i = 0;
   while (i < args.length && (args[i] === "-c" || args[i] === "-C")) i += 2;
+  return i;
+}
+__name(subcommandAt, "subcommandAt");
+function gitRead(args) {
+  const i = subcommandAt(args);
   const sub = args[i];
   const rest = args.slice(i + 1);
   const positional = rest.filter((a) => !a.startsWith("-"));
@@ -30792,6 +30803,8 @@ function gitRead(args) {
       return rest.some((a) => a === "--points-at" || a.startsWith("--points-at=") || a === "-l" || a === "--list");
     case "remote":
       return rest[0] === "get-url";
+    case "worktree":
+      return rest[0] === "list";
     case "config":
       return rest.some((a) => a === "--get" || a === "--get-all" || a === "--get-regexp");
     default:
@@ -30849,8 +30862,7 @@ function git(ctx, dir, args, opts) {
 }
 __name(git, "git");
 function gitLooks(args) {
-  let i = 0;
-  while (i < args.length && (args[i] === "-c" || args[i] === "-C")) i += 2;
+  const i = subcommandAt(args);
   const sub = args[i];
   const rest = args.slice(i + 1);
   switch (sub) {
@@ -30869,32 +30881,72 @@ function gitLooks(args) {
       return !rest.some((a) => a === "--output" || a.startsWith("--output="));
     case "hash-object":
       return !rest.includes("-w");
-    case "worktree":
-      return rest[0] === "list";
+    case "var":
+    case "patch-id":
+      return true;
     default:
       return false;
   }
 }
 __name(gitLooks, "gitLooks");
-function runExec(base2) {
+function gitThrowaway(args, opts) {
+  if (opts.throwawayIndex !== true) return false;
+  const index = opts.env?.["GIT_INDEX_FILE"];
+  if (index === void 0 || index === "") return false;
+  const i = subcommandAt(args);
+  const rest = args.slice(i + 1);
+  switch (args[i]) {
+    case "add":
+    case "update-index":
+    case "write-tree":
+      return true;
+    case "rm": {
+      const dashes = rest.indexOf("--");
+      return (dashes < 0 ? rest : rest.slice(0, dashes)).includes("--cached");
+    }
+    case "read-tree":
+      return !rest.some((a) => /^-[a-z]*[um]/.test(a) || a.startsWith("--index-output") || a === "--aggressive" || a.startsWith("--exclude-per-directory"));
+    default:
+      return false;
+  }
+}
+__name(gitThrowaway, "gitThrowaway");
+function runExec(base2, limit = gitParallelism()) {
   const known = /* @__PURE__ */ new Map();
+  let flying = 0;
+  const waiting = [];
+  const free = /* @__PURE__ */ __name(() => {
+    const next = waiting.shift();
+    if (next === void 0) flying--;
+    else next();
+  }, "free");
+  const started2 = /* @__PURE__ */ __name(async (cmd, args, opts) => {
+    if (cmd !== "git" || opts.inherit === true || opts.timeoutMs !== void 0) return base2(cmd, args, opts);
+    if (flying < limit) flying++;
+    else await new Promise((resolve2) => waiting.push(resolve2));
+    try {
+      return await base2(cmd, args, opts);
+    } finally {
+      free();
+    }
+  }, "started");
   const memo2 = /* @__PURE__ */ __name((cmd, args, opts = {}) => {
-    if (cmd === "git" && !gitRead(args) && gitLooks(args)) return base2(cmd, args, opts);
+    if (cmd === "git" && !gitRead(args) && (gitLooks(args) || gitThrowaway(args, opts))) return started2(cmd, args, opts);
     const forge = asksForge(cmd, args, opts);
     const gitRemembered = cmd === "git" && opts.input === void 0 && opts.inherit !== true && opts.timeoutMs === void 0 && gitRead(args);
     const forgeRemembered = forge && (opts.input === void 0 || opts.input === "");
     const remember2 = gitRemembered || forgeRemembered;
     if (!remember2) {
-      if (forge) return base2(cmd, args, opts);
+      if (forge) return started2(cmd, args, opts);
       moved();
-      return base2(cmd, args, opts).finally(moved);
+      return started2(cmd, args, opts).finally(moved);
     }
     const env = opts.env === void 0 ? null : Object.entries(opts.env).map(([k, v]) => [k, v ?? null]);
     const key2 = JSON.stringify([cmd, args, opts.cwd ?? null, env]);
     const now = generation();
     const seen = known.get(key2);
     if (seen !== void 0 && seen.at === now) return seen.answer;
-    const answer2 = base2(cmd, args, opts);
+    const answer2 = started2(cmd, args, opts);
     const entry = { at: now, answer: answer2 };
     known.set(key2, entry);
     const forget = /* @__PURE__ */ __name(() => {
@@ -30912,18 +30964,37 @@ function runExec(base2) {
   return memo2;
 }
 __name(runExec, "runExec");
+function gitParallelism() {
+  return Math.max(1, Math.min(8, cpuCount()));
+}
+__name(gitParallelism, "gitParallelism");
 var runCaches = /* @__PURE__ */ new WeakMap();
-async function runFact(exec2, key2, compute) {
+function runFact(exec2, key2, compute) {
   const cache = runCaches.get(exec2);
   if (cache === void 0) return compute();
   const now = generation();
   const seen = cache.get(key2);
   if (seen !== void 0 && seen.at === now) return seen.value;
-  const value = await compute();
-  if (generation() === now) cache.set(key2, { at: now, value });
+  const value = compute();
+  const entry = { at: now, value };
+  cache.set(key2, entry);
+  const drop2 = /* @__PURE__ */ __name(() => {
+    if (cache.get(key2) === entry) cache.delete(key2);
+  }, "drop");
+  value.then(() => generation() === now ? void 0 : drop2(), drop2);
   return value;
 }
 __name(runFact, "runFact");
+async function inOrder(items, f) {
+  const settled2 = await Promise.allSettled(items.map(async (item2, i) => f(item2, i)));
+  const answers = [];
+  for (const s of settled2) {
+    if (s.status === "rejected") throw s.reason;
+    answers.push(s.value);
+  }
+  return answers;
+}
+__name(inOrder, "inOrder");
 async function waitSeconds(seconds2) {
   await new Promise((resolve2) => setTimeout(resolve2, seconds2 * 1e3));
   moved();
@@ -32143,6 +32214,8 @@ function row(key2, def, kind, allowed, description2) {
   return { key: key2, default: def, kind, allowed: allowed === "" ? [] : allowed.split(","), description: description2 };
 }
 __name(row, "row");
+var RUNNERS = ["subagent", "session"];
+var DEFAULT_RUNNER = RUNNERS[0];
 var KEY_ROWS = [
   row("profiles", "[generic]", "list", "", "Which profiles are active; generic is always included."),
   row("adapters", "[claude, codex]", "list", "", "Which runtimes get Jig's skills installed."),
@@ -32180,6 +32253,7 @@ var KEY_ROWS = [
   row("agent.ci_timeout", "30", "number", "", "Minutes a merge waits for the pull request's checks; 0 looks once."),
   row("autopilot.unattended", "false", "boolean", "true,false", "Whether an autopilot run asks nothing and decides each stop itself."),
   row("autopilot.parallel", "2", "number", "", "How many tasks autopilot builds at once, 1 to 16; a run stopped for a person holds none."),
+  row("autopilot.runner", DEFAULT_RUNNER, "choice", RUNNERS.join(","), "Where the coordinator of an autopilot set runs each task: a subagent, or a session of its own where the runtime can open one."),
   row("route.depth", "full", "choice", "full,lean", "How much of its route a task runs."),
   row("release.merge", "agent", "choice", "agent,human", "Who merges a release in an unattended run."),
   row("upgrade.merge", "agent", "choice", "agent,human", "Whether jig upgrade merges its own pull request on green CI, whatever agent.git says."),
@@ -32219,6 +32293,7 @@ var LOCAL_KEYS = [
   "agent.ci_timeout",
   "autopilot.unattended",
   "autopilot.parallel",
+  "autopilot.runner",
   "route.depth",
   "release.merge",
   "upgrade.merge",
@@ -32238,6 +32313,10 @@ var LOCAL_KEYS = [
   "notify.interactive",
   "github.account"
 ];
+function isRunner(value) {
+  return value !== void 0 && RUNNERS.includes(value);
+}
+__name(isRunner, "isRunner");
 var LOCAL_ONLY_KEYS = [
   "agent.git",
   "autopilot.git",
@@ -32245,6 +32324,7 @@ var LOCAL_ONLY_KEYS = [
   "agent.ci_timeout",
   "autopilot.unattended",
   "autopilot.parallel",
+  "autopilot.runner",
   "route.depth",
   "release.merge",
   "upgrade.merge",
@@ -32463,6 +32543,8 @@ function configValueProblem(key2, value, aiDir = ".ai") {
       return minutes(value) ? void 0 : "not a whole number of minutes (0 to 9999)";
     case "autopilot.parallel":
       return parallel(value) ? void 0 : "not a whole number of tasks (1 to 16)";
+    case "autopilot.runner":
+      return isRunner(value) ? void 0 : `not a runner: ${RUNNERS.join(" or ")}`;
     case "route.depth":
       return value === "full" || value === "lean" ? void 0 : "not a depth: full or lean";
     case "release.merge":
@@ -34240,6 +34322,7 @@ init_paths();
 
 // src/core/git/hash.ts
 init_errors();
+import { createHash } from "node:crypto";
 async function gitDirOf(ctx) {
   const r = await git(ctx, ctx.root, ["rev-parse", "--absolute-git-dir"]);
   if (r.code !== 0) return void 0;
@@ -34262,6 +34345,18 @@ async function hashList(ctx, base2, paths3, onGitStderr) {
   return text(r.stdout).split("\n").filter((l) => l !== "");
 }
 __name(hashList, "hashList");
+function blobHash(format, bytes) {
+  return createHash(format).update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+}
+__name(blobHash, "blobHash");
+async function stdinHash(ctx, input2) {
+  const f = await git(ctx, ctx.root, ["rev-parse", "--show-object-format"]);
+  const format = f.code === 0 ? text(f.stdout).trim() : "sha1";
+  if (format === "sha1" || format === "sha256") return blobHash(format, typeof input2 === "string" ? Buffer.from(input2, "utf8") : input2);
+  const r = await git(ctx, ctx.root, ["hash-object", "--stdin"], { input: input2 });
+  return text(r.stdout).replace(/\n+$/, "");
+}
+__name(stdinHash, "stdinHash");
 function isAbsolutePath(p2) {
   return p2.startsWith("/") || /^[A-Za-z]:[\\/]/.test(p2);
 }
@@ -34637,12 +34732,16 @@ async function revList(ctx, args) {
   return r.code === 0 ? linesOf(r.stdout.toString("utf8")) : [];
 }
 __name(revList, "revList");
+function commitsOf(ctx, tips, baseSha) {
+  return runFact(ctx.exec, JSON.stringify(["commitsOf", ctx.root, tips, baseSha]), () => revList(ctx, ["--parents", "--timestamp", ...tips, `^${baseSha}`]));
+}
+__name(commitsOf, "commitsOf");
 async function settled(ctx, baseSha, stip, wanted) {
   const done = /* @__PURE__ */ new Set();
   if (wanted.length === 0) return done;
   const graph = /* @__PURE__ */ new Map();
   const times = /* @__PURE__ */ new Map();
-  for (const l of await revList(ctx, ["--parents", "--timestamp", stip, `^${baseSha}`])) {
+  for (const l of await commitsOf(ctx, [stip], baseSha)) {
     const [time3, c, ...ps] = l.split(" ");
     times.set(c, Number(time3));
     graph.set(c, ps);
@@ -34919,6 +35018,12 @@ async function stagingStates(ctx, staging, rows) {
 __name(stagingStates, "stagingStates");
 var FROMS = 8;
 async function stagingWalk(ctx, stip, rows, allHeld = false, strict = false) {
+  const asked = rows.map((r) => [r.id, r.branch, r.base, r.tip ?? ""]);
+  const key2 = JSON.stringify(["stagingWalk", ctx.root, stip, asked, allHeld, strict]);
+  return structuredClone(await runFact(ctx.exec, key2, () => walkStaging(ctx, stip, rows, allHeld, strict)));
+}
+__name(stagingWalk, "stagingWalk");
+async function walkStaging(ctx, stip, rows, allHeld, strict) {
   const out5 = /* @__PURE__ */ new Map();
   const reachOf = /* @__PURE__ */ new Map();
   const ownOf = /* @__PURE__ */ new Map();
@@ -34953,7 +35058,7 @@ async function stagingWalk(ctx, stip, rows, allHeld = false, strict = false) {
     const tips = tasks2.filter((t) => t.base === b.base).map((t) => t.tip);
     const graph = /* @__PURE__ */ new Map();
     graphs.set(b.base, graph);
-    for (const l of await refSha(ctx, ["rev-list", "--parents", "--timestamp", ...tips, `^${b.baseSha}`])) {
+    for (const l of await commitsOf(ctx, tips, b.baseSha)) {
       const [time3, c, ...ps] = l.split(" ");
       times.set(c, Number(time3));
       own2.add(`${b.base}\0${c}`);
@@ -34962,7 +35067,7 @@ async function stagingWalk(ctx, stip, rows, allHeld = false, strict = false) {
     }
     const commits = [];
     const stagingGraph = /* @__PURE__ */ new Map();
-    for (const l of await refSha(ctx, ["rev-list", "--parents", "--timestamp", stip, `^${b.baseSha}`])) {
+    for (const l of await commitsOf(ctx, [stip], b.baseSha)) {
       const [time3, c, ...ps] = l.split(" ");
       times.set(c, Number(time3));
       stagingGraph.set(c, ps);
@@ -35047,7 +35152,7 @@ async function stagingWalk(ctx, stip, rows, allHeld = false, strict = false) {
   }
   return walk2();
 }
-__name(stagingWalk, "stagingWalk");
+__name(walkStaging, "walkStaging");
 async function parkedStates(ctx, staging, land3, rows, cache) {
   const states = await stagingStates(ctx, staging, rows);
   const first = /* @__PURE__ */ new Map();
@@ -36710,6 +36815,11 @@ init_errors();
 init_state_read();
 var MIN_LIMIT = 1;
 var MAX_LIMIT = 16;
+function runnerSetting(ctx) {
+  const value = cfg(ctx, ctx.keys, "autopilot.runner");
+  return isRunner(value) ? value : DEFAULT_RUNNER;
+}
+__name(runnerSetting, "runnerSetting");
 function parallelLimit(ctx) {
   const value = cfg(ctx, ctx.keys, "autopilot.parallel", "2");
   if (!/^[0-9]{1,2}$/.test(value)) return 1;
@@ -36829,6 +36939,7 @@ async function gather(ctx) {
     }
   }
   const limit = parallelLimit(ctx);
+  const runner = runnerSetting(ctx);
   const answered = /* @__PURE__ */ new Set();
   const resume2 = [];
   let building = 0;
@@ -36849,7 +36960,7 @@ async function gather(ctx) {
     if (queued.has(`task:${id}`)) continue;
     notQueued++;
   }
-  return { items, facts: facts2, taken, depState: depStates, answered, resume: resume2, limit, building, notQueued };
+  return { items, facts: facts2, taken, depState: depStates, answered, resume: resume2, limit, runner, building, notQueued };
 }
 __name(gather, "gather");
 function awkNumberText(n) {
@@ -37021,7 +37132,8 @@ function decide(t, ahead, skipped) {
     taken: takenLines,
     progress: progress2,
     resume: resume2,
-    slots: { limit: t.limit, building: t.building, free }
+    slots: { limit: t.limit, building: t.building, free },
+    runner: t.runner
   };
 }
 __name(decide, "decide");
@@ -37062,7 +37174,7 @@ function adviceJson(a, notQueued) {
     (r) => `{"ref":${jsonQuote(r.ref)},"id":${jsonQuote(r.ref.slice(5))},"priority":${jsonIntOrNull(r.priority)},"stopped_at":${r.stoppedAt === "-" ? "null" : jsonQuote(r.stoppedAt)},"answered_at":${r.answeredAt === "-" ? "null" : jsonQuote(r.answeredAt)}}`
   ).join(",");
   const slots = `{"limit":${a.slots.limit},"building":${a.slots.building},"free":${a.slots.free}}`;
-  return `{"next":${next},"reason":${reason},"waiting":[${waiting}],"taken":[${taken}],"in_progress":[${progress2}],"blocked":[${blocked}],"not_queued":${notQueued},"resume":[${resume2}],"slots":${slots}}
+  return `{"next":${next},"reason":${reason},"waiting":[${waiting}],"taken":[${taken}],"in_progress":[${progress2}],"blocked":[${blocked}],"not_queued":${notQueued},"resume":[${resume2}],"slots":${slots},"runner":${jsonQuote(a.runner)}}
 `;
 }
 __name(adviceJson, "adviceJson");
@@ -37170,6 +37282,8 @@ function adviceText(ctx, a, notQueued) {
 `;
   }
   if (notQueued > 0) out5 += `not queued: ${notQueued} ${notQueued === 1 ? "task" : "tasks"} \u2014 jig queue set <id> --priority <p>
+`;
+  out5 += `runner: ${a.runner} (autopilot.runner)
 `;
   out5 += `slots: ${a.slots.free} of ${a.slots.limit} free (${a.slots.building} building)
 `;
@@ -39845,47 +39959,34 @@ async function landedRead(ctx) {
   const mb = text(mbr.stdout).replace(/\n+$/, "");
   const d = await git(ctx, ctx.root, ["-c", "core.quotepath=off", "diff", "--name-only", "--no-renames", ref, "--", ".ai/knowledge"]);
   if (d.code !== 0) return [];
-  const out5 = [];
-  for (const rel of text(d.stdout).split("\n")) {
-    if (rel === "" || !isFileAt(ctx, rel)) continue;
-    if ((await git(ctx, ctx.root, ["diff", "--quiet", mb, "--", rel])).code !== 0) continue;
-    const doc = loadDoc(ctx, rel);
-    const st = fmGet(doc, "status");
-    const bst = await fieldAt(ctx, ref, rel, "status");
-    if (bst === "") continue;
-    if (st === "proposed") {
-      if (bst !== "proposed") out5.push(rel);
-      continue;
-    }
-    if (st === "rejected") continue;
-    if (bst === "rejected") {
-      out5.push(rel);
-      continue;
-    }
-    if (bst === "proposed") continue;
-    const src = docSource(doc);
-    if (src === "") continue;
-    const hash2 = fmGet(doc, "source_hash");
-    const bhash = await fieldAt(ctx, ref, rel, "source_hash");
-    if (bhash === "" || bhash === hash2) continue;
-    const s = await sha(ctx, ref);
-    if (s === "") continue;
-    const shown3 = await git(ctx, ctx.root, ["show", `${s}:${src}`]);
-    if (shown3.code !== 0) continue;
-    const gd = await git(ctx, ctx.root, ["rev-parse", "--absolute-git-dir"]);
-    const gitDir = gd.code === 0 ? text(gd.stdout).replace(/\n+$/, "") : "";
-    const hb = await git(ctx, ctx.root, ["hash-object", "--no-filters", "--stdin"], {
-      input: shown3.stdout,
-      ...gitDir === "" ? {} : { env: { GIT_DIR: gitDir } }
-    });
-    const bsrc = hb.code === 0 ? text(hb.stdout).replace(/\n+$/, "") : "";
-    if (bsrc === "" || bsrc !== bhash) continue;
-    if (!isFileAt(ctx, src) || await hashOne(ctx, src) !== bhash) continue;
-    out5.push(rel);
-  }
-  return out5;
+  const rels = text(d.stdout).split("\n").filter((rel) => rel !== "" && isFileAt(ctx, rel));
+  const landed2 = await inOrder(rels, (rel) => landedOne(ctx, ref, mb, rel));
+  return rels.filter((_, i) => landed2[i] === true);
 }
 __name(landedRead, "landedRead");
+async function landedOne(ctx, ref, mb, rel) {
+  if ((await git(ctx, ctx.root, ["diff", "--quiet", mb, "--", rel])).code !== 0) return false;
+  const doc = loadDoc(ctx, rel);
+  const st = fmGet(doc, "status");
+  const bst = await fieldAt(ctx, ref, rel, "status");
+  if (bst === "") return false;
+  if (st === "proposed") return bst !== "proposed";
+  if (st === "rejected") return false;
+  if (bst === "rejected") return true;
+  if (bst === "proposed") return false;
+  const src = docSource(doc);
+  if (src === "") return false;
+  const hash2 = fmGet(doc, "source_hash");
+  const bhash = await fieldAt(ctx, ref, rel, "source_hash");
+  if (bhash === "" || bhash === hash2) return false;
+  const s = await sha(ctx, ref);
+  if (s === "") return false;
+  const shown3 = await git(ctx, ctx.root, ["show", `${s}:${src}`]);
+  if (shown3.code !== 0) return false;
+  if (await stdinHash(ctx, shown3.stdout) !== bhash) return false;
+  return isFileAt(ctx, src) && await hashOne(ctx, src) === bhash;
+}
+__name(landedOne, "landedOne");
 async function refHolds(ctx, ref, rows) {
   const s = ref === "" ? "" : await sha(ctx, ref);
   const blob = /* @__PURE__ */ new Map();
@@ -41730,11 +41831,11 @@ var Out = class {
    * `out_heading <text> <level> <verdict>`: the first line of a sectioned report, `verdict` coloured by `level` on the
    * right edge of the section width, or two spaces after a `text` too long for that.
    */
-  heading(text3, level, verdict) {
-    let pad4 = WIDTH - this.len(text3 + verdict);
+  heading(text3, level, verdict2) {
+    let pad4 = WIDTH - this.len(text3 + verdict2);
     if (pad4 < 2) pad4 = 2;
     const sgr = this.style(level);
-    return `${text3}${" ".repeat(pad4)}${sgr}${verdict}${sgr !== "" ? RESET : ""}
+    return `${text3}${" ".repeat(pad4)}${sgr}${verdict2}${sgr !== "" ? RESET : ""}
 `;
   }
   /** `out_section <title> [<counts>]`: a blank line, then the title on a rule drawn to the section width. */
@@ -43794,6 +43895,14 @@ function makeTempFile3(dir, prefix) {
   return void 0;
 }
 __name(makeTempFile3, "makeTempFile");
+function makeTempText(dir, prefix, text3) {
+  const file2 = makeTempFile3(dir, prefix);
+  if (file2 === void 0) return void 0;
+  if (writeText2(file2, text3)) return file2;
+  removeFile2(file2);
+  return void 0;
+}
+__name(makeTempText, "makeTempText");
 function writeText2(p2, text3) {
   try {
     writeFile(p2, text3);
@@ -44859,11 +44968,13 @@ var ProfileRun = class {
   }
   /**
    * `jp_exec <cmd...>`: run a tool and keep its output as `run` does, with no verdict line: its exit code, for a profile that reads
-   * it itself (shell). `unset` names variables the tool must not inherit; a tool that cannot be started answers 127.
+   * it itself (shell). `unset` names variables the tool must not inherit; `set` gives it variables of its own, applied after `unset`,
+   * so a name in both is set. A tool that cannot be started answers 127.
    */
-  async exec(argv, unset = []) {
+  async exec(argv, unset = [], set2 = {}) {
     const env = {};
     for (const name of unset) env[name] = void 0;
+    for (const [name, value] of Object.entries(set2)) env[name] = value;
     const r = await this.start(argv, this.toolMode, env);
     if (this.toolMode !== "live") {
       this.out += r.stdout.toString("utf8");
@@ -47053,50 +47164,64 @@ var shell = /* @__PURE__ */ __name(async (input2, host) => {
   const suiteUnset = ["JIG_VERIFY_BASE", "JIG_VERIFY_FULL_RUN", "JIG_VERIFY_MAPPED_ALL"];
   if (testsCovered) {
   } else if (runnable()) {
-    if (scoped) {
-      let filters = trimCi(sortedUnique(await testFilters()));
-      let reason = "not narrowable";
-      const all = hasAll(filters);
-      if (filters.length > 0 && !all) {
-        const names3 = testNames();
-        const missing = filters.find((f) => !names3.includes(f));
-        if (missing !== void 0) {
-          reason = `filter '${missing}' selects no tests`;
-          filters = ["ALL"];
-        }
+    let listFile;
+    const suiteSet = /* @__PURE__ */ __name(() => {
+      if (host.exec !== void 0) return {};
+      if (listFile === void 0) {
+        listFile = makeTempText(host.tmpDir, "jig-verify-files", changedFiles2.map((c) => `${c}
+`).join(""));
+        if (listFile === void 0) throw new Error("verify: cannot create temporary file");
       }
-      const full2 = all || filters.length === 1 && filters[0] === "ALL";
-      if (full2 && ciFull) {
-        p2.line(`shell: ${TESTS_LABEL3}: skip (scope: ${reason}, full set left to CI)`);
-      } else if (full2) {
-        ranAny = true;
-        const cmd = p2.checkCmd("tests", TESTS_LABEL3, "full", ["tests/run.sh"]);
-        if (cmd !== void 0) testsVerdict(await p2.exec(cmd, suiteUnset), `scope: ${reason}, ran full set`);
-      } else if (filters.length === 0) {
-        p2.line(`shell: ${TESTS_LABEL3}: skip (scope: no changed file maps to a test)`);
-      } else {
-        ranAny = true;
-        let worst = 0;
-        let count = 0;
-        let table = false;
-        for (const filter of filters) {
-          if (filter === "") continue;
-          count++;
-          const cmd = p2.checkCmd("tests", TESTS_LABEL3, "narrowed", ["tests/run.sh"], [filter]);
-          if (cmd === void 0) {
-            table = true;
-            break;
+      return { JIG_VERIFY_SCOPE: "changed", JIG_VERIFY_FILES: listFile };
+    }, "suiteSet");
+    if (scoped) {
+      try {
+        let filters = trimCi(sortedUnique(await testFilters()));
+        let reason = "not narrowable";
+        const all = hasAll(filters);
+        if (filters.length > 0 && !all) {
+          const names3 = testNames();
+          const missing = filters.find((f) => !names3.includes(f));
+          if (missing !== void 0) {
+            reason = `filter '${missing}' selects no tests`;
+            filters = ["ALL"];
           }
-          const rc = await p2.exec(cmd, suiteUnset);
-          if (rc >= 128 || rc === 3) worst = rc;
-          else if (rc !== 0 && worst === 0) worst = 1;
         }
-        if (table) {
-        } else if (ciLeft) {
-          testsVerdict(worst, `scope: ${count} filters, full set left to CI`);
+        const full2 = all || filters.length === 1 && filters[0] === "ALL";
+        if (full2 && ciFull) {
+          p2.line(`shell: ${TESTS_LABEL3}: skip (scope: ${reason}, full set left to CI)`);
+        } else if (full2) {
+          ranAny = true;
+          const cmd = p2.checkCmd("tests", TESTS_LABEL3, "full", ["tests/run.sh"]);
+          if (cmd !== void 0) testsVerdict(await p2.exec(cmd, suiteUnset, suiteSet()), `scope: ${reason}, ran full set`);
+        } else if (filters.length === 0) {
+          p2.line(`shell: ${TESTS_LABEL3}: skip (scope: no changed file maps to a test)`);
         } else {
-          testsVerdict(worst, `scope: ${count} filters`);
+          ranAny = true;
+          let worst = 0;
+          let count = 0;
+          let table = false;
+          for (const filter of filters) {
+            if (filter === "") continue;
+            count++;
+            const cmd = p2.checkCmd("tests", TESTS_LABEL3, "narrowed", ["tests/run.sh"], [filter]);
+            if (cmd === void 0) {
+              table = true;
+              break;
+            }
+            const rc = await p2.exec(cmd, suiteUnset, suiteSet());
+            if (rc >= 128 || rc === 3) worst = rc;
+            else if (rc !== 0 && worst === 0) worst = 1;
+          }
+          if (table) {
+          } else if (ciLeft) {
+            testsVerdict(worst, `scope: ${count} filters, full set left to CI`);
+          } else {
+            testsVerdict(worst, `scope: ${count} filters`);
+          }
         }
+      } finally {
+        if (listFile !== void 0) removeFile2(listFile);
       }
     } else {
       ranAny = true;
@@ -49032,7 +49157,6 @@ init_errors();
 init_paths();
 
 // src/core/install/section.ts
-import { createHash } from "node:crypto";
 var BEGIN = /^<!-- jig:begin -->[ \t\n\v\f\r]*$/;
 var END = /^<!-- jig:end -->[ \t\n\v\f\r]*$/;
 function textLines2(t) {
@@ -49071,18 +49195,9 @@ function sectionRead(file2) {
 }
 __name(sectionRead, "sectionRead");
 async function sectionHash(ctx, file2) {
-  const body = sectionRead(file2);
-  const f = await git(ctx, ctx.root, ["rev-parse", "--show-object-format"]);
-  const format = f.code === 0 ? text(f.stdout).trim() : "sha1";
-  if (format === "sha1" || format === "sha256") return blobHash(format, Buffer.from(body, "utf8"));
-  const r = await git(ctx, ctx.root, ["hash-object", "--stdin"], { input: body });
-  return text(r.stdout).replace(/\n+$/, "");
+  return stdinHash(ctx, sectionRead(file2));
 }
 __name(sectionHash, "sectionHash");
-function blobHash(format, bytes) {
-  return createHash(format).update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
-}
-__name(blobHash, "blobHash");
 async function sectionReportState(ctx, file2, recorded) {
   if (sectionState(file2) !== "ok" || recorded === "") return "unmarked";
   return await sectionHash(ctx, file2) === (recorded.split(" ")[0] ?? "") ? "current" : "modified";
@@ -53427,7 +53542,7 @@ var SUBS = {
   "request-review": "usage: jig task request-review <id> --reviewer <login|name>... [--by human] [--revision <n>] [--json]\n",
   "merge-pr": "usage: jig task merge-pr <id> [--by human] [--revision <n>] [--json]\n",
   "pr-status": "usage: jig task pr-status <id> --json\n",
-  autopilot: "usage: jig task autopilot <id> start [--phase <spec-id>/<n>]\n       jig task autopilot <id> stage <name>\n       jig task autopilot <id> repair --reason <text>\n       jig task autopilot <id> stop --reason <text>\n       jig task autopilot <id> approve --reason <text>\n       jig task autopilot <id> decide --reason <text>\n       jig task autopilot <id> answer --answer <the human's answer> [--by human]\n       jig task autopilot <id> resume --answer <the human's answer>\n       jig task autopilot <id> resume   (after an answer was recorded)\n       jig task autopilot <id> handover --by human --answer <the person's words>\n       jig task autopilot <id> end [--reason <how it ended>]\n       jig task autopilot <id> report\n",
+  autopilot: "usage: jig task autopilot <id> start [--phase <spec-id>/<n>] [--runner subagent|session]\n       jig task autopilot <id> stage <name>\n       jig task autopilot <id> repair --reason <text>\n       jig task autopilot <id> stop --reason <text>\n       jig task autopilot <id> approve --reason <text>\n       jig task autopilot <id> decide --reason <text>\n       jig task autopilot <id> pickup --reason <what the run left undone>\n       jig task autopilot <id> answer --answer <the human's answer> [--by human]\n       jig task autopilot <id> resume --answer <the human's answer>\n       jig task autopilot <id> resume   (after an answer was recorded)\n       jig task autopilot <id> handover --by human --answer <the person's words>\n       jig task autopilot <id> end [--reason <how it ended>]\n       jig task autopilot <id> report\n",
   gate: "usage: jig task gate <id> approved [--by human|agent] [--revision <n>] [--json]\n       jig task gate <id> answered --answer <the human's answer> [--revision <n>] [--json]\n",
   waive: "usage: jig task waive <id> ready|consolidate|ship <path> --reason <text>\n       jig task waive <id> ready|consolidate|ship <path> --withdraw\n",
   route: "usage: jig task route <id>\n"
@@ -53448,9 +53563,8 @@ async function designHash(ctx, id) {
   }
   const hashes = await hashList(ctx, dir, files);
   const lines7 = files.map((f, i) => `${f} ${hashes[i] ?? ""}`).join("\n");
-  const r = await git(ctx, ctx.root, ["hash-object", "--stdin"], { input: `${lines7}
-` });
-  return text(r.stdout).replace(/\n+$/, "");
+  return stdinHash(ctx, `${lines7}
+`);
 }
 __name(designHash, "designHash");
 async function gateState(ctx, id) {
@@ -53591,7 +53705,7 @@ async function reviewTrees(ctx, dir) {
   const tmpdir2 = paths.fromOs(bashTempDir(ctx.env));
   const index = freeTempPath(tmpdir2, "jig-task-review-tree");
   if (index === void 0) return void 0;
-  const over2 = /* @__PURE__ */ __name((args, input2) => git(ctx, dir, [...INDEX_CONFIG, ...args], { env: { GIT_INDEX_FILE: paths.toOs(index) }, ...input2 === void 0 ? {} : { input: input2 } }), "over");
+  const over2 = /* @__PURE__ */ __name((args, input2) => git(ctx, dir, [...INDEX_CONFIG, ...args], { env: { GIT_INDEX_FILE: paths.toOs(index) }, throwawayIndex: true, ...input2 === void 0 ? {} : { input: input2 } }), "over");
   try {
     if ((await git(ctx, dir, ["rev-parse", "--verify", "--quiet", "HEAD"])).code === 0) {
       if (!await seedIndex(ctx, dir, index, over2)) {
@@ -53633,15 +53747,11 @@ async function reviewChangedFiles(ctx, id, dir, trees) {
   return sortUnique((await ownChangeNames(ctx, dir, mb, trees.own)).names);
 }
 __name(reviewChangedFiles, "reviewChangedFiles");
-async function hashStdin(ctx, input2) {
-  return chomp6(out(await git(ctx, ctx.root, ["hash-object", "--stdin"], { input: input2 })));
-}
-__name(hashStdin, "hashStdin");
 async function diffHash(ctx, id, dir, trees) {
   const mb = await reviewMergeBase(ctx, id, dir);
   if (mb === void 0) return `tree:${trees.own}`;
   const r = await git(ctx, dir, ["diff-tree", "-r", "--no-renames", mb, trees.own, ...OWN_CHANGE]);
-  return hashStdin(ctx, r.stdout);
+  return stdinHash(ctx, r.stdout);
 }
 __name(diffHash, "diffHash");
 async function taskChangeHash(ctx, id) {
@@ -53717,7 +53827,7 @@ async function contextLines(ctx, id, dir, write2, trees) {
 }
 __name(contextLines, "contextLines");
 function hashContextLines(ctx, lines7) {
-  return hashStdin(ctx, lines7.length === 0 ? "" : `${lines7.join("\n")}
+  return stdinHash(ctx, lines7.length === 0 ? "" : `${lines7.join("\n")}
 `);
 }
 __name(hashContextLines, "hashContextLines");
@@ -54203,6 +54313,7 @@ function runFacts(run3) {
       stoppedAt = void 0;
     }
   }
+  const named = [...run3].reverse().find((e) => e.event === "runner")?.text;
   return {
     mode: start2.text.startsWith("unattended") ? "unattended" : "attended",
     started: start2.at,
@@ -54215,7 +54326,9 @@ function runFacts(run3) {
     approves: count("approve"),
     total: over2 === void 0 ? null : seconds(start2.at, over2.at),
     waiting_person: waiting,
-    review_rounds: run3.filter((e) => e.event === "stage" && REVIEWS.has(e.text)).length
+    review_rounds: run3.filter((e) => e.event === "stage" && REVIEWS.has(e.text)).length,
+    runner: isRunner(named) ? named : null,
+    pickups: count("pickup")
   };
 }
 __name(runFacts, "runFacts");
@@ -54307,18 +54420,7 @@ function toolUseIds(text3) {
 }
 __name(toolUseIds, "toolUseIds");
 function ranCommand(text3, needle) {
-  if (!text3.includes(needle)) return false;
-  for (const raw of text3.split("\n")) {
-    if (!raw.includes(needle) || !raw.includes('"tool_use"')) continue;
-    const line = parse3(raw);
-    if (line === void 0) continue;
-    for (const b of blocks(line)) {
-      if (b["type"] !== "tool_use") continue;
-      const input2 = b["input"];
-      if (isObj(input2) && typeof input2["command"] === "string" && input2["command"].includes(needle)) return true;
-    }
-  }
-  return false;
+  return firstRanAt(text3, needle) !== void 0;
 }
 __name(ranCommand, "ranCommand");
 function configDir(env) {
@@ -54353,25 +54455,37 @@ function toolUseIdOfMeta(file2) {
   return typeof id === "string" ? id : void 0;
 }
 __name(toolUseIdOfMeta, "toolUseIdOfMeta");
-function ownRoots(q, found, fromMs) {
-  const needle = `autopilot ${q.task} stage`;
+function stageNeedle(task) {
+  return `autopilot ${task} stage`;
+}
+__name(stageNeedle, "stageNeedle");
+function sessionFiles(env) {
+  const session = env["CLAUDE_CODE_SESSION_ID"] ?? "";
+  if (session === "" || !validTaskId(session)) return "no Claude Code session id";
+  const base2 = configDir(env);
+  if (base2 === void 0) return "no Claude Code configuration directory";
+  return discover(base2, session);
+}
+__name(sessionFiles, "sessionFiles");
+function ownRoots(task, found, fromMs) {
+  const needle = stageNeedle(task);
   const roots = [];
   for (const file2 of [...found.mains, ...found.subs.map((s) => s.file)]) {
     const m = mtimeMs(file2);
     if (m === void 0 || m < fromMs) continue;
     const text3 = readText(file2);
-    if (text3 !== void 0 && ranCommand(text3, needle)) roots.push(file2);
+    if (text3 !== void 0 && ranCommand(text3, needle)) roots.push({ file: file2, text: text3 });
   }
   return roots;
 }
 __name(ownRoots, "ownRoots");
 function owned(roots, found, fromMs) {
-  const own2 = new Set(roots);
+  const own2 = new Set(roots.map((r) => r.file));
   const ids = /* @__PURE__ */ new Set();
-  const take2 = /* @__PURE__ */ __name((file2) => {
-    for (const id of toolUseIds(readText(file2) ?? "")) ids.add(id);
+  const take2 = /* @__PURE__ */ __name((text3) => {
+    for (const id of toolUseIds(text3)) ids.add(id);
   }, "take");
-  for (const r of own2) take2(r);
+  for (const r of roots) take2(r.text);
   const pending2 = found.subs.filter((s) => !own2.has(s.file) && (mtimeMs(s.file) ?? 0) >= fromMs);
   for (let grew = true; grew; ) {
     grew = false;
@@ -54380,13 +54494,34 @@ function owned(roots, found, fromMs) {
       const id = toolUseIdOfMeta(s.meta);
       if (id === void 0 || !ids.has(id)) continue;
       own2.add(s.file);
-      take2(s.file);
+      take2(readText(s.file) ?? "");
       grew = true;
     }
   }
   return [...own2];
 }
 __name(owned, "owned");
+function lineUsage(line) {
+  if (line["type"] !== "assistant") return void 0;
+  const message = line["message"];
+  if (!isObj(message) || !isObj(message["usage"])) return void 0;
+  const model = message["model"];
+  if (typeof model !== "string" || model === "<synthetic>") return void 0;
+  const usage4 = message["usage"];
+  const creation = usage4["cache_creation"];
+  return {
+    model,
+    speed: typeof usage4["speed"] === "string" ? usage4["speed"] : "standard",
+    input: num(usage4["input_tokens"]),
+    output: num(usage4["output_tokens"]),
+    cache_read: num(usage4["cache_read_input_tokens"]),
+    cache_write_5m: isObj(creation) ? num(creation["ephemeral_5m_input_tokens"]) : num(usage4["cache_creation_input_tokens"]),
+    cache_write_1h: isObj(creation) ? num(creation["ephemeral_1h_input_tokens"]) : 0,
+    at: typeof line["timestamp"] === "string" ? Date.parse(line["timestamp"]) : Number.NaN,
+    id: typeof message["id"] === "string" ? message["id"] : void 0
+  };
+}
+__name(lineUsage, "lineUsage");
 function sum(files, fromMs, toMs) {
   const seen = /* @__PURE__ */ new Set();
   const by = /* @__PURE__ */ new Map();
@@ -54400,50 +54535,38 @@ function sum(files, fromMs, toMs) {
         if (Number.isFinite(t) && !(t >= fromMs && t < toMs)) continue;
       }
       const line = parse3(raw);
-      if (line === void 0 || line["type"] !== "assistant") continue;
-      const message = line["message"];
-      if (!isObj(message) || !isObj(message["usage"])) continue;
-      const model = message["model"];
-      if (typeof model !== "string" || model === "<synthetic>") continue;
-      const at = typeof line["timestamp"] === "string" ? Date.parse(line["timestamp"]) : Number.NaN;
-      if (!(at >= fromMs && at < toMs)) continue;
-      const id = message["id"];
-      if (typeof id === "string") {
-        if (seen.has(id)) continue;
-        seen.add(id);
+      const u2 = line === void 0 ? void 0 : lineUsage(line);
+      if (u2 === void 0 || !(u2.at >= fromMs && u2.at < toMs)) continue;
+      if (u2.id !== void 0) {
+        if (seen.has(u2.id)) continue;
+        seen.add(u2.id);
       }
-      const usage4 = message["usage"];
-      const speed = typeof usage4["speed"] === "string" ? usage4["speed"] : "standard";
-      const creation = usage4["cache_creation"];
-      const write5 = isObj(creation) ? num(creation["ephemeral_5m_input_tokens"]) : num(usage4["cache_creation_input_tokens"]);
-      const write1 = isObj(creation) ? num(creation["ephemeral_1h_input_tokens"]) : 0;
-      const key2 = `${model}	${speed}`;
-      const row3 = by.get(key2) ?? { model, speed, messages: 0, input: 0, output: 0, cache_read: 0, cache_write_5m: 0, cache_write_1h: 0 };
+      const key2 = `${u2.model}	${u2.speed}`;
+      const row3 = by.get(key2) ?? { model: u2.model, speed: u2.speed, messages: 0, input: 0, output: 0, cache_read: 0, cache_write_5m: 0, cache_write_1h: 0 };
       row3.messages += 1;
-      row3.input += num(usage4["input_tokens"]);
-      row3.output += num(usage4["output_tokens"]);
-      row3.cache_read += num(usage4["cache_read_input_tokens"]);
-      row3.cache_write_5m += write5;
-      row3.cache_write_1h += write1;
+      row3.input += u2.input;
+      row3.output += u2.output;
+      row3.cache_read += u2.cache_read;
+      row3.cache_write_5m += u2.cache_write_5m;
+      row3.cache_write_1h += u2.cache_write_1h;
       by.set(key2, row3);
     }
   }
   return addTokens([[...by.values()]]);
 }
 __name(sum, "sum");
+var NO_ROOT_SOURCE = "unavailable: no transcript marked a stage of this task";
+var PICKUP_SOURCE_PREFIX = "unavailable: after a pickup, closed by the coordinator";
 function windowTokens(ctx, q) {
   const unavailable = /* @__PURE__ */ __name((why) => ({ tokens: null, source: `unavailable: ${why}` }), "unavailable");
   try {
-    const session = ctx.env["CLAUDE_CODE_SESSION_ID"] ?? "";
-    if (session === "" || !validTaskId(session)) return unavailable("no Claude Code session id");
-    const base2 = configDir(ctx.env);
-    if (base2 === void 0) return unavailable("no Claude Code configuration directory");
+    const found = sessionFiles(ctx.env);
+    if (typeof found === "string") return unavailable(found);
     const fromMs = Date.parse(q.from);
     const toMs = Date.parse(q.to);
     if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return unavailable("the window has no readable times");
-    const found = discover(base2, session);
-    const roots = ownRoots(q, found, fromMs);
-    if (roots.length === 0) return unavailable("no transcript marked a stage of this task");
+    const roots = ownRoots(q.task, found, fromMs);
+    if (roots.length === 0) return { tokens: null, source: NO_ROOT_SOURCE };
     const files = owned(roots, found, fromMs);
     return { tokens: sum(files, fromMs, toMs), source: `claude-code: ${files.length} transcript${files.length === 1 ? "" : "s"}` };
   } catch (e) {
@@ -54451,6 +54574,59 @@ function windowTokens(ctx, q) {
   }
 }
 __name(windowTokens, "windowTokens");
+function firstRanAt(text3, needle) {
+  if (!text3.includes(needle)) return void 0;
+  let first;
+  for (const raw of text3.split("\n")) {
+    if (!raw.includes(needle) || !raw.includes('"tool_use"')) continue;
+    const line = parse3(raw);
+    if (line === void 0) continue;
+    const at = typeof line["timestamp"] === "string" ? Date.parse(line["timestamp"]) : Number.NaN;
+    if (!Number.isFinite(at)) continue;
+    for (const b of blocks(line)) {
+      if (b["type"] !== "tool_use") continue;
+      const input2 = b["input"];
+      if (isObj(input2) && typeof input2["command"] === "string" && input2["command"].includes(needle)) {
+        if (first === void 0 || at < first) first = at;
+      }
+    }
+  }
+  return first;
+}
+__name(firstRanAt, "firstRanAt");
+function firstRequest(text3, fromMs) {
+  let best;
+  for (const raw of text3.split("\n")) {
+    if (!raw.includes('"usage"')) continue;
+    const line = parse3(raw);
+    const u2 = line === void 0 ? void 0 : lineUsage(line);
+    if (u2 === void 0 || !Number.isFinite(u2.at) || u2.at < fromMs) continue;
+    if (best === void 0 || u2.at < best.at) best = { at: u2.at, tokens: u2.input + u2.cache_read + u2.cache_write_5m + u2.cache_write_1h };
+  }
+  return best?.tokens;
+}
+__name(firstRequest, "firstRequest");
+function startContext(ctx, q) {
+  const unavailable = /* @__PURE__ */ __name((why) => ({ tokens: null, source: `unavailable: ${why}` }), "unavailable");
+  try {
+    const found = sessionFiles(ctx.env);
+    if (typeof found === "string") return unavailable(found);
+    const fromMs = Date.parse(q.from);
+    if (!Number.isFinite(fromMs)) return unavailable("the run has no readable start time");
+    const needle = stageNeedle(q.task);
+    let root;
+    for (const { text: text3 } of ownRoots(q.task, found, fromMs)) {
+      const at = firstRanAt(text3, needle);
+      if (at !== void 0 && (root === void 0 || at < root.at)) root = { text: text3, at };
+    }
+    if (root === void 0) return { tokens: null, source: NO_ROOT_SOURCE };
+    const tokens = firstRequest(root.text, fromMs);
+    return tokens === void 0 ? unavailable("the task's transcript has no request") : { tokens, source: "claude-code" };
+  } catch (e) {
+    return unavailable(e instanceof Error ? e.message.split("\n")[0] ?? "error" : "error");
+  }
+}
+__name(startContext, "startContext");
 
 // src/core/metrics/capture.ts
 var CHANGE_FILE = "change";
@@ -54476,7 +54652,11 @@ async function captureStage(ctx, id, event) {
     if (event === "end") await keepChange(ctx, id, false);
     const seg = segments(run3).find((s) => s.closedBy === run3.length - 1);
     if (seg === void 0) return;
-    const got = windowTokens(ctx, { task: id, from: seg.from, to: seg.to });
+    let got = windowTokens(ctx, { task: id, from: seg.from, to: seg.to });
+    if (got.tokens === null && got.source === NO_ROOT_SOURCE && run3.slice(0, -1).some((e) => e.event === "pickup")) {
+      got = { tokens: null, source: `${PICKUP_SOURCE_PREFIX}, whose tokens are not the task's` };
+    }
+    const context = seg.stage === "start" ? startContext(ctx, { task: id, from: run3[0]?.at ?? seg.from }) : void 0;
     appendJournal(ctx, "stage", {
       task: id,
       stage: seg.stage,
@@ -54484,7 +54664,8 @@ async function captureStage(ctx, id, event) {
       to: seg.to,
       seconds: seg.seconds,
       tokens: got.tokens,
-      tokens_source: got.source
+      tokens_source: got.source,
+      ...context === void 0 ? {} : { context_start: context.tokens, context_start_source: context.source }
     });
   } catch {
   }
@@ -55415,10 +55596,16 @@ function handoverRefusal(ctx, id) {
 __name(handoverRefusal, "handoverRefusal");
 async function start(ctx, id, args, io) {
   let phase = "";
+  let runner = "";
   for (let i = 0; i < args.length; ) {
     if (args[i] === "--phase") {
       if (args.length - i < 2) throw die("task autopilot start: --phase requires a value");
       phase = args[i + 1];
+      i += 2;
+    } else if (args[i] === "--runner") {
+      if (args.length - i < 2) throw die("task autopilot start: --runner requires a value");
+      runner = args[i + 1];
+      if (!isRunner(runner)) throw die(`task autopilot start: --runner takes ${RUNNERS.join(" or ")}: ${runner}`);
       i += 2;
     } else {
       throw die(`task autopilot start: unknown argument: ${args[i]}`);
@@ -55454,6 +55641,7 @@ async function start(ctx, id, args, io) {
   } else {
     log(ctx, id, "start", mode);
   }
+  if (runner !== "") log(ctx, id, "runner", runner);
   let out5 = mode === "unattended" ? "autopilot: on (unattended)\n" : "autopilot: on\n";
   if (phase !== "") out5 += `phase: ${phase}
 `;
@@ -55559,6 +55747,19 @@ async function unattendedEvent(ctx, id, event, args, io) {
   return 0;
 }
 __name(unattendedEvent, "unattendedEvent");
+async function pickup(ctx, id, args, io) {
+  const reason = reasonArg(args, "pickup");
+  await guard3(ctx, id, "task autopilot pickup");
+  const run3 = stateGet(ctx, id, "autopilot");
+  if (run3 === "stopped") throw die(`task autopilot pickup: ${id} is stopped; if a person answers: jig task autopilot ${id} resume --answer <text>; if a person takes the task on: jig task autopilot ${id} handover --by human --answer <text>`);
+  if (stateGet(ctx, id, "autopilot_handover") !== "") throw die(`task autopilot pickup: ${id}'s run ended when a person took it over; there is nothing to pick up`);
+  if (run3 !== "on" && run3 !== "done") throw die(`task autopilot pickup: no autopilot run: ${id}; run: jig task autopilot ${id} start`);
+  log(ctx, id, "pickup", reason);
+  io.out(`pickup: ${reason}
+`);
+  return 0;
+}
+__name(pickup, "pickup");
 async function answer(ctx, id, args, io) {
   const a = answerArgs(args, "answer");
   await guard3(ctx, id, "task autopilot answer");
@@ -55713,6 +55914,7 @@ async function report(ctx, id, args, io) {
     ["approve", "Approved by the agent, not a human:", false],
     ["resume", "Resumed on an answer (check it was yours):", true],
     ["handover", "Taken over by a person (check it was yours):", false],
+    ["pickup", "Finished by the coordinator:", false],
     ["stuck", "Going in circles, noticed by Jig:", true]
   ];
   for (const [event, title, nonEmpty7] of blocks2) {
@@ -55779,6 +55981,8 @@ async function taskAutopilot(project3, args, io) {
     case "approve":
     case "decide":
       return unattendedEvent(ctx, id, action, rest, io);
+    case "pickup":
+      return pickup(ctx, id, rest, io);
     case "answer":
       return answer(ctx, id, rest, io);
     case "resume":
@@ -55912,33 +56116,36 @@ function depthWord2(v) {
 }
 __name(depthWord2, "depthWord");
 async function collectLive(ctx, page) {
-  const tasks2 = [];
   let finished = 0;
   const archived2 = [];
   const wts = await worktrees2(ctx);
   const defaultBase = cfg(ctx, ctx.keys, "git.base_branch", "main");
   const setting = cfg(ctx, ctx.keys, "route.depth", "");
   const tasksDir2 = paths.join(ctx.root, ".ai", "workspace", "tasks");
+  const live2 = [];
   for (const dir of stateDirs(ctx.root)) {
     const v = stateKeys(readText(paths.join(tasksDir2, dir, "state")) ?? "");
-    const g = /* @__PURE__ */ __name((k) => v.get(k) ?? "", "g");
-    const id = g("task_id");
-    const status = g("status");
+    const status = v.get("status") ?? "";
     if (status === "archived") {
-      archived2.push(id);
+      archived2.push(v.get("task_id") ?? "");
       continue;
     }
     if (status !== "active" && status !== "ready") {
       finished++;
       continue;
     }
+    live2.push((k) => v.get(k) ?? "");
+  }
+  const tasks2 = await inOrder(live2, async (g) => {
+    const id = g("task_id");
+    const status = g("status");
     const cls = g("class");
     const autopilot = g("autopilot");
     const branch = g("branch");
     const wt = branch === "" ? "" : wts.get(branch) ?? "";
     const own2 = g("route_depth");
     const depth = depthWord2(own2) ? own2 : depthWord2(setting) ? setting : "full";
-    tasks2.push({
+    return {
       id,
       cls,
       status,
@@ -55960,8 +56167,8 @@ async function collectLive(ctx, page) {
       autopilot,
       facts: autopilot === "" ? void 0 : autopilotFacts(ctx, id),
       gate: page && (cls === "T3" || cls === "T4") ? await gateState(ctx, id) : ""
-    });
-  }
+    };
+  });
   return { tasks: tasks2, finished, archived: archived2, defaultBase };
 }
 __name(collectLive, "collectLive");
@@ -56012,20 +56219,21 @@ async function upgradePrs(ctx) {
   if (cache.length === 0) return [];
   const base2 = cfg(ctx, ctx.keys, "git.base_branch", "main");
   const have = await versionAt(ctx, `refs/heads/${base2}`);
-  const out5 = [];
-  for (const u2 of cacheUpgrades(cache, base2)) {
-    if (u2.branch === "" || !branchIsJigs(ctx, u2.branch)) continue;
+  const rows = await inOrder(cacheUpgrades(cache, base2), async (u2) => {
+    if (u2.branch === "" || !branchIsJigs(ctx, u2.branch)) return void 0;
     const to = branchVersion(u2.branch);
     if (u2.state === "open") {
-      if (to !== "" && have !== "" && !versionNewer(to, have) && !await upgradeRebuilds(ctx, u2.branch, have)) continue;
-      out5.push({ state: "open", branch: u2.branch, base: base2, to: to !== "" ? to : "-", have: "-", at: u2.at, url: u2.url });
-    } else if (u2.state === "merged") {
-      if (to === "" || have === "") continue;
-      if (!versionNewer(to, have) && !await upgradeRebuilds(ctx, u2.branch, have)) continue;
-      out5.push({ state: "merged", branch: u2.branch, base: base2, to, have, at: u2.at, url: u2.url });
+      if (to !== "" && have !== "" && !versionNewer(to, have) && !await upgradeRebuilds(ctx, u2.branch, have)) return void 0;
+      return { state: "open", branch: u2.branch, base: base2, to: to !== "" ? to : "-", have: "-", at: u2.at, url: u2.url };
     }
-  }
-  return out5;
+    if (u2.state === "merged") {
+      if (to === "" || have === "") return void 0;
+      if (!versionNewer(to, have) && !await upgradeRebuilds(ctx, u2.branch, have)) return void 0;
+      return { state: "merged", branch: u2.branch, base: base2, to, have, at: u2.at, url: u2.url };
+    }
+    return void 0;
+  });
+  return rows.filter((r) => r !== void 0);
 }
 __name(upgradePrs, "upgradePrs");
 
@@ -57503,14 +57711,11 @@ async function stagingDrift(ctx, staging, rows, cache, cap = 20) {
   );
   const ts = /* @__PURE__ */ new Map();
   const parents = /* @__PURE__ */ new Map();
-  const lr = await git(ctx, ctx.root, ["rev-list", "--parents", "--timestamp", stip, `^${bsha}`]);
-  if (lr.code === 0) {
-    for (const line of textLines(text(lr.stdout))) {
-      const f = line.split(" ").filter((w) => w !== "");
-      if (f.length < 2) continue;
-      ts.set(f[1], Number(f[0]));
-      parents.set(f[1], f.slice(2));
-    }
+  for (const line of await commitsOf(ctx, [stip], bsha)) {
+    const f = line.split(" ").filter((w) => w !== "");
+    if (f.length < 2) continue;
+    ts.set(f[1], Number(f[0]));
+    parents.set(f[1], f.slice(2));
   }
   const fp = [];
   let c = stip;
@@ -60440,13 +60645,13 @@ async function terminalReport(ctx, lines7, staging, out5) {
     if (g.mode !== "") head += out5.join("", `${g.mode} mode`);
     if (g.currentFw) head += out5.join("", "up to date");
   }
-  let verdict = "nothing needs you";
+  let verdict2 = "nothing needs you";
   let vlevel = "ok";
   if (n > 0) {
     vlevel = g.needs.some((x) => x.level === "fail") ? "fail" : "warn";
-    verdict = n === 1 ? "1 item needs you" : `${n} items need you`;
+    verdict2 = n === 1 ? "1 item needs you" : `${n} items need you`;
   }
-  let s = out5.heading(head, vlevel, verdict);
+  let s = out5.heading(head, vlevel, verdict2);
   if (n > 0) {
     s += out5.section("Needs you", String(n));
     for (const level of ["fail", "warn"]) {
@@ -61654,6 +61859,7 @@ async function deriveTask(ctx, id) {
     if (facts2.total === null) missing["seconds.total"] = "the run has not ended";
     if (facts2.ended === null) missing["autopilot.ended"] = "the run has not ended";
     if (facts2.ended !== null && facts2.end_reason === null) missing["autopilot.end_reason"] = "the end of the run gave no reason";
+    if (facts2.runner === null) missing["autopilot.runner"] = "the run's start named no runner (not a run of a set)";
   }
   const gate = await gateState(ctx, id);
   const design = readText(paths.join(workspaceDir(ctx, id), "design.md"));
@@ -61690,7 +61896,9 @@ async function deriveTask(ctx, id) {
       repairs: facts2.repairs,
       resumes: facts2.resumes,
       decides: facts2.decides,
-      approves: facts2.approves
+      approves: facts2.approves,
+      runner: facts2.runner,
+      pickups: facts2.pickups
     },
     stages: segments(run3).map((s) => ({ stage: s.stage, from: s.from, to: s.to, seconds: s.seconds })),
     seconds: {
@@ -61715,11 +61923,17 @@ __name(deriveTask, "deriveTask");
 function sumStageTokens(lines7) {
   if (lines7.length === 0) return { tokens: null, why: "no stage was captured" };
   const lists = [];
+  let skipped = null;
   for (const l of lines7) {
     const t = l["tokens"];
+    if (!Array.isArray(t) && typeof l["tokens_source"] === "string" && l["tokens_source"].startsWith(PICKUP_SOURCE_PREFIX)) {
+      skipped = l["tokens_source"];
+      continue;
+    }
     if (!Array.isArray(t)) return { tokens: null, why: typeof l["tokens_source"] === "string" ? l["tokens_source"] : "tokens are not known for a stage" };
     lists.push(t);
   }
+  if (lists.length === 0) return { tokens: null, why: skipped ?? "no stage was captured" };
   return { tokens: addTokens(lists), why: null };
 }
 __name(sumStageTokens, "sumStageTokens");
@@ -67062,7 +67276,7 @@ async function declare(ctx, id, roadmap, rel, line, release, out5) {
   info2(ctx, out5, `spec epic: ${shipHint(ctx, "cut", id, branch, rel)}`);
 }
 __name(declare, "declare");
-async function finish(ctx, id, roadmap, rel, line, handled, out5) {
+async function finish(ctx, id, roadmap, rel, line, handled, out5, check4) {
   if (line === "") throw die(`spec epic: ${rel} declares no epic`);
   const branch = textOf(epicBranch(line));
   if (epicState(line) !== "open") {
@@ -67079,6 +67293,11 @@ async function finish(ctx, id, roadmap, rel, line, handled, out5) {
     throw die(`spec epic: ${branch} does not contain the latest ${def}; merge ${def} into it first`);
   }
   const release = releaseCheck("spec epic", rel, readByteString(roadmap) ?? "");
+  if (start2 === "HEAD") throw die(`spec epic: ${def} exists neither here nor on origin, so the epic's work cannot be told from it`);
+  {
+    const refusal2 = await check4(ctx, { spec: id, epic: branch, head: "HEAD", baseRef: start2, here: here2, step: "finish" });
+    if (refusal2 !== "") throw die(`spec epic: ${refusal2}`);
+  }
   closeDir(ctx, id, "spec epic", handled, out5);
   if (release !== "") out5.out(`release: ${release}
 `);
@@ -67137,7 +67356,7 @@ async function reopen(ctx, id, out5) {
   info2(ctx, out5, `spec epic: fix it with ordinary tasks, then run \`jig spec epic ${id} --finish\` again`);
 }
 __name(reopen, "reopen");
-async function specEpic2(init, args, out5) {
+async function specEpic2(init, args, out5, check4) {
   if (args.length < 1) throw die("spec epic: missing spec id (usage: jig spec epic <id> [--release <level> | --finish | --reopen])");
   const id = args[0];
   let mode = "declare";
@@ -67175,7 +67394,7 @@ async function specEpic2(init, args, out5) {
   if (line === void 0) throw die(`spec epic: ${rel} declares more than one epic; keep one Epic: line`);
   releaseCheck("spec epic", rel, readByteString(roadmap) ?? "");
   if (mode === "declare") return declare(ctx, id, roadmap, rel, line, release, out5);
-  return finish(ctx, id, roadmap, rel, line, handled, out5);
+  return finish(ctx, id, roadmap, rel, line, handled, out5, check4);
 }
 __name(specEpic2, "specEpic");
 
@@ -67589,7 +67808,7 @@ __name(closeBuild, "closeBuild");
 // src/core/task/set.ts
 var VERB = "task set";
 var NOT_WRITABLE = new Set(
-  "task_id issue branch base_commit base_branch created_at updated_at paused paused_at paused_reason paused_stash paused_stash_applied autopilot autopilot_repairs autopilot_mode autopilot_phase autopilot_handover autopilot_answered gate gate_design gate_by pr_url pr_into promote_url park_resumed_at archived_at archived_reason archived_from abandoned_at abandoned_reason moved_to triage_task triage_of absorbed_into absorbs partly_in absorbs_partly route_evidence red_first class_lowered_from class_lowered_reason out_of_order_over out_of_order_reason share setup executor_implement_runtime_source executor_review_runtime_source executor_implement_model_source executor_review_model_source".split(" ")
+  "task_id issue branch base_commit base_branch created_at updated_at paused paused_at paused_reason paused_stash paused_stash_applied autopilot autopilot_repairs autopilot_mode autopilot_phase autopilot_handover autopilot_answered gate gate_design gate_by pr_url pr_into shipped_head finishes_epic promote_url park_resumed_at archived_at archived_reason archived_from abandoned_at abandoned_reason moved_to triage_task triage_of absorbed_into absorbs partly_in absorbs_partly route_evidence red_first class_lowered_from class_lowered_reason out_of_order_over out_of_order_reason share setup executor_implement_runtime_source executor_review_runtime_source executor_implement_model_source executor_review_model_source".split(" ")
 );
 var EXECUTOR = /* @__PURE__ */ new Set(["executor_implement_runtime", "executor_review_runtime", "executor_implement_model", "executor_review_model"]);
 function specIdOf(ctx, id) {
@@ -69269,8 +69488,6 @@ async function startBase(ctx, id, finish2, err) {
     }
   }
   if (finish2) {
-    const flow = cfg(ctx, ctx.keys, "git.flow", "direct");
-    if (flow !== "staging") throw die(`task start: --finish-epic is for the staging flow (git.flow: ${flow}); here an epic is finished with \`jig spec epic <spec> --finish\` and \`jig spec ship <spec>\``);
     if (base2 === def) throw die(`task start: --finish-epic needs the spec whose epic ${id} finishes: a line \`Spec: .ai/specs/<spec>/\` in task.md, and an open epic in that spec's roadmap`);
     if (base2 !== `epic/${spec}`) throw die(`task start: --finish-epic: the epic of spec ${spec} is ${base2}, not epic/${spec}; without that name nobody can tell from git that the task finishes it`);
     if (!cfgBool(ctx, "git.branch_per_task", true)) throw die("task start: --finish-epic needs git.branch_per_task: true; the task that finishes an epic has a branch of its own");
@@ -69286,7 +69503,7 @@ async function startBase(ctx, id, finish2, err) {
       throw die(`task start: epic ${base2} of spec ${spec} exists neither here nor on origin; push it, or create it with \`jig spec epic ${spec}\``);
     }
   }
-  return { cut: base2, base: finish2 ? def : base2 };
+  return { cut: base2, base: finish2 ? def : base2, staging: cfg(ctx, ctx.keys, "git.flow", "direct") === "staging" };
 }
 __name(startBase, "startBase");
 function dirtyOnlySpec(ctx, tracked2) {
@@ -69354,9 +69571,14 @@ async function executorFreeze(ctx, id, err) {
   }
 }
 __name(executorFreeze, "executorFreeze");
-function baseHint(ctx, id, { cut: cut2, base: base2 }, err) {
+function baseHint(ctx, id, { cut: cut2, base: base2, staging }, err) {
   if (cut2 !== base2) {
-    info(ctx, err, `task start: ${id} finishes ${cut2} and goes into ${base2} through staging; merge ${base2} into it, then run \`jig spec epic ${cut2.slice("epic/".length)} --finish\` on its branch`);
+    const spec = cut2.slice("epic/".length);
+    if (!staging) {
+      info(ctx, err, `task start: ${id} finishes ${cut2} and goes into ${base2}; merge ${base2} into it, review the whole epic here, run \`jig spec epic ${spec} --finish\` on its branch, then \`jig spec ship ${spec}\` from it ships the epic`);
+      return;
+    }
+    info(ctx, err, `task start: ${id} finishes ${cut2} and goes into ${base2} through staging; merge ${base2} into it, then run \`jig spec epic ${spec} --finish\` on its branch`);
     return;
   }
   if (base2 !== cfg(ctx, ctx.keys, "git.base_branch", "main")) info(ctx, err, `task start: ${id} is cut from ${base2}; open its pull request into ${base2}`);
@@ -69432,6 +69654,7 @@ async function startInWorktree(ctx, id, from, bootstrap, shares, err) {
   await rewriteState(ctx, id, VERB2, "branch", branch, err);
   await rewriteState(ctx, id, VERB2, "base_commit", commit2, err);
   await rewriteState(ctx, id, VERB2, "base_branch", from.base, err);
+  if (from.cut !== from.base) await rewriteState(ctx, id, VERB2, "finishes_epic", from.cut, err);
   await executorFreeze(ctx, id, err);
   if (bootstrap) await carryInto(ctx, ctx.root, path, VERB2, id, shares, err);
   baseHint(ctx, id, from, err);
@@ -69605,6 +69828,7 @@ async function taskStart(ctx, args, err) {
   await rewriteState(ctx, id, VERB2, "branch", branch, err);
   await rewriteState(ctx, id, VERB2, "base_commit", commit2, err);
   await rewriteState(ctx, id, VERB2, "base_branch", from.base, err);
+  if (from.cut !== from.base) await rewriteState(ctx, id, VERB2, "finishes_epic", from.cut, err);
   await executorFreeze(ctx, id, err);
   baseHint(ctx, id, from, err);
   pausedHint(ctx, id, "", err);
@@ -70021,6 +70245,219 @@ function cancelRefusal(ctx, id) {
 }
 __name(cancelRefusal, "cancelRefusal");
 
+// src/core/task/epic-audit.ts
+init_errors();
+init_state_read();
+var REVIEW_STAYS = "Turning down human reviewers for each item does not turn down Jig's review: an item reaches the epic by `jig task ship` after its route's review, or the whole epic is reviewed once by the task that finishes it.";
+var NOT_WORK = [".ai/specs/", ".ai/knowledge/"];
+async function ownCommits2(ctx, tip, base2) {
+  if (tip === "" || base2 === "") return [];
+  const r = await git(ctx, ctx.root, ["rev-list", "--first-parent", "--no-merges", tip, `^${base2}`]);
+  return r.code === 0 ? text(r.stdout).split("\n").filter((l) => l !== "") : [];
+}
+__name(ownCommits2, "ownCommits");
+async function reviewedBranch(ctx, id) {
+  const ref = await baseRef2(ctx, readStateValue(ctx, id, "branch") ?? "");
+  if (ref === "") return "";
+  const tree = receiptGet(ctx, id, "tree");
+  if (tree === "") return hasReview(ctx, id) ? "" : ref;
+  const same2 = await git(ctx, ctx.root, ["diff", "--quiet", tree, ref, "--", ".", ":(exclude).ai/knowledge", ":(exclude).ai/specs"]);
+  return same2.code === 0 ? ref : "";
+}
+__name(reviewedBranch, "reviewedBranch");
+async function branchTip(ctx, branch) {
+  if (branch === "") return "";
+  if ((await git(ctx, ctx.root, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).code === 0) return `refs/heads/${branch}`;
+  return baseRef2(ctx, branch);
+}
+__name(branchTip, "branchTip");
+async function firstParentLine(ctx, tip, baseRef3) {
+  if (tip === "") return [];
+  const r = await git(ctx, ctx.root, ["rev-list", "--first-parent", tip, `^${baseRef3}`]);
+  return r.code === 0 ? text(r.stdout).split("\n").filter((l) => l !== "") : [];
+}
+__name(firstParentLine, "firstParentLine");
+async function epicFirstParents(ctx, epic, baseRef3) {
+  const line = /* @__PURE__ */ new Set();
+  for (const ref of [`refs/heads/${epic}`, `refs/remotes/origin/${epic}`]) {
+    if ((await git(ctx, ctx.root, ["rev-parse", "--verify", "--quiet", ref])).code !== 0) continue;
+    for (const sha4 of await firstParentLine(ctx, ref, baseRef3)) line.add(sha4);
+  }
+  return [...line];
+}
+__name(epicFirstParents, "epicFirstParents");
+async function epicWork(ctx, head, baseRef3) {
+  const r = await git(ctx, ctx.root, ["-c", "core.quotepath=false", "log", "--no-merges", "--no-renames", "--format=%x01%H%x09%s", "--name-only", head, `^${baseRef3}`]);
+  if (r.code !== 0) throw die(`cannot read the history of ${head} over ${baseRef3}, so whether the epic's work was reviewed cannot be told: ${text(r.stderr).trim() || "git gave no reason"}`);
+  const out5 = [];
+  for (const chunk of text(r.stdout).split("")) {
+    if (chunk === "") continue;
+    const lines7 = chunk.split("\n");
+    const header2 = lines7.shift() ?? "";
+    const tab2 = header2.indexOf("	");
+    if (tab2 < 0) continue;
+    out5.push({ sha: header2.slice(0, tab2), subject: header2.slice(tab2 + 1), names: lines7.filter((l) => l !== "") });
+  }
+  return out5;
+}
+__name(epicWork, "epicWork");
+async function epicReviewGaps(ctx, epic, head, baseRef3, finishing = "") {
+  const covered = /* @__PURE__ */ new Set();
+  const items = [];
+  const epicLine2 = await epicFirstParents(ctx, epic, baseRef3);
+  const onLine = /* @__PURE__ */ new Set([...await firstParentLine(ctx, head, baseRef3), ...epicLine2]);
+  for (const id of taskIdsWithState(ctx)) {
+    if (readStateValue(ctx, id, "base_branch") !== epic) continue;
+    const status = readStateValue(ctx, id, "status");
+    if (status === "abandoned" || status === "archived") continue;
+    const missing = await routeEvidenceMissing(ctx, id, "consolidate");
+    let shipped = readStateValue(ctx, id, "shipped_head") ?? "";
+    if (shipped === "") shipped = await reviewedBranch(ctx, id);
+    const base2 = readStateValue(ctx, id, "base_commit") ?? "";
+    const done = status === "ready" || status === "consolidated";
+    if (missing.length > 0) {
+      if (done) items.push(`${id}: its route is incomplete: ${missing.join("; ")}`);
+      continue;
+    }
+    if (shipped === "" || base2 === "") {
+      if (done) items.push(`${id}: no shipped_head on record and no branch left to read (shipped before Jig recorded it, or by hand)`);
+      continue;
+    }
+    for (const sha4 of await ownCommits2(ctx, shipped, base2)) if (!onLine.has(sha4)) covered.add(sha4);
+  }
+  if (finishing !== "") {
+    const onEpic = new Set(epicLine2);
+    const tip = await branchTip(ctx, readStateValue(ctx, finishing, "branch") ?? "");
+    for (const sha4 of await ownCommits2(ctx, tip, readStateValue(ctx, finishing, "base_commit") ?? "")) if (!onEpic.has(sha4)) covered.add(sha4);
+  }
+  const commits = [];
+  for (const c of await epicWork(ctx, head, baseRef3)) {
+    if (c.names.every((n) => NOT_WORK.some((p2) => n.startsWith(p2)))) continue;
+    if (!covered.has(c.sha)) commits.push({ sha: c.sha, subject: c.subject });
+  }
+  return { commits, items };
+}
+__name(epicReviewGaps, "epicReviewGaps");
+function hasReview(ctx, id) {
+  const cls = stateGet(ctx, id, "class");
+  if (validClass(cls)) {
+    const stages = routeStages(cls, "full").split(",").map((t) => t.trim());
+    if (stages.includes("review") || stages.includes("independent review")) return true;
+  }
+  const named = receiptGet(ctx, id, "stages") || receiptGet(ctx, id, "stage");
+  return `,${named},`.includes(",review,");
+}
+__name(hasReview, "hasReview");
+function finishingOf(ctx, ask3) {
+  return ask3.finishing ?? finishingTask(ctx, ask3.here);
+}
+__name(finishingOf, "finishingOf");
+async function finishingGates(ctx, id, ask3) {
+  const not = await shipGates(ctx, id) || openFindingsRefusal(ctx, id, false);
+  if (not !== "") return not.replace(/^task ship: /, "");
+  try {
+    await gateHooks(ctx, id, "ship", "spec ship", ask3.say ?? (() => {
+    }));
+  } catch (e) {
+    if (e instanceof JigError) return e.message.replace(/^spec ship: /, "");
+    throw e;
+  }
+  return "";
+}
+__name(finishingGates, "finishingGates");
+var SHOWN = 8;
+function gapsText(epic, gaps) {
+  const n = gaps.commits.length;
+  const lines7 = [`${epic} carries ${n} commit${n === 1 ? "" : "s"} that no task's reviewed route covers:`];
+  for (const c of gaps.commits.slice(0, SHOWN)) lines7.push(`  ${c.sha.slice(0, 7)} ${c.subject}`);
+  if (n > SHOWN) lines7.push(`  ... and ${n - SHOWN} more`);
+  if (gaps.items.length > 0) {
+    lines7.push("Tasks of the epic that are done but not on record as shipped by their route:");
+    for (const i of gaps.items) lines7.push(`  ${i}`);
+  }
+  return lines7.join("\n");
+}
+__name(gapsText, "gapsText");
+function wayOut(ctx, spec) {
+  const last = cfg(ctx, ctx.keys, "git.flow", "direct") === "staging" ? "then `jig task ship <id>`" : `then \`jig spec ship ${spec}\` from that branch`;
+  return `File a task whose task.md has the line \`Spec: .ai/specs/${spec}/\`, class T2 or higher; start it with \`jig task start <id> --finish-epic\`; on its branch run \`jig spec epic ${spec} --finish\`; review the whole epic there as jig-review says; ${last}.`;
+}
+__name(wayOut, "wayOut");
+async function blobText(ctx, spec) {
+  const r = await git(ctx, ctx.root, ["show", spec]);
+  return r.code === 0 ? r.stdout.toString("latin1") : void 0;
+}
+__name(blobText, "blobText");
+async function versionLineOnly(ctx, file2) {
+  const a = await blobText(ctx, `HEAD:${file2}`);
+  const b = await blobText(ctx, `:${file2}`);
+  if (b === void 0) return false;
+  const now = versionIn(file2, b);
+  if (a === void 0) {
+    const filled = b.split("\n").filter((l) => l.trim() !== "");
+    return now !== "" && filled.length === 1 && filled[0].includes(now);
+  }
+  const was = versionIn(file2, a);
+  if (was === "" || now === "") return false;
+  const la = a.split("\n");
+  const lb = b.split("\n");
+  if (la.length !== lb.length) return false;
+  let differ = 0;
+  for (let i = 0; i < la.length; i++) {
+    const x = la[i];
+    if (x === lb[i]) continue;
+    differ += 1;
+    if (differ > 1 || !x.includes(was) || x.replace(was, now) !== lb[i]) return false;
+  }
+  return true;
+}
+__name(versionLineOnly, "versionLineOnly");
+async function beyondFinish(ctx, spec, names3) {
+  const own2 = [`.ai/specs/${spec}/`, ".ai/knowledge/"];
+  const other = [];
+  for (const n of names3) {
+    if (n === "" || own2.some((p2) => n.startsWith(p2))) continue;
+    if (VERSION_FILES.includes(n) && await versionLineOnly(ctx, n)) continue;
+    other.push(n);
+  }
+  return other;
+}
+__name(beyondFinish, "beyondFinish");
+async function stagedRefusal(ctx, spec) {
+  const r = await git(ctx, ctx.root, ["-c", "core.quotepath=false", "diff", "--cached", "--name-only", "--no-renames"]);
+  if (r.code !== 0) return "cannot read what is staged, so whether it was reviewed cannot be told";
+  const other = await beyondFinish(ctx, spec, text(r.stdout).split("\n"));
+  if (other.length === 0) return "";
+  return `staged beyond the spec's removal, knowledge and the version line: ${other.slice(0, 5).join(" ")}${other.length > 5 ? " ..." : ""}; no task's review covers it. ${REVIEW_STAYS} Ship a fix as a task of the epic, or finish the epic by a task that reviews it: ${wayOut(ctx, spec)}`;
+}
+__name(stagedRefusal, "stagedRefusal");
+async function epicFinishRefusal(ctx, ask3) {
+  const finishing = finishingOf(ctx, ask3);
+  const gaps = await epicReviewGaps(ctx, ask3.epic, ask3.head, ask3.baseRef, finishing);
+  const gated = finishing !== "" && ask3.step === "ship" && ask3.finishing === void 0;
+  if (gated) {
+    const not = await finishingGates(ctx, finishing, ask3);
+    if (not !== "") return `${finishing} finishes ${ask3.epic}, and its own gates come first: ${not}`;
+  } else if (ask3.step === "ship" && ask3.finishing === void 0) {
+    const not = await stagedRefusal(ctx, ask3.spec);
+    if (not !== "") return not;
+  }
+  return verdict(ctx, ask3, finishing, gaps);
+}
+__name(epicFinishRefusal, "epicFinishRefusal");
+function verdict(ctx, ask3, finishing, gaps) {
+  if (gaps.commits.length === 0) return "";
+  if (finishing === "") return `${gapsText(ask3.epic, gaps)}
+${REVIEW_STAYS}
+${wayOut(ctx, ask3.spec)}`;
+  if (hasReview(ctx, finishing)) return "";
+  const cls = stateGet(ctx, finishing, "class");
+  return `${gapsText(ask3.epic, gaps)}
+${REVIEW_STAYS}
+${finishing} finishes ${ask3.epic}, but ${cls === "" ? "it has no class, so no code review in its route" : `its class ${cls} has no code review in its route`}, and the whole epic needs one: \`jig task set ${finishing} class T2\` (at T3, review it with jig-review, which records a review receipt), review the epic as jig-review says, and run this again.`;
+}
+__name(verdict, "verdict");
+
 // src/core/task/land.ts
 init_errors();
 
@@ -70261,7 +70698,12 @@ async function taskList(ctx, args) {
   const wts = await worktrees2(ctx);
   const defaultBase = cfg(ctx, ctx.keys, "git.base_branch", "main");
   const rows = [];
-  for (const id of sel.ids) {
+  const where2 = await inOrder(sel.ids, async (id) => {
+    const branch = stateGet(ctx, id, "branch");
+    const wt = branch === "" ? "" : wts.get(branch) ?? "";
+    return { wt, dirty: wt === "" ? 0 : await uncommitted(ctx, wt) };
+  });
+  for (const [at, id] of sel.ids.entries()) {
     const g = /* @__PURE__ */ __name((k) => stateGet(ctx, id, k), "g");
     const cls = g("class") === "" ? "-" : g("class");
     const status = g("status");
@@ -70270,8 +70712,8 @@ async function taskList(ctx, args) {
     const branch = g("branch");
     if (branch !== "") {
       line += ` branch=${branch}`;
-      const wt = wts.get(branch) ?? "";
-      if (wt !== "") line += ` worktree=${wt} uncommitted=${await uncommitted(ctx, wt)}`;
+      const w = where2[at];
+      if (w !== void 0 && w.wt !== "") line += ` worktree=${w.wt} uncommitted=${w.dirty}`;
     } else line += " not-started";
     const base2 = g("base_branch");
     if (base2 !== "" && base2 !== defaultBase) line += ` base=${base2}`;
@@ -70558,7 +71000,7 @@ async function taskListJson(ctx, args) {
   const sel = selectTasks(ctx, p2.all, p2.status);
   const listing = await listingRead(ctx, sel.ids);
   const rows = [];
-  for (const id of sel.ids) rows.push(`${id}	${await taskJson(ctx, id, listing)}`);
+  for (const [i, json2] of (await inOrder(sel.ids, (id) => taskJson(ctx, id, listing))).entries()) rows.push(`${sel.ids[i]}	${json2}`);
   const sorted = sortBytes(rows).map((r) => r.slice(r.indexOf("	") + 1));
   const run3 = lastRun(ctx);
   const hk = run3 === void 0 ? "null" : `{"ran_at":${jsonQuote(run3.at)},"forge":${jsonStrOrNull(run3.forge === "-" ? "" : run3.forge)}}`;
@@ -71629,6 +72071,11 @@ async function ship(ctx, a, cwd, temps, out5, err) {
   let title = a.title;
   if (!validTaskId(id)) throw die(`invalid task id: ${id}`);
   await guard2(ctx, id, WHO2);
+  const finishes = stateGet(ctx, id, "finishes_epic");
+  if (finishes !== "" && cfg(ctx, ctx.keys, "git.flow", "direct") !== "staging") {
+    throw die(`task ship: ${id} finishes ${finishes}; on the direct flow an epic ships with \`jig spec ship ${finishes.replace(/^epic\//, "")}\` from this branch; it checks this task's gates.
+Nothing was committed.`);
+  }
   const g = await shipGit(ctx, id);
   let level = g.level;
   let key2 = g.key;
@@ -71688,6 +72135,14 @@ ${noEpics}`);
       const left = await unmergedTasks(ctx, e.name);
       if (left.length > 0) out5(`task ship: warning: by git's history, task(s) cut from ${e.name} are not in it: ${left.join(" ")}. A squash reads so too; make sure none is left behind
 `);
+      const bref = await baseRef2(ctx, base2);
+      if (bref === "" && !draft2) throw die(`task ship: ${base2} exists neither here nor on origin, so the epic's work cannot be told from it.
+Nothing was committed.`);
+      if (!draft2) {
+        const gap = await epicFinishRefusal(ctx, { spec: e.name.replace(/^epic\//, ""), epic: e.name, head: "HEAD", baseRef: bref, here: branch, step: "finish", finishing: id });
+        if (gap !== "") throw die(`task ship: ${gap}
+Nothing was committed.`);
+      }
     }
   }
   const issue2 = stateGet(ctx, id, "issue");
@@ -71777,6 +72232,7 @@ Nothing was committed. Stage what belongs to the task (git add -u, git add <path
 `);
     }
   }
+  if (!draft2) await rewriteState(ctx, id, WHO2, "shipped_head", await sha2(ctx, "HEAD"), err);
   await forge.shipRequireCommits(WHO2, branch, base2, (name) => baseRef2(ctx, name));
   if (level === "commit") {
     await resumedDone(ctx, id, draft2, staging, err);
@@ -72120,6 +72576,12 @@ async function shipFinal(r, id, level, branch, def, msg, title, body0, here0) {
   await forge.fetchBranches(WHO3, [def]);
   const start2 = await freshBaseRef(ctx, def, WHO3, (t) => r.out.err(t));
   if (start2 !== "HEAD" && !await isAncestor(ctx, start2, "HEAD")) throw die(`spec ship: ${branch} does not contain the latest ${def}; merge ${def} into it first`);
+  if (here0 !== `finish/${id}`) {
+    if (start2 === "HEAD") throw die(`spec ship: ${def} exists neither here nor on origin, so the epic's work cannot be told from it; nothing was committed, pushed or opened`);
+    const refusal2 = await r.epicCheck(ctx, { spec: id, epic: branch, head: "HEAD", baseRef: start2, here: here0, step: "ship", say: /* @__PURE__ */ __name((t) => r.out.err(t), "say") });
+    if (refusal2 !== "") throw die(`spec ship: ${refusal2}
+Nothing was committed, pushed or opened.`);
+  }
   await checkStaged(ctx, WHO3);
   const cached2 = await git(ctx, ctx.root, ["ls-files", "--cached", "--", `${rel}/`]);
   if (text(cached2.stdout) !== "") {
@@ -72201,7 +72663,7 @@ async function shipFinal(r, id, level, branch, def, msg, title, body0, here0) {
   if (merged2.merged) await shipLeave(ctx, forge, WHO3, head, def, headSha, r.say);
 }
 __name(shipFinal, "shipFinal");
-async function specShip(init, args, cwd, out5, issueFromId2) {
+async function specShip(init, args, cwd, out5, issueFromId2, epicCheck) {
   if (args.length < 1) throw die("spec ship: missing spec id (usage: jig spec ship <id> [--message-file <file>] [--title <t>] [--body-file <file>])");
   const id = args[0];
   let msg = "";
@@ -72230,7 +72692,7 @@ async function specShip(init, args, cwd, out5, issueFromId2) {
   }
   const level = g.level;
   const temps = new Temps(ctx.env);
-  const r = { ctx, forge: new Forge(ctx, { at: void 0 }, (t) => out5.err(t)), out: out5, cwd, temps, issueFromId: issueFromId2, say: /* @__PURE__ */ __name((t) => out5.out(bytesOf(t)), "say") };
+  const r = { ctx, forge: new Forge(ctx, { at: void 0 }, (t) => out5.err(t)), out: out5, cwd, temps, issueFromId: issueFromId2, epicCheck, say: /* @__PURE__ */ __name((t) => out5.out(bytesOf(t)), "say") };
   try {
     const dir = paths.join(specsDir(ctx.root), id);
     const rel = `${AI_DIR4}/specs/${id}`;
@@ -72421,11 +72883,11 @@ async function main2(r, p2, clock, sub, args, json2, out5) {
     case "remove":
       return touched(specRemove(p2.init, args, out5));
     case "epic":
-      return touched(specEpic2(p2.init, args, out5));
+      return touched(specEpic2(p2.init, args, out5, epicFinishRefusal));
     // Ships through git only; a ship that committed a declaration moved the spec's draft to trash, and the page shows
     // the count of drafts.
     case "ship":
-      await specShip(p2.init, args, r.cwd, out5, issueFromId);
+      await specShip(p2.init, args, r.cwd, out5, issueFromId, epicFinishRefusal);
       pageFlushLater();
       return;
     default:
@@ -73045,8 +73507,8 @@ async function runCompat(run3, input2) {
   const { ctx } = run3;
   const made = [];
   const make = /* @__PURE__ */ __name((prefix, text3) => {
-    const file2 = makeTempFile3(run3.tmpDir, prefix);
-    if (file2 === void 0 || !writeText2(file2, text3)) throw new Error("verify: cannot create temporary file");
+    const file2 = makeTempText(run3.tmpDir, prefix, text3);
+    if (file2 === void 0) throw new Error("verify: cannot create temporary file");
     made.push(file2);
     return file2;
   }, "make");
@@ -77680,8 +78142,7 @@ async function statusJson(ctx) {
   const prIds = items.filter((it) => isPrItem(it.kind)).map((it) => it.sid).filter(validTaskId);
   let read3;
   const listing = /* @__PURE__ */ __name(() => read3 ??= listingRead(m, prIds), "listing");
-  const objs = [];
-  for (const it of items) objs.push(await itemJson3(m, it, listing));
+  const objs = await inOrder(items, (it) => itemJson3(m, it, listing));
   let hk = "null";
   const run3 = lastRun(m);
   if (run3 !== void 0) hk = `{"ran_at":${jsonQuote(run3.at)},"forge":${jsonStrOrNull(run3.forge)},"stale":${hkStale(m, run3.at, run3.forge)}}`;
@@ -78025,6 +78486,19 @@ function shape2(r) {
   if (r.tokens === null && r.tokensWhy !== null) missing["tokens"] = r.tokensWhy;
   else delete missing["tokens"];
   if (cost.cost_usd === null && cost.cost_missing !== null && r.tokens !== null) missing["cost_usd"] = cost.cost_missing;
+  const starts = r.stages.filter((l) => l["stage"] === "start" && "context_start" in l);
+  const startLine = starts[starts.length - 1];
+  const contextStart = typeof startLine?.["context_start"] === "number" ? startLine["context_start"] : null;
+  if (contextStart === null) {
+    missing["context_start"] = startLine === void 0 ? "no start stretch was captured" : typeof startLine["context_start_source"] === "string" ? startLine["context_start_source"] : "the start stretch's context was not known";
+  }
+  const hasRun = f["autopilot"] !== null && f["autopilot"] !== void 0;
+  let autopilot = f["autopilot"] ?? null;
+  if (hasRun && typeof autopilot === "object" && !Array.isArray(autopilot) && !("runner" in autopilot)) {
+    autopilot = { ...autopilot, runner: null, pickups: "pickups" in autopilot ? autopilot["pickups"] : 0 };
+    missing["autopilot.runner"] = "the line was written before runs recorded their runner";
+  }
+  const run3 = asObj(autopilot);
   const date5 = r.closed ?? (typeof f["created"] === "string" ? f["created"] : null);
   const week = isoWeek(date5);
   const secs = asObj(f["seconds"]);
@@ -78038,7 +78512,7 @@ function shape2(r) {
     created: f["created"] ?? null,
     closed: r.closed,
     week,
-    autopilot: f["autopilot"] ?? null,
+    autopilot,
     stages: f["stages"] ?? [],
     seconds: { total: secs["total"] ?? null, waiting_person: secs["waiting_person"] ?? null, waiting_ci: null, waiting_ci_source: "not recorded" },
     review_rounds: f["review_rounds"] ?? null,
@@ -78048,6 +78522,7 @@ function shape2(r) {
     pr_url: f["pr_url"] ?? null,
     tokens: r.tokens,
     tokens_total: r.tokens === null ? null : totalTokens(r.tokens),
+    context_start: contextStart,
     stages_tokens: stageOut(r.stages),
     cost_usd: cost.cost_usd,
     cost_note: cost.cost_note,
@@ -78063,6 +78538,10 @@ function shape2(r) {
     tokenTotal: r.tokens === null ? null : totalTokens(r.tokens),
     cost: cost.cost_usd,
     review: typeof f["review_rounds"] === "number" ? f["review_rounds"] : null,
+    hasRun,
+    runner: typeof run3["runner"] === "string" ? run3["runner"] : null,
+    pickups: typeof run3["pickups"] === "number" ? run3["pickups"] : 0,
+    contextStart,
     stages: r.stages.map((l) => ({
       stage: String(l["stage"]),
       seconds: typeof l["seconds"] === "number" ? l["seconds"] : null,
@@ -78098,9 +78577,12 @@ function waitingShare(rows) {
   return total > 0 ? round(both2.reduce((n, r) => n + r.waiting, 0) / total) : null;
 }
 __name(waitingShare, "waitingShare");
+var RUNNER_ORDER = [...RUNNERS, "none"];
 var CLASS_ORDER = ["T0", "T1", "T2", "T3", "T4", "unclassified"];
+var byOrder = /* @__PURE__ */ __name((order) => (a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || (a < b ? -1 : 1), "byOrder");
+var medianOf = /* @__PURE__ */ __name((group, key2) => asObj(group[key2])["median"] ?? null, "medianOf");
 function summary2(rows) {
-  const byClass = groupBy(rows, (r) => r.cls, (a, b) => (CLASS_ORDER.indexOf(a) + 1 || 99) - (CLASS_ORDER.indexOf(b) + 1 || 99) || (a < b ? -1 : 1));
+  const byClass = groupBy(rows, (r) => r.cls, byOrder(CLASS_ORDER));
   const byModel = /* @__PURE__ */ new Map();
   for (const r of rows) {
     for (const model of new Set((r.tokens ?? []).map((t) => t.model))) {
@@ -78111,11 +78593,27 @@ function summary2(rows) {
       byModel.set(model, m);
     }
   }
+  const byRunner = groupBy(
+    rows.filter((r) => r.hasRun),
+    (r) => r.runner ?? "none",
+    byOrder(RUNNER_ORDER)
+  );
   const stages = rows.flatMap((r) => r.stages);
   const byStage = groupBy(stages, (s) => s.stage);
   return {
     by_class: Object.fromEntries(Object.entries(byClass).map(([k, v]) => [k, { ...taskGroup(v), waiting_share: waitingShare(v) }])),
     by_week: Object.fromEntries(Object.entries(groupBy(rows, (r) => r.week)).map(([k, v]) => [k, taskGroup(v)])),
+    by_runner: Object.fromEntries(
+      Object.entries(byRunner).map(([k, v]) => [
+        k,
+        {
+          ...taskGroup(v),
+          context_start: summarise(present(v.map((r) => r.contextStart))),
+          picked_up: v.filter((r) => r.pickups > 0).length,
+          pickups: v.reduce((n, r) => n + r.pickups, 0)
+        }
+      ])
+    ),
     by_model: Object.fromEntries(
       [...byModel.keys()].sort().map((k) => {
         const m = byModel.get(k);
@@ -78168,6 +78666,8 @@ function metricsText(data) {
     const secs = asObj(t["seconds"]);
     const findings = asObj(asObj(t["findings"])["by_severity"]);
     const blocking2 = ["P0", "P1", "P2"].reduce((n, s) => n + (typeof findings[s] === "number" ? findings[s] : 0), 0);
+    const run3 = t["autopilot"] === null || t["autopilot"] === void 0 ? void 0 : asObj(t["autopilot"]);
+    const pickups = typeof run3?.["pickups"] === "number" ? run3["pickups"] : 0;
     lines7.push(
       [
         `${t["task"]}${t["live"] === true ? "" : " (closed)"}`,
@@ -78177,16 +78677,26 @@ function metricsText(data) {
         `tokens ${dash2(t["tokens_total"], tok)}`,
         `$${dash2(t["cost_usd"], (n) => n.toFixed(2))}`,
         `review rounds ${dash2(t["review_rounds"], String)}`,
-        `findings P0-P2 ${blocking2}`
+        `findings P0-P2 ${blocking2}`,
+        ...run3 === void 0 ? [] : [`runner ${typeof run3["runner"] === "string" ? run3["runner"] : "-"}`],
+        ...pickups > 0 ? [`picked up ${pickups}`] : []
       ].join("  ")
     );
   }
   const byClass = asObj(asObj(data["summary"])["by_class"]);
   for (const [cls, g] of Object.entries(byClass)) {
     const group = asObj(g);
-    const med = /* @__PURE__ */ __name((k) => asObj(group[k])["median"] ?? null, "med");
+    const med = /* @__PURE__ */ __name((k) => medianOf(group, k), "med");
     lines7.push(
       `${cls}: ${group["tasks"]} task(s), median time ${dash2(med("seconds"), hours)}, tokens ${dash2(med("tokens"), tok)}, $${dash2(med("cost_usd"), (n) => n.toFixed(2))}, waiting share ${dash2(group["waiting_share"], (n) => `${Math.round(n * 100)}%`)}`
+    );
+  }
+  const byRunner = asObj(asObj(data["summary"])["by_runner"]);
+  for (const [runner, g] of Object.entries(byRunner)) {
+    const group = asObj(g);
+    const med = /* @__PURE__ */ __name((k) => medianOf(group, k), "med");
+    lines7.push(
+      `runner ${runner}: ${group["tasks"]} task(s), median time ${dash2(med("seconds"), hours)}, tokens ${dash2(med("tokens"), tok)}, context at start ${dash2(med("context_start"), tok)}, picked up ${group["picked_up"]}`
     );
   }
   return `${lines7.join("\n")}
@@ -81373,9 +81883,9 @@ async function runCommand(opts) {
         return 0;
       }
       case CHECK_HOOK: {
-        const verdict = await checkOnEdit(await hookLoose(opts), await hookPayload(opts));
-        if (verdict.code !== 0) io.err(verdict.message);
-        return verdict.code;
+        const verdict2 = await checkOnEdit(await hookLoose(opts), await hookPayload(opts));
+        if (verdict2.code !== 0) io.err(verdict2.message);
+        return verdict2.code;
       }
       case NOTIFY_SESSION_SENDER: {
         const { base: base2, root, lib, keys } = await baseContext(opts);
@@ -81486,7 +81996,7 @@ function readFromStdin(hidden, seconds2) {
 __name(readFromStdin, "readFromStdin");
 
 // src/cli/main.ts
-var baked = true ? "1.1.0" : void 0;
+var baked = true ? "1.2.0" : void 0;
 async function readStdinBytes() {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
